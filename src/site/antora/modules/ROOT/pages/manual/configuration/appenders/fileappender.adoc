@@ -56,6 +56,10 @@ A character the encoding cannot represent is written as a `\uXXXX` escape, never
 </appender>
 ----
 
+The appender also expands `%TEMP%`-style variables in the file name, before it makes the path absolute.
+A variable that holds a rooted path stays rooted.
+`RollingFileAppender` rolls under the expanded name.
+
 This example shows how to configure the appender to use the minimal locking model that allows multiple processes to write to the same file.
 
 [source,xml]
