@@ -1113,7 +1113,27 @@ public partial class RollingFileAppender : FileAppender
   /// </remarks>
   public override void ActivateOptions()
   {
+    lock (LockObj)
+    {
+      ActivateOptionsLocked();
+    }
+  }
+
+  /// <inheritdoc/>
+  public override string? File
+  {
+    get => base.File;
+    set
+    {
+      base.File = value;
+      _configuredFile = value;
+    }
+  }
+
+  private void ActivateOptionsLocked()
+  {
     _pendingRename = null;
+    CloseEarlierFile();
 
     if (_rollDate && DatePattern is not null)
     {
@@ -1154,14 +1174,25 @@ public partial class RollingFileAppender : FileAppender
       // Must convert the FileAppender's filePath to an absolute path before we
       // call ExistingInit(). This will be done by the base.ActivateOptions() but
       // we need to duplicate that functionality here first.
-      base.File = ConvertToFullPath(base.File!.Trim());
+      string baseFileName = ConvertToFullPath((_configuredFile ?? base.File)!.Trim());
+      if (baseFileName != _baseFileName)
+      {
+        _scheduledFilename = null;
+      }
+      base.File = baseFileName;
 
       // Store fully qualified base file name
-      _baseFileName = base.File;
+      _baseFileName = baseFileName;
     }
 
-    // initialize the mutex that is used to lock rolling
-    _mutexForRolling = new Mutex(false, MutexName(_baseFileName, "_rolling"));
+    // The mutex that locks rolling follows the base file name; the old one is released.
+    string rollingMutexName = MutexName(_baseFileName, "_rolling");
+    if (rollingMutexName != _rollingMutexName)
+    {
+      Interlocked.Exchange(ref _mutexForRolling, null)?.Dispose();
+      _mutexForRolling = TryCreateMutex(rollingMutexName, ConcurrentRolls);
+      _rollingMutexName = rollingMutexName;
+    }
 
     if (_rollDate && File is not null && _scheduledFilename is null)
     {
@@ -1774,6 +1805,15 @@ public partial class RollingFileAppender : FileAppender
   /// A mutex that is used to lock rolling of files.
   /// </summary>
   private Mutex? _mutexForRolling;
+
+  /// <summary>The name <see cref="_mutexForRolling"/> was created with.</summary>
+  private string? _rollingMutexName;
+
+  /// <summary>The file name as configured, before activation turns it into the opened name.</summary>
+  private string? _configuredFile;
+
+  /// <summary>What rolling risks without its named mutex, for the warning.</summary>
+  private const string ConcurrentRolls = "other processes may roll the same files at the same time";
 
   private int _lockTimeoutMillis = 10_000;
 

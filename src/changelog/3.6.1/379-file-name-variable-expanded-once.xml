@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="379" link="https://github.com/apache/logging-log4net/issues/379"/>
+  <issue id="380" link="https://github.com/apache/logging-log4net/pull/380"/>
+  <description format="asciidoc">Expand environment variables such as `%COMPUTERNAME%` in the file name of
+  `FileAppender` and `RollingFileAppender` before the path is made absolute.
+  `RollingFileAppender` rolled under the unexpanded name, found nothing to rename and reopened the
+  live file truncated, so every roll lost the log (ANT-2026-O4KAKTUN). A variable that holds a
+  rooted path, such as `%TEMP%/app.log`, is no longer placed under the application base directory (fixed by @FreeAndNil)</description>
+</entry>

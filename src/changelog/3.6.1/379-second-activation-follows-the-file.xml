@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="379" link="https://github.com/apache/logging-log4net/issues/379"/>
+  <issue id="380" link="https://github.com/apache/logging-log4net/pull/380"/>
+  <description format="asciidoc">A second `ActivateOptions` of `FileAppender` and `RollingFileAppender` closes the old
+  file first. `MinimalLock`, `InterProcessLock` and the rolling mutex follow a changed `File`, the
+  same file keeps its mutex, and `InterProcessLock` no longer reports a programming error.
+  `RollingFileAppender` keeps the configured file name as its base, so the roll suffix is no longer
+  added again, and date rolls rename the new file (fixed by @FreeAndNil)</description>
+</entry>

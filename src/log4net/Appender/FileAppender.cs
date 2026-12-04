@@ -322,7 +322,7 @@ public class FileAppender : TextWriterAppender
     /// <returns></returns>
     protected Stream CreateStream(string filename, bool append, FileShare fileShare)
     {
-      filename = Environment.ExpandEnvironmentVariables(filename);
+      filename = ExpandVariables(filename);
       using (CurrentAppender?.SecurityContext?.Impersonate(this))
       {
         // Ensure that the directory structure exists
@@ -470,6 +470,7 @@ public class FileAppender : TextWriterAppender
     private bool _append;
     private Stream? _stream;
     private Mutex? _mutex;
+    private string? _mutexName;
     private bool _isMutexHeld;
 
     /// <summary>
@@ -588,9 +589,19 @@ public class FileAppender : TextWriterAppender
     /// </remarks>
     public override void ActivateOptions()
     {
-      if (_mutex is null && !SystemInfo.IsWindows && CurrentAppender?.File is string file)
+      // Windows refuses a second open already, so the mutex is needed only elsewhere.
+      string? name = null;
+      if (!SystemInfo.IsWindows && CurrentAppender?.File is string file)
       {
-        _mutex = TryCreateMutex(MutexName(file, string.Empty));
+        name = MutexName(file, string.Empty);
+      }
+
+      // A later activation with another file takes that file's mutex; the same file keeps its own.
+      if (name != _mutexName)
+      {
+        _mutex?.Dispose();
+        _mutex = name is null ? null : TryCreateMutex(name, ConcurrentWrites);
+        _mutexName = name;
       }
     }
 
@@ -601,28 +612,7 @@ public class FileAppender : TextWriterAppender
     {
       _mutex?.Dispose();
       _mutex = null;
-    }
-
-    /// <summary>
-    /// Creates the named mutex, or reports once and returns <see langword="null"/> where the runtime
-    /// cannot, as without a writable home directory; logging then goes on as without the mutex.
-    /// </summary>
-    internal static Mutex? TryCreateMutex(string name)
-    {
-      try
-      {
-        return new(false, name);
-      }
-      // The constructor's documented exceptions, and the one of runtimes without named mutexes.
-      catch (Exception e) when (e is IOException
-                                  or UnauthorizedAccessException
-                                  or WaitHandleCannotBeOpenedException
-                                  or PlatformNotSupportedException)
-      {
-        LogLog.Warn(typeof(MinimalLock),
-          $"No named mutex {name}, so other processes writing the file are not kept out. {e.Message}");
-        return null;
-      }
+      _mutexName = null;
     }
 
     private bool TryEnterMutex()
@@ -661,6 +651,7 @@ public class FileAppender : TextWriterAppender
   public class InterProcessLock : LockingModelBase
   {
     private Mutex? _mutex;
+    private string? _mutexName;
     private Stream? _stream;
     private int _recursiveWatch;
     private int _lockTimeoutMillis = 10_000;
@@ -834,23 +825,25 @@ public class FileAppender : TextWriterAppender
     /// </summary>
     public override void ActivateOptions()
     {
-      if (_mutex is null)
+      if (CurrentAppender is null)
       {
-        if (CurrentAppender is not null)
-        {
-          if (CurrentAppender.File is not null)
-          {
-            _mutex = new Mutex(false, MutexName(CurrentAppender.File, string.Empty));
-          }
-          else
-          {
-            CurrentAppender.ErrorHandler.Error($"Current appender has no file name, {nameof(OpenFile)} not called or it encountered an error");
-          }
-        }
+        return;
       }
-      else
+      if (CurrentAppender.File is null)
       {
-        CurrentAppender?.ErrorHandler.Error("Programming error, mutex already initialized!");
+        CurrentAppender.ErrorHandler.Error($"Current appender has no file name, {nameof(OpenFile)} not called or it encountered an error");
+        return;
+      }
+
+      // A later activation with another file takes that file's mutex; the same file keeps its own.
+      string name = MutexName(CurrentAppender.File, string.Empty);
+      if (_mutex is null || name != _mutexName)
+      {
+        _mutex?.Dispose();
+        _mutex = TryCreateMutex(name, ConcurrentWrites);
+        // Unnamed if the named one fails: this process still serializes, the warning says the rest.
+        _mutex ??= new(false);
+        _mutexName = name;
       }
     }
 
@@ -863,6 +856,7 @@ public class FileAppender : TextWriterAppender
       {
         _mutex.Dispose();
         _mutex = null;
+        _mutexName = null;
       }
       else
       {
@@ -1103,30 +1097,47 @@ public class FileAppender : TextWriterAppender
 
     SecurityContext ??= SecurityContextProvider.DefaultProvider.CreateSecurityContext(this);
 
-    if (_fileName is not null)
+    lock (LockObj)
     {
-      using (SecurityContext.Impersonate(this))
+      CloseEarlierFile();
+      if (_fileName is not null)
       {
-        // Before the locking model activates, which names its mutex after this path.
-        _fileName = ConvertToFullPath(_fileName.Trim());
+        using (SecurityContext.Impersonate(this))
+        {
+          // Before the locking model activates, which names its mutex after this path.
+          _fileName = ConvertToFullPath(_fileName.Trim());
+        }
+      }
+
+      LockingModel.CurrentAppender = this;
+      LockingModel.ActivateOptions();
+      if (!ImmediateFlush && LockingModel is (InterProcessLock or MinimalLock))
+      {
+        LogLog.Warn(_declaringType, "ImmediateFlush=false is ignored with InterProcessLock and MinimalLock.");
+      }
+
+      if (_fileName is not null)
+      {
+        SafeOpenFile(_fileName, AppendToFile);
+      }
+      else
+      {
+        LogLog.Warn(_declaringType, "FileAppender: File option not set for appender [" + Name + "].");
+        LogLog.Warn(_declaringType, "FileAppender: Are you using FileAppender instead of ConsoleAppender?");
       }
     }
+  }
 
-    LockingModel.CurrentAppender = this;
-    LockingModel.ActivateOptions();
-    if (!ImmediateFlush && LockingModel is (InterProcessLock or MinimalLock))
+  /// <summary>
+  /// Closes the file of an earlier activation, so the locking model and a roll never meet it open.
+  /// </summary>
+  private protected void CloseEarlierFile()
+  {
+    if (QuietWriter is not null || _stream is not null)
     {
-      LogLog.Warn(_declaringType, "ImmediateFlush=false is ignored with InterProcessLock and MinimalLock.");
-    }
-
-    if (_fileName is not null)
-    {
-      SafeOpenFile(_fileName, AppendToFile);
-    }
-    else
-    {
-      LogLog.Warn(_declaringType, "FileAppender: File option not set for appender [" + Name + "].");
-      LogLog.Warn(_declaringType, "FileAppender: Are you using FileAppender instead of ConsoleAppender?");
+      string? fileName = _fileName;
+      Reset();
+      _fileName = fileName;
     }
   }
 
@@ -1557,8 +1568,33 @@ public class FileAppender : TextWriterAppender
   /// taken as relative from the application base 
   /// directory.
   /// </para>
+  /// <para>
+  /// Environment variables such as <c>%COMPUTERNAME%</c> are expanded first, so a variable that
+  /// holds a rooted path stays rooted.
+  /// </para>
   /// </remarks>
-  protected static string ConvertToFullPath(string path) => SystemInfo.ConvertToFullPath(path);
+  protected static string ConvertToFullPath(string path)
+    => SystemInfo.ConvertToFullPath(ExpandVariables(path));
+
+  /// <summary>
+  /// Expands environment variables until nothing changes, so every later expansion of the result is a no-op.
+  /// </summary>
+  /// <param name="path">The path to expand.</param>
+  /// <returns>The expanded path.</returns>
+  private static string ExpandVariables(string path)
+  {
+    // A variable whose value names itself would loop forever; ten rounds end it.
+    for (int i = 0; i < 10; i++)
+    {
+      string expanded = Environment.ExpandEnvironmentVariables(path);
+      if (expanded == path)
+      {
+        break;
+      }
+      path = expanded;
+    }
+    return path;
+  }
 
   /// <summary>
   /// Names the mutex that serialises <paramref name="path"/> between processes, with
@@ -1607,6 +1643,35 @@ public class FileAppender : TextWriterAppender
 
   /// <summary>The longest mutex name Unix accepts, in UTF-8 bytes. Windows has no limit. Measured.</summary>
   private const int MaxMutexNameBytes = 255;
+
+  /// <summary>What the lock models risk without their named mutex, for the warning.</summary>
+  internal const string ConcurrentWrites = "other processes may write the file at the same time";
+
+  /// <summary>Creates a named mutex; a test replaces it with one that fails.</summary>
+  private static Func<string, Mutex> _mutexFactory = name => new(false, name);
+
+  /// <summary>
+  /// Creates the named mutex, or reports once and returns <see langword="null"/> where the runtime
+  /// cannot, as without a writable home directory.
+  /// </summary>
+  /// <param name="name">The name of the mutex.</param>
+  /// <param name="consequence">What is lost without it, for the warning.</param>
+  internal static Mutex? TryCreateMutex(string name, string consequence)
+  {
+    try
+    {
+      return _mutexFactory(name);
+    }
+    // The constructor's documented exceptions, and the one of runtimes without named mutexes.
+    catch (Exception e) when (e is IOException
+                                or UnauthorizedAccessException
+                                or WaitHandleCannotBeOpenedException
+                                or PlatformNotSupportedException)
+    {
+      LogLog.Warn(_declaringType, $"No named mutex {name}, so {consequence}. {e.Message}");
+      return null;
+    }
+  }
 
   /// <summary>
   /// The name of the log file.
