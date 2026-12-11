@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="392" link="https://github.com/apache/logging-log4net/issues/392"/>
+  <issue id="394" link="https://github.com/apache/logging-log4net/pull/394"/>
+  <description format="asciidoc">When `UdpAppender`, `RemoteSyslogAppender`, `LocalSyslogAppender` or a mail appender
+  cuts a very long XML event, it now closes a CDATA section that the cut left open. Before, a reader of the
+  collected records could take the following events for part of the cut one (ANT-2026-UO4JKK05, fixed by
+  @FreeAndNil)</description>
+</entry>

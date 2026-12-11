@@ -21,10 +21,10 @@ silently altering it is not.
 
 Matters most:
 
-- **Structured output** must stay well-formed whatever the content: `XmlLayout`,
-  `XmlLayoutSchemaLog4j`, and the RFC 3164 framing built by `RemoteSyslogAppender`. A content
-  character that breaks the structure of the document log4net itself emits is a defect we own (log
-  injection, CWE-117).
+- **Structured output** must stay well-formed whatever the content, except an event cut at a size
+  limit (see below): `XmlLayout`, `XmlLayoutSchemaLog4j`, and the RFC 3164 framing built by
+  `RemoteSyslogAppender`. A content character that breaks the structure of the document log4net
+  itself emits is a defect we own (log injection, CWE-117).
 - `LocalSyslogAppender` builds no framing; libc `syslog()` does. Content passed to it must not act
   as a format string (`EscapePercent`).
 - `log4net.Appender.Internal.ContentEscape` and `RemoteSyslogAppender.AppendMessage`: the shared
@@ -63,6 +63,9 @@ Less important or out of scope:
   halfwidth katakana as fullwidth katakana.
 - The deprecated `log4net.Appender.SmtpAppender` gives a different character set in the mail header
   than the body uses for code page 932 (`iso-2022-jp` for `shift_jis`) and code pages 1250 to 1254.
+- An event that is larger than the size limit of a sink is cut and marked. With an XML layout the cut
+  event is not well-formed. log4net closes an open CDATA section, so the cut event cannot hide the
+  events after it. Not a finding.
 
 ## How to exercise it
 
