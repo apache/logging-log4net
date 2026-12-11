@@ -100,7 +100,7 @@ public class ContentEscapeTest
   public void TheSealedUtf8KeepsItsPreamble()
     => Assert.That(WithEscapingFallback(Encoding.UTF8).GetPreamble(), Is.EqualTo(Encoding.UTF8.GetPreamble()));
 
-  /// <summary>A stateful encoding keeps its text through the round trip the core mail appender takes.</summary>
+  /// <summary>ISO-2022 is not supported; this pins what ordinary text does today.</summary>
   [Test]
   public void AStatefulEncodingKeepsItsText()
     => Assert.That(EscapeUnencodableText("\u3042 \uff1c\U0001f600", TestEncodings.Get("iso-2022-jp")),

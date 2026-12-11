@@ -130,6 +130,7 @@ internal static class ContentEscape
     /// <returns>The content with every unencodable character escaped.</returns>
     internal string EscapeUnencodableText(Encoding encoding)
     {
+      // ISO-2022 is not supported, see .oss-scanner/threat_model.md.
       Encoding escaping = encoding.WithEscapingFallback();
       return escaping.GetString(escaping.GetBytes(message));
     }

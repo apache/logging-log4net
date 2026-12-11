@@ -22,4 +22,7 @@ Rules for the encoding that you set with `{encoding-option}`:
 * log4net does not support an encoding that cannot write a backslash, for example `x-IA5-German` or `IBM420`.
 ** log4net writes `?` for a character that these encodings cannot write.
 ** Do not use an XML layout with these encodings.
+* log4net does not support ISO-2022 encodings (code pages 50220, 50221, 50222 and 50225), for example `iso-2022-jp` or `iso-2022-kr`.
+** An ESC, SO or SI character in a message changes the character set of the text after it.
+** A program that reads the text then shows incorrect characters.
 * Use UTF-8 if possible.

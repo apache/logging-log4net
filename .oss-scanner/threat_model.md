@@ -57,6 +57,10 @@ Less important or out of scope:
 - An encoding that cannot write a backslash (for example `x-IA5-German`, `IBM420`) is not supported.
   log4net writes `?` for a character that such an encoding cannot write. XML layouts are not supported
   with it.
+- ISO-2022 encodings (code pages 50220, 50221, 50222, 50225) are not supported. An ESC, SO or SI
+  character in content changes the character set of the text after it. The deprecated
+  `log4net.Appender.SmtpAppender` loses the text after such a character. Code page 50220 writes
+  halfwidth katakana as fullwidth katakana.
 
 ## How to exercise it
 
