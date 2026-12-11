@@ -30,7 +30,7 @@ Matters most:
 - `log4net.Appender.Internal.ContentEscape` and `RemoteSyslogAppender.AppendMessage`: the shared
   escapes are `\0` for NUL, `\r` and `\n`, and `\uXXXX` for anything else. A sink that cannot carry a
   character escapes it visibly; it never drops the character, the rest of the record, or the event,
-  except as noted under severity.
+  except as noted under severity and for the encodings that are not supported (below).
   `AppenderSkeleton.RenderLoggingEvent` escapes lone surrogates for every appender, so a sink needs no
   call of its own for them. NUL stays per sink.
 - Anything where untrusted content reaches pattern converters, format expansion, or the appenders
@@ -51,6 +51,18 @@ Less important or out of scope:
 - A logged object's own `ToString()` is application code: one that recurses or never terminates is
   not a log4net defect. One that throws is caught while rendering (`RendererMap.FindAndRender`); a
   path where that exception still reaches the logging caller is in scope.
+- The character set in the mail header tells a reader how to decode the body. Only `utf-16` and `utf-32`
+  leave the byte order open, and log4net writes a byte order mark for them. A reader that follows a byte
+  order mark against the character set in the header is not a finding.
+- An encoding that cannot write a backslash (for example `x-IA5-German`, `IBM420`) is not supported.
+  log4net writes `?` for a character that such an encoding cannot write. XML layouts are not supported
+  with it.
+- ISO-2022 encodings (code pages 50220, 50221, 50222, 50225) are not supported. An ESC, SO or SI
+  character in content changes the character set of the text after it. The deprecated
+  `log4net.Appender.SmtpAppender` loses the text after such a character. Code page 50220 writes
+  halfwidth katakana as fullwidth katakana.
+- The deprecated `log4net.Appender.SmtpAppender` gives a different character set in the mail header
+  than the body uses for code page 932 (`iso-2022-jp` for `shift_jis`) and code pages 1250 to 1254.
 
 ## How to exercise it
 

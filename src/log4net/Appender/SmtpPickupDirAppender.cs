@@ -18,6 +18,7 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 using System.Text;
@@ -112,6 +113,29 @@ public class SmtpPickupDirAppender : BufferingAppenderSkeleton
   public SecurityContext? SecurityContext { get; set; }
 
   /// <summary>
+  /// Gets or sets the largest mail body, in UTF-8 bytes, header and footer included.
+  /// </summary>
+  /// <value>At least 4096. Default 1048576.</value>
+  /// <remarks>
+  /// A server refuses an oversize mail as a whole, so a batch over the budget is written as several
+  /// files and a record too long for one mail is cut and marked <c>...[truncated]</c>.
+  /// </remarks>
+  /// <exception cref="ArgumentOutOfRangeException">The value specified is less than 4096.</exception>
+  public int MaxBodySize
+  {
+    get;
+    set
+    {
+      if (value < MailBodies.MinBodySize)
+      {
+        throw SystemInfo.CreateArgumentOutOfRangeException(value,
+          $"The value specified is less than {MailBodies.MinBodySize}.");
+      }
+      field = value;
+    }
+  } = MailBodies.DefaultBodySize;
+
+  /// <summary>
   /// Sends the contents of the cyclic buffer as an e-mail message.
   /// </summary>
   /// <param name="events">The logging events to send.</param>
@@ -127,52 +151,78 @@ public class SmtpPickupDirAppender : BufferingAppenderSkeleton
     // appender. This frees us from needing to synchronize again.
     try
     {
-      // Rendered before the file is opened: the transfer encoding depends on the whole body.
-      StringBuilder body = new(Layout?.Header);
-      foreach (string record in MailBodies.Render(events, RenderLoggingEvent, ErrorHandler))
+      string[] records = MailBodies.Render(events, RenderLoggingEvent, ErrorHandler);
+      for (int i = 0; i < records.Length; i++)
       {
         // A CR without LF from content would get the mail refused by a strict MTA.
-        body.Append(record.EscapeLoneCarriageReturns().EscapeNulCharacters());
+        records[i] = records[i].EscapeLoneCarriageReturns().EscapeNulCharacters();
       }
+
       // No SMTP DATA terminator: the pickup service reads the file to its end.
-      string text = body.Append(Layout?.Footer).Append(Environment.NewLine).ToString();
-      bool eightBit = MailBodies.FitsEightBit(text);
-
-      StreamWriter writer;
-
-      // Impersonate to open the file
-      // Written under its final name: an I/O error mid write leaves a partial mail, accepted.
-      string filePath = Path.Combine(PickupDir.EnsureNotNull(), Guid.NewGuid().ToString("N") + _fileExtension);
-      using (SecurityContext?.Impersonate(this))
+      List<string> bodies = MailBodies.Split(Layout?.Header, records, Layout?.Footer + Environment.NewLine,
+        Encoding.UTF8, MaxBodySize, out int cutRecords);
+      if (cutRecords > 0)
       {
-        // Not File.CreateText: its encoding throws on an unpaired surrogate and would leave a truncated mail.
-        writer = new StreamWriter(filePath, false, new UTF8Encoding(false));
+        ErrorHandler.Error($"Truncated {cutRecords} logging event(s) to fit a mail body of {MaxBodySize} bytes.");
       }
 
-      using (writer)
+      foreach (string body in bodies)
       {
-        writer.WriteLine("To: " + To);
-        writer.WriteLine("From: " + From);
-        writer.WriteLine("Subject: " + Subject);
-        writer.WriteLine("Date: " + DateTime.UtcNow.ToString("r"));
-        writer.WriteLine("MIME-Version: 1.0");
-        writer.WriteLine("Content-Type: text/plain; charset=utf-8");
-        writer.WriteLine("Content-Transfer-Encoding: " + (eightBit ? "8bit" : "base64"));
-        writer.WriteLine();
-
-        if (eightBit)
+        try
         {
-          writer.Write(text);
+          WriteMail(body);
         }
-        else
+        catch (Exception e) when (!e.IsFatal())
         {
-          WriteBase64(writer, text);
+          // Each mail on its own: one failed file does not cost the rest of the batch.
+          ErrorHandler.Error($"Failed to write a mail to the pickup directory [{PickupDir}].", e);
         }
       }
     }
     catch (Exception e) when (!e.IsFatal())
     {
-      ErrorHandler.Error("Error occurred while sending e-mail notification.", e);
+      ErrorHandler.Error($"Failed to create the mails for {events.Length} logging event(s).", e);
+    }
+  }
+
+  /// <summary>
+  /// Writes one mail file into <see cref="PickupDir"/>.
+  /// </summary>
+  private void WriteMail(string text)
+  {
+    // Decided before the file is opened: the transfer encoding depends on the whole body.
+    bool eightBit = MailBodies.FitsEightBit(text);
+
+    StreamWriter writer;
+
+    // Impersonate to open the file
+    // Written under its final name: an I/O error mid write leaves a partial mail, accepted.
+    string filePath = Path.Combine(PickupDir.EnsureNotNull(), Guid.NewGuid().ToString("N") + _fileExtension);
+    using (SecurityContext?.Impersonate(this))
+    {
+      // Not File.CreateText: its encoding throws on an unpaired surrogate and would leave a truncated mail.
+      writer = new StreamWriter(filePath, false, new UTF8Encoding(false));
+    }
+
+    using (writer)
+    {
+      writer.WriteLine("To: " + To);
+      writer.WriteLine("From: " + From);
+      writer.WriteLine("Subject: " + Subject);
+      writer.WriteLine("Date: " + DateTime.UtcNow.ToString("r"));
+      writer.WriteLine("MIME-Version: 1.0");
+      writer.WriteLine("Content-Type: text/plain; charset=utf-8");
+      writer.WriteLine("Content-Transfer-Encoding: " + (eightBit ? "8bit" : "base64"));
+      writer.WriteLine();
+
+      if (eightBit)
+      {
+        writer.Write(text);
+      }
+      else
+      {
+        WriteBase64(writer, text);
+      }
     }
   }
 
@@ -208,6 +258,11 @@ public class SmtpPickupDirAppender : BufferingAppenderSkeleton
 
     // After the path: a resize in the base sends the old buffer into PickupDir.
     base.ActivateOptions();
+    if (!MailBodies.LeavesRoomForRecords(Layout?.Header, Layout?.Footer + Environment.NewLine, Encoding.UTF8, MaxBodySize))
+    {
+      ErrorHandler.Error(
+        $"Header and footer leave no room in a mail body of {MaxBodySize} bytes: every event will be sent as the truncation marker alone.");
+    }
   }
 
   /// <summary>

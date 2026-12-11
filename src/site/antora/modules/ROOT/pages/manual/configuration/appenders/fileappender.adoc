@@ -42,7 +42,6 @@ what another process wrote meanwhile stays.
 
 This example shows how to configure the file name to write to using an environment variable TEMP.
 The encoding to use to write to the file is also specified.
-A character the encoding cannot represent is written as a `\uXXXX` escape, never as a best fit substitute or `?`.
 
 [source,xml]
 ----
@@ -55,6 +54,10 @@ A character the encoding cannot represent is written as a `\uXXXX` escape, never
   </layout>
 </appender>
 ----
+
+[#fileappender-encoding]
+:encoding-option: encoding
+include::partial$content-encoding.adoc[]
 
 The appender also expands `%TEMP%`-style variables in the file name, before it makes the path absolute.
 A variable that holds a rooted path stays rooted.

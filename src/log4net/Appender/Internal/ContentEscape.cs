@@ -130,6 +130,7 @@ internal static class ContentEscape
     /// <returns>The content with every unencodable character escaped.</returns>
     internal string EscapeUnencodableText(Encoding encoding)
     {
+      // ISO-2022 is not supported, see .oss-scanner/threat_model.md.
       Encoding escaping = encoding.WithEscapingFallback();
       return escaping.GetString(escaping.GetBytes(message));
     }
@@ -171,7 +172,8 @@ internal static class ContentEscape
   extension(Encoding encoding)
   {
     /// <summary>
-    /// Returns a copy of the encoding that writes what it cannot carry as <c>\uXXXX</c>.
+    /// Returns a copy of the encoding that writes what it cannot carry as <c>\uXXXX</c>, or as
+    /// <c>?</c> when it cannot carry that escape either.
     /// </summary>
     /// <returns>The encoding to write rendered content with.</returns>
     /// <remarks>
@@ -180,7 +182,17 @@ internal static class ContentEscape
     internal Encoding WithEscapingFallback()
     {
       Encoding escaping = encoding.EnsureNotNull().Clone().EnsureIs<Encoding>();
-      escaping.EncoderFallback = EscapingEncoderFallback.Instance;
+      escaping.EncoderFallback = EncoderFallback.ExceptionFallback;
+      try
+      {
+        escaping.GetByteCount(EscapeAlphabet);
+        escaping.EncoderFallback = EscapingEncoderFallback.Instance;
+      }
+      catch (EncoderFallbackException)
+      {
+        // An escape the encoding cannot write would throw inside the fallback and stop the writer.
+        escaping.EncoderFallback = new EncoderReplacementFallback("?");
+      }
       return escaping;
     }
   }
@@ -208,6 +220,9 @@ internal static class ContentEscape
   /// </summary>
   internal const string TruncationMarker = "...[truncated]";
 
+  /// <summary>Every character <see cref="Escape"/> can write.</summary>
+  private const string EscapeAlphabet = @"\0123456789abcdefu";
+
   internal static string Escape(char c) => "\\u" + ((int)c).ToString("x4", CultureInfo.InvariantCulture);
 
   /// <summary>
@@ -225,7 +240,8 @@ internal static class ContentEscape
 
     Encoder encoder = encoding.GetEncoder();
     char[] chars = new char[Math.Min(text.Length, 1024)];
-    byte[] bytes = new byte[4096];
+    // Room for a whole escaped chunk: an encoder that runs out of room inside an escape miscounts it.
+    byte[] bytes = new byte[Math.Min(encoding.GetMaxByteCount(chars.Length), budget)];
     int count = 0;
     while (count < text.Length && budget > 0)
     {

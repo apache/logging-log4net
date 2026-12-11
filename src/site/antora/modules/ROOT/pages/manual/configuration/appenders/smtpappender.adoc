@@ -217,7 +217,7 @@ See xref:#mailkit-smtpappender-transport-security[].
 |The encoding of the subject line, for example `utf-8`. Defaults to `utf-8`.
 
 |`bodyEncoding`
-|The encoding of the message body, for example `utf-8`. Defaults to `utf-8`. A character it cannot represent is written as a `\uXXXX` escape.
+|The encoding of the message body, for example `utf-8`. Defaults to `utf-8`. See the xref:#mailkit-smtpappender-encoding[rules for the encoding].
 The body goes out quoted-printable, or base64 for UTF-16 and UTF-32, so a carriage return from logged content never reaches the relay bare.
 
 |`maxBodySize`
@@ -240,6 +240,12 @@ Quoted-printable can triple the size on the wire. The legacy appender has the sa
 |`evaluator`
 |An `ITriggeringEventEvaluator` deciding which events trigger a send.
 |===
+
+A `utf-16` or `utf-32` body starts with a byte order mark.
+
+[#mailkit-smtpappender-encoding]
+:encoding-option: bodyEncoding
+include::partial$content-encoding.adoc[]
 
 `to`, `cc` and `bcc` also accept semicolons as separators, and quoted display names such as `"Doe, John" <john@example.com>`.
 
@@ -306,6 +312,9 @@ the one `SmtpClient.Send` call. Both default to `15000`.
 * The mail is sent from a background thread rather than by the thread that logged, see
 <<mailkit-smtpappender-options>>. Failures are reported to the error handler as before, but after
 the logging call has returned.
+* For `shift_jis` and the code pages 1250 to 1254, the legacy appender gives a different character set
+in the mail header than the body uses. A mail program then shows non-ASCII text incorrectly. Use UTF-8
+with the legacy appender.
 
 `enableSsl` keeps its meaning but not its default: it is `true` here and `false` in the legacy
 appender, so a configuration that set neither option now requires transport security.

@@ -458,7 +458,7 @@ public class SmtpPickupDirAppenderTest
   /// An escaped lone CR does not change the transfer encoding.
   /// </summary>
   [Test]
-  public void ALoneCarriageReturnStaysEightBit()
+  public void AnEscapedCarriageReturnStaysEightBit()
   {
     Mail mail = LogAndRead(null, "x\ry");
 
@@ -466,7 +466,152 @@ public class SmtpPickupDirAppenderTest
     Assert.That(mail.Body, Is.EqualTo(@"x\ry" + NewLine + NewLine));
   }
 
+  /// <summary>
+  /// A server refuses an oversize mail as a whole, so a batch over the budget becomes several files.
+  /// </summary>
+  [Test]
+  public void ABatchOverTheBudgetIsWrittenAsSeveralMails()
+  {
+    string[] bodies = LogAndReadBodies(out string errors, 4096, null,
+      new string('a', 1500), new string('b', 1500), new string('c', 1500), new string('d', 1500));
+
+    Assert.That(errors, Is.Empty);
+    Assert.That(bodies, Is.EqualTo(new[]
+    {
+      new string('a', 1500) + NewLine + new string('b', 1500) + NewLine + NewLine,
+      new string('c', 1500) + NewLine + new string('d', 1500) + NewLine + NewLine,
+    }));
+  }
+
+  /// <summary>A record too long for one mail is cut, marked and reported.</summary>
+  [Test]
+  public void ARecordOverTheBudgetIsCutAndReported()
+  {
+    string[] bodies = LogAndReadBodies(out string errors, 4096, new PatternLayout("%m"), new string('a', 5000));
+
+    Assert.That(bodies, Is.EqualTo(new[] { new string('a', 4082 - NewLine.Length) + "...[truncated]" + NewLine }));
+    Assert.That(errors, Is.EqualTo("Truncated 1 logging event(s) to fit a mail body of 4096 bytes.\n"));
+  }
+
+  /// <summary>
+  /// A cut can part CR from LF. The lone CR then goes out in base64, where a strict server accepts it.
+  /// </summary>
+  [Test]
+  public void ACutBetweenCarriageReturnAndLineFeedIsBase64()
+  {
+    // Eight full lines, then a line whose CR is the last character that fits before the marker.
+    string message = string.Concat(Enumerable.Repeat(new string('a', 500) + "\r\n", 8))
+      + new string('a', 65 - NewLine.Length) + "\r\n" + new string('b', 100);
+    using AutoTempFolder pickupDir = new();
+    SilentErrorHandler sh = new();
+    SmtpPickupDirAppender appender = CreateSmtpPickupDirAppender(pickupDir.Path, sh);
+    appender.MaxBodySize = 4096;
+    ILogger log = CreateLogger(appender, new PatternLayout("%m"));
+
+    log.Log(GetType(), Level.Info, message, null);
+    DestroyLogger();
+
+    Mail mail = Read(Directory.GetFiles(pickupDir.Path).Single());
+    AssertMimeHeaders(mail, "base64");
+    Assert.That(DecodeBase64(mail.Body), Does.EndWith("a\r...[truncated]" + NewLine));
+  }
+
+  /// <summary>Header and footer that fill the budget leave every event as the marker alone: reported once.</summary>
+  [Test]
+  public void HeaderAndFooterOverTheBudgetAreReported()
+  {
+    using AutoTempFolder pickupDir = new();
+    SilentErrorHandler sh = new();
+    SmtpPickupDirAppender appender = CreateSmtpPickupDirAppender(pickupDir.Path, sh);
+    appender.MaxBodySize = 4096;
+    appender.Layout = new PatternLayout("%m%n") { Header = new string('h', 4082 - NewLine.Length) };
+
+    appender.ActivateOptions();
+
+    Assert.That(sh.Message, Does.StartWith("Header and footer leave no room in a mail body of 4096 bytes"));
+  }
+
+  /// <summary>The default is that of the other mail appenders.</summary>
+  [Test]
+  public void MaxBodySizeDefaultsTo1MiB()
+    => Assert.That(new SmtpPickupDirAppender().MaxBodySize, Is.EqualTo(1_048_576));
+
+  /// <summary>A budget below the smallest useful mail is refused.</summary>
+  [Test]
+  public void MaxBodySizeRejectsValuesBelowTheMinimum()
+    => Assert.That(() => new SmtpPickupDirAppender { MaxBodySize = 4095 }, Throws.TypeOf<ArgumentOutOfRangeException>());
+
+  /// <summary>One mail that cannot be written is reported and does not cost the rest of the batch.</summary>
+  [Test]
+  public void AFailedMailDoesNotCostTheRestOfTheBatch()
+  {
+    using AutoTempFolder pickupDir = new();
+    SilentErrorHandler sh = new();
+    SmtpPickupDirAppender appender = CreateSmtpPickupDirAppender(pickupDir.Path, sh);
+    appender.MaxBodySize = 4096;
+    // Call 1 is ActivateOptions, call 2 opens the first mail.
+    appender.SecurityContext = new FailsOnCall(2);
+    ILogger log = CreateLogger(appender);
+
+    foreach (char c in "abcd")
+    {
+      log.Log(GetType(), Level.Info, new string(c, 1500), null);
+    }
+    DestroyLogger();
+
+    Mail mail = Read(Directory.GetFiles(pickupDir.Path).Single());
+    // Lines of 1500 characters go out as base64.
+    Assert.That(DecodeBase64(mail.Body), Is.EqualTo(new string('c', 1500) + NewLine + new string('d', 1500) + NewLine + NewLine));
+    Assert.That(sh.Message,
+      Is.EqualTo($"Failed to write a mail to the pickup directory [{appender.PickupDir}].\nno access\n"));
+  }
+
+  /// <summary>A security context whose n-th impersonation fails.</summary>
+  private sealed class FailsOnCall(int call) : SecurityContext
+  {
+    private int _calls;
+
+    /// <inheritdoc/>
+    public override IDisposable? Impersonate(object state)
+      => ++_calls == call ? throw new UnauthorizedAccessException("no access") : null;
+  }
+
   private static string NewLine => Environment.NewLine;
+
+  /// <summary>
+  /// Logs the messages with the given budget and reads back the decoded bodies of all mails, sorted.
+  /// </summary>
+  private static string[] LogAndReadBodies(out string errors, int maxBodySize, PatternLayout? layout, params string[] messages)
+  {
+    using AutoTempFolder pickupDir = new();
+    SilentErrorHandler sh = new();
+    SmtpPickupDirAppender appender = CreateSmtpPickupDirAppender(pickupDir.Path, sh);
+    appender.MaxBodySize = maxBodySize;
+    ILogger log = CreateLogger(appender, layout);
+    foreach (string message in messages)
+    {
+      log.Log(typeof(SmtpPickupDirAppenderTest), Level.Info, message, null);
+    }
+    DestroyLogger();
+
+    errors = sh.Message;
+    string[] bodies = Directory.GetFiles(pickupDir.Path).Select(Read)
+      .Select(mail => mail.Headers.Contains("Content-Transfer-Encoding: base64") ? DecodeBase64(mail.Body) : mail.Body)
+      .ToArray();
+    Array.Sort(bodies, StringComparer.Ordinal);
+    return bodies;
+  }
+
+  /// <summary>Reads one mail file.</summary>
+  private static Mail Read(string file)
+  {
+    byte[] bytes = File.ReadAllBytes(file);
+    string content = new UTF8Encoding(false, true).GetString(bytes);
+    int end = content.IndexOf(NewLine + NewLine, StringComparison.Ordinal);
+    Assert.That(end, Is.GreaterThan(0), "no blank line after the headers");
+    return new(content.Substring(0, end).Split([NewLine], StringSplitOptions.None),
+      content.Substring(end + 2 * NewLine.Length), bytes);
+  }
 
   /// <summary>
   /// Logs the messages through a new pickup appender and reads back the one mail it wrote.
@@ -483,12 +628,7 @@ public class SmtpPickupDirAppenderTest
     DestroyLogger();
 
     Assert.That(sh.Message, Is.Empty, "Unexpected error message");
-    byte[] bytes = File.ReadAllBytes(Directory.GetFiles(pickupDir.Path).Single());
-    string content = new UTF8Encoding(false, true).GetString(bytes);
-    int end = content.IndexOf(NewLine + NewLine, StringComparison.Ordinal);
-    Assert.That(end, Is.GreaterThan(0), "no blank line after the headers");
-    return new(content.Substring(0, end).Split([NewLine], StringSplitOptions.None),
-      content.Substring(end + 2 * NewLine.Length), bytes);
+    return Read(Directory.GetFiles(pickupDir.Path).Single());
   }
 
   /// <summary>

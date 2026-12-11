@@ -30,12 +30,18 @@ The path is relative to the application's base directory (AppDomain.BaseDirector
 Each file is a MIME message, read to its end by the pickup service, and carries no SMTP DATA
 terminator. Its headers are `MIME-Version: 1.0`, `Content-Type: text/plain; charset=utf-8` and
 `Content-Transfer-Encoding: 8bit`, or `base64` when a line of the body exceeds the 998 octets
-RFC 5322 allows or the layout header or footer holds a NUL. Body lines are not dot stuffed, so an
+RFC 5322 allows, the layout header or footer holds a NUL, or the body holds a carriage return without
+a line feed. Body lines are not dot stuffed, so an
 agent that expects SMTP DATA framing is not a supported consumer. A NUL from logged content is
 written as `\0`. A carriage return from logged content that is not
 followed by a line feed is written as `\r`: SMTP allows it only as part of a line end, and a strict
 mail server such as Sendmail refuses the mail otherwise. Events are escaped one by one, so a CR
 ending one event before an LF starting the next is written as `\r` and a line feed.
+
+* `maxBodySize` is the maximum size of one mail body in UTF-8 bytes. The default is `1048576`. The minimum is `4096`.
+* With `base64`, the file is larger than this value by more than one third.
+* If a batch is larger, the appender writes more than one file.
+* If one event is larger, the appender cuts the event and adds `...[truncated]`.
 
 The following example shows how to configure the SmtpPickupDirAppender to deliver log events via SMTP email.
 The `To`, `From`, `Subject` and `PickupDir` are required parameters.

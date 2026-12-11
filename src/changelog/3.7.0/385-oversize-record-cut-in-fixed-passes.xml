@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="385" link="https://github.com/apache/logging-log4net/issues/385"/>
+  <issue id="389" link="https://github.com/apache/logging-log4net/pull/389"/>
+  <description format="asciidoc">The `SmtpAppender`s no longer block logging for seconds when they shorten a very
+  long event to `maxBodySize`. This happened when the event was full of emoji and `bodyEncoding` was a
+  code page such as `windows-1252`. The default `utf-8` was not affected (ANT-2026-L2GQXVBN, fixed by
+  @FreeAndNil)</description>
+</entry>

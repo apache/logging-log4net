@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="changed">
+  <issue id="388" link="https://github.com/apache/logging-log4net/issues/388"/>
+  <issue id="389" link="https://github.com/apache/logging-log4net/pull/389"/>
+  <description format="asciidoc">ISO-2022 encodings (code pages 50220, 50221, 50222 and 50225, for example
+  `iso-2022-jp`) are not supported as `encoding` or `bodyEncoding`. An ESC, SO or SI character in a message
+  changes the character set of the text after it, and the deprecated `SmtpAppender` loses that text.
+  Use UTF-8 (ANT-2026-VHHZQK1T, implemented by @FreeAndNil)</description>
+</entry>

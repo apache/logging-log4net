@@ -100,11 +100,19 @@ public class ContentEscapeTest
   public void TheSealedUtf8KeepsItsPreamble()
     => Assert.That(WithEscapingFallback(Encoding.UTF8).GetPreamble(), Is.EqualTo(Encoding.UTF8.GetPreamble()));
 
-  /// <summary>A stateful encoding keeps its text through the round trip the core mail appender takes.</summary>
+  /// <summary>ISO-2022 is not supported; this pins what ordinary text does today.</summary>
   [Test]
   public void AStatefulEncodingKeepsItsText()
     => Assert.That(EscapeUnencodableText("\u3042 \uff1c\U0001f600", TestEncodings.Get("iso-2022-jp")),
       Is.EqualTo("\u3042 \uff1c\\ud83d\\ude00"));
+
+  /// <summary>
+  /// An encoding without a backslash cannot write the escape. It writes <c>?</c>, never a best fit:
+  /// U+FF1C must not become <c>&lt;</c>.
+  /// </summary>
+  [Test]
+  public void AnEncodingWithoutABackslashWritesAQuestionMark()
+    => Assert.That(EscapeUnencodableText("a\uff1cb@c\\d", TestEncodings.Get("x-IA5-German")), Is.EqualTo("a?b?c?d"));
 
   /// <summary>An extra layout such as a category gets the same escape as the main layout.</summary>
   [Test]
@@ -256,6 +264,26 @@ public class ContentEscapeTest
     Assert.That(byteCount, Is.EqualTo(14));
   }
 
+  /// <summary>
+  /// A code page encoder that runs out of room inside the escape of a pair counts the first half as
+  /// written. With room for a whole chunk that happens once, at the cut, and not in every chunk.
+  /// </summary>
+  [Test]
+  public void EscapedPairsDoNotMakeTheCutMeasureTheTextAgainAndAgain()
+  {
+    MeasuringEncoding windows1252 = new(WithEscapingFallback(TestEncodings.Get("windows-1252")));
+    string unit = "a\U0001F600";
+
+    // 13 bytes a unit: 7691 units and one more 'a' are 99984 bytes, the marker 14.
+    string result = TruncateToBytes(string.Concat(Enumerable.Repeat(unit, 20000)), windows1252, 100000,
+      out int byteCount);
+
+    Assert.That(result, Is.EqualTo(string.Concat(Enumerable.Repeat(unit, 7691)) + "a...[truncated]"));
+    Assert.That(byteCount, Is.EqualTo(99998));
+    // The text, the marker and the cut, then a few corrections at the cut. It was 25 and grew with the budget.
+    Assert.That(windows1252.WholeTextMeasurements, Is.LessThanOrEqualTo(9));
+  }
+
   private static Encoding WithEscapingFallback(Encoding encoding)
     => _contentEscape.Invoke<Encoding>(nameof(WithEscapingFallback), [encoding]);
 
@@ -278,4 +306,40 @@ public class ContentEscapeTest
 
   private static string FormatWithEscapedSurrogates(LayoutSkeleton layout, LoggingEvent loggingEvent)
     => _contentEscape.Invoke<string>(nameof(FormatWithEscapedSurrogates), [layout, loggingEvent]);
+
+  /// <summary>Counts how often the byte length of a whole string is asked for.</summary>
+  private sealed class MeasuringEncoding(Encoding inner) : Encoding
+  {
+    internal int WholeTextMeasurements { get; private set; }
+
+    /// <inheritdoc/>
+    public override int GetByteCount(string s)
+    {
+      WholeTextMeasurements++;
+      return inner.GetByteCount(s);
+    }
+
+    /// <inheritdoc/>
+    public override int GetByteCount(char[] chars, int index, int count) => inner.GetByteCount(chars, index, count);
+
+    /// <inheritdoc/>
+    public override int GetBytes(char[] chars, int charIndex, int charCount, byte[] bytes, int byteIndex)
+      => inner.GetBytes(chars, charIndex, charCount, bytes, byteIndex);
+
+    /// <inheritdoc/>
+    public override int GetCharCount(byte[] bytes, int index, int count) => inner.GetCharCount(bytes, index, count);
+
+    /// <inheritdoc/>
+    public override int GetChars(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex)
+      => inner.GetChars(bytes, byteIndex, byteCount, chars, charIndex);
+
+    /// <inheritdoc/>
+    public override int GetMaxByteCount(int charCount) => inner.GetMaxByteCount(charCount);
+
+    /// <inheritdoc/>
+    public override int GetMaxCharCount(int byteCount) => inner.GetMaxCharCount(byteCount);
+
+    /// <inheritdoc/>
+    public override Encoder GetEncoder() => inner.GetEncoder();
+  }
 }

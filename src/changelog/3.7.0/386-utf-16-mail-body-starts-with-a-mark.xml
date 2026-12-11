@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="386" link="https://github.com/apache/logging-log4net/issues/386"/>
+  <issue id="389" link="https://github.com/apache/logging-log4net/pull/389"/>
+  <description format="asciidoc">A `utf-16` or `utf-32` mail from `SmtpAppender` (in `log4net` and `log4net.Ext.Mail`)
+  now starts with a byte order mark. Without it, a mail program could guess the wrong byte order and show
+  the whole mail as garbage (ANT-2026-VHDMNQO8, fixed by @FreeAndNil)</description>
+</entry>

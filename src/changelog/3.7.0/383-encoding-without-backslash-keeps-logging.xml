@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="383" link="https://github.com/apache/logging-log4net/issues/383"/>
+  <issue id="389" link="https://github.com/apache/logging-log4net/pull/389"/>
+  <description format="asciidoc">`FileAppender` keeps logging when its `encoding` has no backslash, for example
+  `x-IA5-German`. Since 3.6.0, the first character that the encoding cannot write stopped all further
+  logging to the file. Such a character now becomes `?`. These encodings are not supported, use UTF-8
+  (ANT-2026-SGDJ7ZNK, fixed by @FreeAndNil)</description>
+</entry>

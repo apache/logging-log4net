@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="384" link="https://github.com/apache/logging-log4net/issues/384"/>
+  <issue id="389" link="https://github.com/apache/logging-log4net/pull/389"/>
+  <description format="asciidoc">When `ColoredConsoleAppender` output goes to a file or a pipe, a character that the
+  console code page cannot write now appears as `\uXXXX`. Before, a similar character could replace it,
+  for example `&lt;` for U+FF1C (the wide less-than sign), which could break XML output. Output to a
+  console window is unchanged (ANT-2026-D65ETPLW, fixed by @FreeAndNil)</description>
+</entry>

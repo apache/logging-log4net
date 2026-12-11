@@ -20,6 +20,7 @@
 using System;
 using System.IO;
 using System.Text;
+using log4net.Appender.Internal;
 using log4net.Core;
 using log4net.Util;
 
@@ -343,7 +344,8 @@ public class ColoredConsoleAppender : AppenderSkeleton
     Stream consoleOutputStream = _writeToErrorStream ? Console.OpenStandardError() : Console.OpenStandardOutput();
 
     // Look up the codepage encoding for the console
-    Encoding consoleEncoding = EncodingWithoutPreamble.Get(Encoding.GetEncoding(NativeMethods.GetConsoleOutputCP()));
+    Encoding consoleEncoding = GetWriterEncoding(Encoding.GetEncoding(NativeMethods.GetConsoleOutputCP()),
+      _writeToErrorStream ? Console.IsErrorRedirected : Console.IsOutputRedirected);
 
     // Create a writer around the console stream
     _consoleOutputWriter = new StreamWriter(consoleOutputStream, consoleEncoding, 0x100)
@@ -369,6 +371,12 @@ public class ColoredConsoleAppender : AppenderSkeleton
   /// standard error output stream.
   /// </summary>
   public const string ConsoleError = "Console.Error";
+
+  /// <summary>
+  /// The encoding to write with: redirected output may be parsed, so it gets no best fit characters.
+  /// </summary>
+  private static Encoding GetWriterEncoding(Encoding consoleEncoding, bool isRedirected)
+    => EncodingWithoutPreamble.Get(isRedirected ? consoleEncoding.WithEscapingFallback() : consoleEncoding);
 
   /// <summary>
   /// Flag to write output to the error stream rather than the standard output stream

@@ -71,7 +71,7 @@ internal static class MailBodies
   }
 
   /// <summary>
-  /// Tells whether <paramref name="body"/> may go out as 8bit: no NUL and no line over 998 UTF-8 octets.
+  /// Tells whether <paramref name="body"/> may go out as 8bit: no NUL, no lone CR and no line over 998 UTF-8 octets.
   /// </summary>
   /// <param name="body">The whole body, layout header and footer included.</param>
   /// <returns><see langword="false"/> when the body has to go out as base64.</returns>
@@ -95,9 +95,14 @@ internal static class MailBodies
         octets = 0;
         continue;
       }
-      if (c == '\r' && i + 1 < body.Length && body[i + 1] == '\n')
+      if (c == '\r')
       {
-        continue;
+        if (i + 1 < body.Length && body[i + 1] == '\n')
+        {
+          continue;
+        }
+        // A cut can part CR from LF, and a strict server refuses a lone CR.
+        return false;
       }
       if (char.IsHighSurrogate(c) && i + 1 < body.Length && char.IsLowSurrogate(body[i + 1]))
       {
@@ -135,7 +140,8 @@ internal static class MailBodies
   internal static List<string> Split(string? header, IReadOnlyList<string> records, string? footer,
     Encoding encoding, int maxBodySize, out int cutRecords)
   {
-    header ??= string.Empty;
+    // The mark opens every body, so it is part of the header for the budget and for each new body.
+    header = GetByteOrderMark(encoding) + header;
     footer ??= string.Empty;
     int budget = maxBodySize - encoding.GetByteCount(header) - encoding.GetByteCount(footer);
     List<string> bodies = [];
@@ -179,6 +185,15 @@ internal static class MailBodies
   /// <param name="maxBodySize">The budget per body in bytes.</param>
   /// <returns><see langword="true"/> when a record can carry at least some of its text.</returns>
   internal static bool LeavesRoomForRecords(string? header, string? footer, Encoding encoding, int maxBodySize)
-    => encoding.GetByteCount(header ?? string.Empty) + encoding.GetByteCount(footer ?? string.Empty)
+    => encoding.GetByteCount(GetByteOrderMark(encoding) + header) + encoding.GetByteCount(footer ?? string.Empty)
       + encoding.GetByteCount(ContentEscape.TruncationMarker) < maxBodySize;
+
+  /// <summary>
+  /// The mark a body in <paramref name="encoding"/> starts with: U+FEFF for <c>utf-16</c> and <c>utf-32</c>,
+  /// otherwise nothing.
+  /// </summary>
+  /// <remarks>
+  /// These two names leave the byte order to the first bytes of the body (RFC 2781, 4.3 for <c>utf-16</c>).
+  /// </remarks>
+  private static string GetByteOrderMark(Encoding encoding) => encoding.CodePage is 1200 or 12000 ? "\uFEFF" : string.Empty;
 }
