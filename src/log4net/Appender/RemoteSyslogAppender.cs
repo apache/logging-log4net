@@ -551,7 +551,9 @@ public class RemoteSyslogAppender : UdpAppender
   /// How long a logging call waits for room in a full queue. Defaults to 5000, 0 never waits.
   /// </summary>
   /// <remarks>
-  /// Once a wait timed out, logging calls drop without waiting until a send succeeds.
+  /// Once a wait timed out, logging calls drop without waiting until a send succeeds. In
+  /// <see cref="SyslogNewLineHandling.Split"/> mode the wait applies to each line, so an event with
+  /// many lines can wait longer in total.
   /// </remarks>
   /// <exception cref="ArgumentOutOfRangeException">The value specified is negative.</exception>
   public int EnqueueTimeoutMillis

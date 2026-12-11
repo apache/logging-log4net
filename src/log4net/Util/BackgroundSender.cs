@@ -34,8 +34,9 @@ namespace log4net.Util;
 /// <para>
 /// An appender that sends over the network blocks the thread that made the logging call,
 /// and every other thread logging to the same appender behind it, for as long as the sink
-/// takes to answer. Queueing the work instead bounds that wait to the enqueue timeout, and once
-/// a wait timed out, further items are dropped without waiting until a send succeeds.
+/// takes to answer. Queueing the work instead bounds the wait of one call to the enqueue timeout;
+/// calls that wait one after the other add up. Once a wait timed out, further items are dropped
+/// without waiting until a send succeeds.
 /// </para>
 /// <para>
 /// The queue has a fixed capacity. Work is delivered in the order it was queued, by one
