@@ -51,6 +51,9 @@ Less important or out of scope:
 - A logged object's own `ToString()` is application code: one that recurses or never terminates is
   not a log4net defect. One that throws is caught while rendering (`RendererMap.FindAndRender`); a
   path where that exception still reaches the logging caller is in scope.
+- The character set in the mail header tells a reader how to decode the body. Only `utf-16` and `utf-32`
+  leave the byte order open, and log4net writes a byte order mark for them. A reader that follows a byte
+  order mark against the character set in the header is not a finding.
 - An encoding that cannot write a backslash (for example `x-IA5-German`, `IBM420`) is not supported.
   log4net writes `?` for a character that such an encoding cannot write. XML layouts are not supported
   with it.

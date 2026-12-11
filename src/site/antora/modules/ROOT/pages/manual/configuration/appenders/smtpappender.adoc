@@ -241,6 +241,8 @@ Quoted-printable can triple the size on the wire. The legacy appender has the sa
 |An `ITriggeringEventEvaluator` deciding which events trigger a send.
 |===
 
+A `utf-16` or `utf-32` body starts with a byte order mark.
+
 [#mailkit-smtpappender-encoding]
 :encoding-option: bodyEncoding
 include::partial$content-encoding.adoc[]

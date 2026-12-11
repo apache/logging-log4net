@@ -642,6 +642,45 @@ public class SmtpAppenderTest
     Assert.That(_transport.SentMails[0].Body, Contains.Substring("a\rb \u0a41").Using(StringComparison.Ordinal));
   }
 
+  /// <summary>
+  /// The name <c>utf-16</c> leaves the byte order to the first two bytes of the body. The appender
+  /// writes its own mark there, so U+FFFE from the first record is text and not a mark.
+  /// </summary>
+  [Test]
+  public void AUtf16BodyStartsWithAByteOrderMark()
+  {
+    SmtpAppender appender = CreateAppender();
+    appender.BodyEncoding = Encoding.Unicode;
+
+    Append(appender, "\ufffelogin failed for mallory");
+
+    using System.IO.MemoryStream raw = new(_transport.SentMails[0].Raw);
+    using MimeMessage received = MimeMessage.Load(raw);
+    using System.IO.MemoryStream content = new();
+    ((TextPart)received.Body!).Content!.DecodeTo(content);
+    byte[] expected = [0xFF, 0xFE, .. Encoding.Unicode.GetBytes("\ufffelogin failed for mallory" + Environment.NewLine)];
+    Assert.That(_transport.SentMails[0].BodyCharset, Is.EqualTo("utf-16").IgnoreCase);
+    Assert.That(content.ToArray(), Is.EqualTo(expected));
+  }
+
+  /// <summary>The name <c>utf-32</c> leaves the byte order open too, and U+FFFE could pass for a mark there.</summary>
+  [Test]
+  public void AUtf32BodyStartsWithAByteOrderMark()
+  {
+    SmtpAppender appender = CreateAppender();
+    appender.BodyEncoding = Encoding.UTF32;
+
+    Append(appender, "\ufffelogin failed for mallory");
+
+    using System.IO.MemoryStream raw = new(_transport.SentMails[0].Raw);
+    using MimeMessage received = MimeMessage.Load(raw);
+    using System.IO.MemoryStream content = new();
+    ((TextPart)received.Body!).Content!.DecodeTo(content);
+    byte[] expected = [0xFF, 0xFE, 0, 0, .. Encoding.UTF32.GetBytes("\ufffelogin failed for mallory" + Environment.NewLine)];
+    Assert.That(_transport.SentMails[0].BodyCharset, Is.EqualTo("utf-32").IgnoreCase);
+    Assert.That(content.ToArray(), Is.EqualTo(expected));
+  }
+
   /// <summary>1 MiB stays under the 10 MB limit of common servers even when quoted-printable triples it.</summary>
   [Test]
   public void MaxBodySizeDefaultsTo1MiB()

@@ -125,6 +125,98 @@ public class SmtpAppenderTest
     Assert.That(errorHandler.Messages, Has.Count.EqualTo(1));
   }
 
+  /// <summary>
+  /// The name <c>utf-16</c> leaves the byte order to the first two bytes of the body. The appender
+  /// writes its own mark there, so U+FFFE from the first record is text and not a mark.
+  /// </summary>
+  [Test]
+  public void AUtf16BodyStartsWithAByteOrderMark()
+  {
+    RecordingSmtpAppender appender = CreateRecordingAppender();
+    appender.Layout = new PatternLayout("%m\n");
+    appender.BodyEncoding = Encoding.Unicode;
+
+    SendBatch(appender, "\ufffelogin failed for mallory", "login failed for bob");
+
+    Assert.That(appender.Bodies, Is.EqualTo(new[] { "\ufeff\ufffelogin failed for mallory\nlogin failed for bob\n" }));
+  }
+
+  /// <summary>The name <c>utf-32</c> leaves the byte order open too, and U+FFFE could pass for a mark there.</summary>
+  [Test]
+  public void AUtf32BodyStartsWithAByteOrderMark()
+  {
+    RecordingSmtpAppender appender = CreateRecordingAppender();
+    appender.Layout = new PatternLayout("%m\n");
+    appender.BodyEncoding = Encoding.UTF32;
+
+    SendBatch(appender, "\ufffelogin failed for mallory", "login failed for bob");
+
+    Assert.That(appender.Bodies, Is.EqualTo(new[] { "\ufeff\ufffelogin failed for mallory\nlogin failed for bob\n" }));
+  }
+
+  /// <summary>The mark is part of the body: a record cut to fit leaves two bytes for it.</summary>
+  [Test]
+  public void ARecordCutInUtf16LeavesRoomForTheMark()
+  {
+    RecordingSmtpAppender appender = CreateRecordingAppender();
+    appender.BodyEncoding = Encoding.Unicode;
+
+    SendBatch(appender, new string('a', 5000));
+
+    // 4096 bytes less the mark, header, footer and marker, at two bytes a character.
+    Assert.That(appender.Bodies, Is.EqualTo(new[] { "\ufeffH\n" + new string('a', 2029) + "...[truncated]F\n" }));
+  }
+
+  /// <summary>Every mail of a split batch is a body of its own and starts with the mark.</summary>
+  [Test]
+  public void EveryMailOfASplitUtf16BatchStartsWithTheMark()
+  {
+    RecordingSmtpAppender appender = CreateRecordingAppender();
+    appender.BodyEncoding = Encoding.Unicode;
+
+    SendBatch(appender, new string('a', 1500), new string('b', 1500));
+
+    Assert.That(appender.Bodies, Has.Count.EqualTo(2));
+    // Compared as characters: a culture-sensitive StartsWith ignores U+FEFF.
+    Assert.That(appender.Bodies.ConvertAll(body => body[0]), Is.All.EqualTo('\ufeff'));
+  }
+
+  /// <summary>Only <c>utf-16</c> and <c>utf-32</c> need the mark: the other names fix the byte order or have none.</summary>
+  [TestCase("utf-8")]
+  [TestCase("utf-16BE")]
+  [TestCase("iso-8859-1")]
+  public void OtherBodyEncodingsGetNoMark(string encoding)
+  {
+    RecordingSmtpAppender appender = CreateRecordingAppender();
+    appender.BodyEncoding = Encoding.GetEncoding(encoding);
+
+    SendBatch(appender, "login failed for mallory");
+
+    Assert.That(appender.Bodies, Is.EqualTo(new[] { "H\nlogin failed for mallory\nF\n" }));
+  }
+
+  /// <summary>The mark counts when header and footer are checked against the budget at activation.</summary>
+  [TestCase(2031, 0)]
+  [TestCase(2032, 1)]
+  public void TheMarkCountsWhenHeaderAndFooterAreChecked(int headerLength, int reports)
+  {
+    // In utf-16: 2 bytes for the mark, 2 a character for header and footer, 28 for the truncation marker.
+    PatternLayout layout = new() { ConversionPattern = "%m\n", Header = new string('h', headerLength), Footer = "f" };
+    layout.ActivateOptions();
+    RecordingErrorHandler errorHandler = new();
+    RecordingSmtpAppender appender = new()
+    {
+      Layout = layout,
+      MaxBodySize = 4096,
+      BodyEncoding = Encoding.Unicode,
+      ErrorHandler = errorHandler
+    };
+
+    appender.ActivateOptions();
+
+    Assert.That(errorHandler.Messages, Has.Count.EqualTo(reports));
+  }
+
   private static RecordingSmtpAppender CreateRecordingAppender()
   {
     // A literal \n rather than %n, so that the bodies are the same on every platform.
