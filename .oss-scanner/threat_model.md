@@ -61,6 +61,8 @@ Less important or out of scope:
   character in content changes the character set of the text after it. The deprecated
   `log4net.Appender.SmtpAppender` loses the text after such a character. Code page 50220 writes
   halfwidth katakana as fullwidth katakana.
+- The deprecated `log4net.Appender.SmtpAppender` gives a different character set in the mail header
+  than the body uses for code page 932 (`iso-2022-jp` for `shift_jis`) and code pages 1250 to 1254.
 
 ## How to exercise it
 

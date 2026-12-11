@@ -312,6 +312,9 @@ the one `SmtpClient.Send` call. Both default to `15000`.
 * The mail is sent from a background thread rather than by the thread that logged, see
 <<mailkit-smtpappender-options>>. Failures are reported to the error handler as before, but after
 the logging call has returned.
+* For `shift_jis` and the code pages 1250 to 1254, the legacy appender gives a different character set
+in the mail header than the body uses. A mail program then shows non-ASCII text incorrectly. Use UTF-8
+with the legacy appender.
 
 `enableSsl` keeps its meaning but not its default: it is `true` here and `false` in the legacy
 appender, so a configuration that set neither option now requires transport security.
