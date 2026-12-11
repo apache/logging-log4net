@@ -70,7 +70,35 @@ public sealed class ReaderWriterLock
   /// reaches zero, the lock is released.
   /// </para>
   /// </remarks>
-  public void ReleaseReaderLock() => _readerWriterLock.ExitReadLock();
+  public void ReleaseReaderLock()
+  {
+    // Tracks whether the current thread was interrupted while releasing the lock.
+    bool threadInteruupted = false;
+    while (true)
+    {
+      // Release the write lock if it is currently held by this thread.
+      try
+      {
+        if (_readerWriterLock.IsReadLockHeld)
+        {
+            _readerWriterLock.ExitReadLock();
+        }
+        
+        break;
+      }
+      catch (ThreadInterruptedException)
+      {
+        // Retry releasing the lock, but remember the interruption
+        // so it can be restored after the lock is released.
+        threadInteruupted = true;
+      }
+    }
+    // Restore the thread's interrupted state after successfully completing the lock release.
+    if (threadInteruupted)
+    {
+      Thread.CurrentThread.Interrupt();
+    }
+  }
 
   /// <summary>
   /// Acquires the writer lock
@@ -99,7 +127,37 @@ public sealed class ReaderWriterLock
   /// When the count reaches zero, the writer lock is released.
   /// </para>
   /// </remarks>
-  public void ReleaseWriterLock() => _readerWriterLock.ExitWriteLock();
+  public void ReleaseWriterLock()
+  {
+    // Tracks whether the current thread was interrupted while releasing the lock.
+    bool threadInterrupted = false;
+
+    while (true)
+    {
+      try
+      {
+        // Release the write lock if it is currently held by this thread.
+        if (_readerWriterLock.IsWriteLockHeld)
+        {
+          _readerWriterLock.ExitWriteLock();
+        }
+
+        break;
+      }
+      catch (ThreadInterruptedException)
+      {
+        // Retry releasing the lock, but remember the interruption
+        // so it can be restored after the lock is released.
+        threadInterrupted = true;
+      }
+    }
+
+    // Restore the thread's interrupted state after successfully completing the lock release.
+    if (threadInterrupted)
+    {
+      Thread.CurrentThread.Interrupt();
+    }
+  }
 
   private readonly ReaderWriterLockSlim _readerWriterLock = new(LockRecursionPolicy.SupportsRecursion);
 }
