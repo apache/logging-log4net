@@ -55,3 +55,6 @@ This example shows how to colorize multiple levels.
   </layout>
 </appender>
 ----
+
+* If the output is redirected, log4net writes a character that the console code page cannot write as a `\uXXXX` escape.
+* In a console window, the console code page writes a similar character or `?`.
