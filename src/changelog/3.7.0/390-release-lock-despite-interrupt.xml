@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="390" link="https://github.com/apache/logging-log4net/issues/390"/>
+  <issue id="391" link="https://github.com/apache/logging-log4net/pull/391"/>
+  <description format="asciidoc">A logging call or a reload releases the lock of the logger, also when
+  the thread has a pending `Thread.Interrupt`. Before, the lock stayed held. Then a later reload, the
+  shutdown at process exit and the logging calls after it waited forever (reported and fixed by
+  @Aizaz-hash)</description>
+</entry>

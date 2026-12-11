@@ -18,7 +18,9 @@
 #endregion
 
 using System;
+#if !NETFRAMEWORK
 using System.Reflection;
+#endif
 using System.Threading;
 
 using log4net.Util;
@@ -88,7 +90,8 @@ public class ReaderWriterLockTest
       {
         failure = e;
       }
-    });
+    })
+    { IsBackground = true };
     worker.Start();
     Assert.That(acquired.Wait(TimeSpan.FromSeconds(10)), Is.True);
     SetSpinLockHeld(slim, true);
@@ -107,9 +110,13 @@ public class ReaderWriterLockTest
   /// </summary>
   private static void SetSpinLockHeld(ReaderWriterLockSlim slim, bool held)
   {
+#if NETFRAMEWORK
+    slim.SetFieldValue("myLock", held ? 1 : 0);
+#else
     object spinLock = slim.GetFieldValue<object>("_spinLock");
     FieldInfo isLocked = spinLock.GetType().NonPublicField("_isLocked");
     isLocked.SetValue(spinLock, isLocked.FieldType == typeof(bool) ? held : held ? 1 : 0);
     slim.SetFieldValue("_spinLock", spinLock);
+#endif
   }
 }

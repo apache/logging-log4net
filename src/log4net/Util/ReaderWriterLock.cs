@@ -72,30 +72,14 @@ public sealed class ReaderWriterLock
   /// </remarks>
   public void ReleaseReaderLock()
   {
-    // Tracks whether the current thread was interrupted while releasing the lock.
-    bool threadInteruupted = false;
-    while (true)
+    try
     {
-      // Release the write lock if it is currently held by this thread.
-      try
-      {
-        if (_readerWriterLock.IsReadLockHeld)
-        {
-            _readerWriterLock.ExitReadLock();
-        }
-        
-        break;
-      }
-      catch (ThreadInterruptedException)
-      {
-        // Retry releasing the lock, but remember the interruption
-        // so it can be restored after the lock is released.
-        threadInteruupted = true;
-      }
+      _readerWriterLock.ExitReadLock();
     }
-    // Restore the thread's interrupted state after successfully completing the lock release.
-    if (threadInteruupted)
+    catch (ThreadInterruptedException)
     {
+      // The exit throws before it changes the lock: release again, then give the interrupt back.
+      ReleaseReaderLock();
       Thread.CurrentThread.Interrupt();
     }
   }
@@ -129,32 +113,14 @@ public sealed class ReaderWriterLock
   /// </remarks>
   public void ReleaseWriterLock()
   {
-    // Tracks whether the current thread was interrupted while releasing the lock.
-    bool threadInterrupted = false;
-
-    while (true)
+    try
     {
-      try
-      {
-        // Release the write lock if it is currently held by this thread.
-        if (_readerWriterLock.IsWriteLockHeld)
-        {
-          _readerWriterLock.ExitWriteLock();
-        }
-
-        break;
-      }
-      catch (ThreadInterruptedException)
-      {
-        // Retry releasing the lock, but remember the interruption
-        // so it can be restored after the lock is released.
-        threadInterrupted = true;
-      }
+      _readerWriterLock.ExitWriteLock();
     }
-
-    // Restore the thread's interrupted state after successfully completing the lock release.
-    if (threadInterrupted)
+    catch (ThreadInterruptedException)
     {
+      // The exit throws before it changes the lock: release again, then give the interrupt back.
+      ReleaseWriterLock();
       Thread.CurrentThread.Interrupt();
     }
   }
