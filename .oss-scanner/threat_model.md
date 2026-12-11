@@ -30,7 +30,7 @@ Matters most:
 - `log4net.Appender.Internal.ContentEscape` and `RemoteSyslogAppender.AppendMessage`: the shared
   escapes are `\0` for NUL, `\r` and `\n`, and `\uXXXX` for anything else. A sink that cannot carry a
   character escapes it visibly; it never drops the character, the rest of the record, or the event,
-  except as noted under severity.
+  except as noted under severity and for the encodings that are not supported (below).
   `AppenderSkeleton.RenderLoggingEvent` escapes lone surrogates for every appender, so a sink needs no
   call of its own for them. NUL stays per sink.
 - Anything where untrusted content reaches pattern converters, format expansion, or the appenders
@@ -51,6 +51,9 @@ Less important or out of scope:
 - A logged object's own `ToString()` is application code: one that recurses or never terminates is
   not a log4net defect. One that throws is caught while rendering (`RendererMap.FindAndRender`); a
   path where that exception still reaches the logging caller is in scope.
+- An encoding that cannot write a backslash (for example `x-IA5-German`, `IBM420`) is not supported.
+  log4net writes `?` for a character that such an encoding cannot write. XML layouts are not supported
+  with it.
 
 ## How to exercise it
 

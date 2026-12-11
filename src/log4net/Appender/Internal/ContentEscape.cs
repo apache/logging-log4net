@@ -171,7 +171,8 @@ internal static class ContentEscape
   extension(Encoding encoding)
   {
     /// <summary>
-    /// Returns a copy of the encoding that writes what it cannot carry as <c>\uXXXX</c>.
+    /// Returns a copy of the encoding that writes what it cannot carry as <c>\uXXXX</c>, or as
+    /// <c>?</c> when it cannot carry that escape either.
     /// </summary>
     /// <returns>The encoding to write rendered content with.</returns>
     /// <remarks>
@@ -180,7 +181,17 @@ internal static class ContentEscape
     internal Encoding WithEscapingFallback()
     {
       Encoding escaping = encoding.EnsureNotNull().Clone().EnsureIs<Encoding>();
-      escaping.EncoderFallback = EscapingEncoderFallback.Instance;
+      escaping.EncoderFallback = EncoderFallback.ExceptionFallback;
+      try
+      {
+        escaping.GetByteCount(EscapeAlphabet);
+        escaping.EncoderFallback = EscapingEncoderFallback.Instance;
+      }
+      catch (EncoderFallbackException)
+      {
+        // An escape the encoding cannot write would throw inside the fallback and stop the writer.
+        escaping.EncoderFallback = new EncoderReplacementFallback("?");
+      }
       return escaping;
     }
   }
@@ -207,6 +218,9 @@ internal static class ContentEscape
   /// Marks text that was cut to fit a sink.
   /// </summary>
   internal const string TruncationMarker = "...[truncated]";
+
+  /// <summary>Every character <see cref="Escape"/> can write.</summary>
+  private const string EscapeAlphabet = @"\0123456789abcdefu";
 
   internal static string Escape(char c) => "\\u" + ((int)c).ToString("x4", CultureInfo.InvariantCulture);
 

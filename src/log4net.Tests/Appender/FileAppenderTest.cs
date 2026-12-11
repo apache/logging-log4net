@@ -824,4 +824,50 @@ public sealed class FileAppenderTest
     Assert.That(document.SelectSingleNode("//*[local-name()='message']")!.InnerText,
       Does.StartWith(@"mallory\uff1c/log4j:message\uff1e"));
   }
+
+  /// <summary>
+  /// A code page without a backslash cannot write the escape, and the writer stopped at the first
+  /// character the page lacks, for every later event.
+  /// </summary>
+  [Test]
+  public void AnEncodingWithoutABackslashDoesNotStopTheFile()
+  {
+    using AutoTempFolder folder = new();
+    string file = Path.Combine(folder.Path, "audit.log");
+    Encoding encoding = TestEncodings.Get("x-IA5-German");
+    FileAppender appender = new() { File = file, Encoding = encoding, Layout = new PatternLayout("%m;") };
+    appender.ActivateOptions();
+
+    foreach (string user in new[] { "alice", "bob@example.org", "carol" })
+    {
+      appender.DoAppend(new LoggingEvent(new() { Level = Level.Warn, LoggerName = "Login", Message = user }));
+    }
+    appender.Close();
+
+    Assert.That(File.ReadAllText(file, encoding), Is.EqualTo("alice;bob?example.org;carol;"));
+  }
+
+  /// <summary>
+  /// An XML layout needs <c>[</c> for CDATA, which this code page lacks. The file is then not
+  /// well-formed, but no event is lost.
+  /// </summary>
+  [Test]
+  public void AnXmlLayoutInAnEncodingWithoutABackslashKeepsWriting()
+  {
+    using AutoTempFolder folder = new();
+    string file = Path.Combine(folder.Path, "events.xml");
+    Encoding encoding = TestEncodings.Get("x-IA5-German");
+    FileAppender appender = new() { File = file, Encoding = encoding, Layout = new XmlLayoutSchemaLog4J() };
+    appender.ActivateOptions();
+
+    foreach (string message in new[] { "<<<<<&&&&&", "carol" })
+    {
+      appender.DoAppend(new LoggingEvent(new() { Level = Level.Warn, LoggerName = "Login", Message = message }));
+    }
+    appender.Close();
+
+    string text = File.ReadAllText(file, encoding);
+    Assert.That(text, Contains.Substring("<!?CDATA?<<<<<&&&&&??>").Using(StringComparison.Ordinal));
+    Assert.That(text, Contains.Substring(">carol</log4j:message>").Using(StringComparison.Ordinal));
+  }
 }

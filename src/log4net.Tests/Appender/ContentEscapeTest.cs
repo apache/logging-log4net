@@ -106,6 +106,14 @@ public class ContentEscapeTest
     => Assert.That(EscapeUnencodableText("\u3042 \uff1c\U0001f600", TestEncodings.Get("iso-2022-jp")),
       Is.EqualTo("\u3042 \uff1c\\ud83d\\ude00"));
 
+  /// <summary>
+  /// An encoding without a backslash cannot write the escape. It writes <c>?</c>, never a best fit:
+  /// U+FF1C must not become <c>&lt;</c>.
+  /// </summary>
+  [Test]
+  public void AnEncodingWithoutABackslashWritesAQuestionMark()
+    => Assert.That(EscapeUnencodableText("a\uff1cb@c\\d", TestEncodings.Get("x-IA5-German")), Is.EqualTo("a?b?c?d"));
+
   /// <summary>An extra layout such as a category gets the same escape as the main layout.</summary>
   [Test]
   public void AnExtraLayoutEscapesUnpairedSurrogates()
