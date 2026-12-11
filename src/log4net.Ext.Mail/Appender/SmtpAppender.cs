@@ -322,7 +322,7 @@ public class SmtpAppender : BufferingAppenderSkeleton
     }
     catch (Exception e) when (!e.IsFatal())
     {
-      ErrorHandler.Error("Error occurred while sending e-mail notification.", e);
+      ErrorHandler.Error($"Failed to create the mails for {events.Length} logging event(s).", e);
       return;
     }
 

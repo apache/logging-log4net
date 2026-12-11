@@ -71,7 +71,7 @@ internal static class MailBodies
   }
 
   /// <summary>
-  /// Tells whether <paramref name="body"/> may go out as 8bit: no NUL and no line over 998 UTF-8 octets.
+  /// Tells whether <paramref name="body"/> may go out as 8bit: no NUL, no lone CR and no line over 998 UTF-8 octets.
   /// </summary>
   /// <param name="body">The whole body, layout header and footer included.</param>
   /// <returns><see langword="false"/> when the body has to go out as base64.</returns>
@@ -95,9 +95,14 @@ internal static class MailBodies
         octets = 0;
         continue;
       }
-      if (c == '\r' && i + 1 < body.Length && body[i + 1] == '\n')
+      if (c == '\r')
       {
-        continue;
+        if (i + 1 < body.Length && body[i + 1] == '\n')
+        {
+          continue;
+        }
+        // A cut can part CR from LF, and a strict server refuses a lone CR.
+        return false;
       }
       if (char.IsHighSurrogate(c) && i + 1 < body.Length && char.IsLowSurrogate(body[i + 1]))
       {
