@@ -239,7 +239,8 @@ internal static class ContentEscape
 
     Encoder encoder = encoding.GetEncoder();
     char[] chars = new char[Math.Min(text.Length, 1024)];
-    byte[] bytes = new byte[4096];
+    // Room for a whole escaped chunk: an encoder that runs out of room inside an escape miscounts it.
+    byte[] bytes = new byte[Math.Min(encoding.GetMaxByteCount(chars.Length), budget)];
     int count = 0;
     while (count < text.Length && budget > 0)
     {
