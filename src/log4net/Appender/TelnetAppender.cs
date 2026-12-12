@@ -103,9 +103,9 @@ public class TelnetAppender : AppenderSkeleton
   /// <value>A number of milliseconds, or 0 to drop immediately. The default is 50.</value>
   /// <remarks>
   /// <para>
-  /// This is the only delay a connected client can impose on the application. Once a wait
-  /// timed out, logging calls drop without waiting until a send succeeds; 0 drops immediately
-  /// instead of waiting.
+  /// The wait applies to each logging call, and the calls wait one after the other, so a client
+  /// that reads slowly slows every thread that logs. Once a wait timed out, logging calls drop
+  /// without waiting until a send succeeds; 0 drops immediately instead of waiting.
   /// </para>
   /// </remarks>
   /// <exception cref="ArgumentOutOfRangeException">The value specified is negative.</exception>
@@ -190,10 +190,9 @@ public class TelnetAppender : AppenderSkeleton
   /// </value>
   /// <remarks>
   /// <para>
-  /// Clients are written to synchronously while the appender lock is held, so a client that
-  /// connects and then stops reading lets TCP flow control fill its receive window and the
-  /// server send buffer. Without a timeout the next write blocks forever and suspends every
-  /// thread that logs through this appender.
+  /// A client that connects and then stops reading lets TCP flow control fill its receive
+  /// window and the server send buffer. Without a timeout the next write blocks the sender
+  /// thread forever, and no client gets another event.
   /// </para>
   /// <para>
   /// The default value is 5000 (5 seconds). A write that exceeds it fails with a

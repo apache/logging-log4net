@@ -284,6 +284,87 @@ public class ContentEscapeTest
     Assert.That(windows1252.WholeTextMeasurements, Is.LessThanOrEqualTo(9));
   }
 
+  /// <summary>A cut inside a CDATA section closes it, so the next record is not read as its text.</summary>
+  [Test]
+  public void ACutInsideACDataSectionClosesIt()
+  {
+    string result = TruncateToBytes("<m><![CDATA[" + new string('a', 1000), Encoding.ASCII, 100, out int byteCount);
+
+    Assert.That(result, Is.EqualTo("<m><![CDATA[" + new string('a', 71) + "...[truncated]]]>"));
+    Assert.That(byteCount, Is.EqualTo(100));
+  }
+
+  /// <summary>A cut inside the end of a section has not closed it yet.</summary>
+  [Test]
+  public void ACutInsideTheEndOfACDataSectionClosesIt()
+  {
+    string text = "<![CDATA[" + new string('a', 72) + "]]>" + new string('b', 100);
+
+    string result = TruncateToBytes(text, Encoding.ASCII, 100, out int byteCount);
+
+    Assert.That(result, Is.EqualTo("<![CDATA[" + new string('a', 72) + "]]...[truncated]]]>"));
+    Assert.That(byteCount, Is.EqualTo(100));
+  }
+
+  /// <summary>After a closed section the cut adds the marker alone.</summary>
+  [Test]
+  public void ACutAfterAClosedCDataSectionAddsTheMarkerAlone()
+  {
+    string result = TruncateToBytes("<![CDATA[x]]>" + new string('a', 1000), Encoding.ASCII, 100, out int byteCount);
+
+    Assert.That(result, Is.EqualTo("<![CDATA[x]]>" + new string('a', 70) + "...[truncated]"));
+    Assert.That(byteCount, Is.EqualTo(97));
+  }
+
+  /// <summary>A closed section does not hide a later one that the cut leaves open.</summary>
+  [Test]
+  public void ACutInsideASecondCDataSectionClosesIt()
+  {
+    string result = TruncateToBytes("<![CDATA[a]]><![CDATA[" + new string('b', 1000), Encoding.ASCII, 100, out int byteCount);
+
+    Assert.That(result, Is.EqualTo("<![CDATA[a]]><![CDATA[" + new string('b', 61) + "...[truncated]]]>"));
+    Assert.That(byteCount, Is.EqualTo(100));
+  }
+
+  /// <summary>Two closed sections before the cut need no end.</summary>
+  [Test]
+  public void ACutAfterTwoClosedCDataSectionsAddsTheMarkerAlone()
+  {
+    string result = TruncateToBytes("<![CDATA[a]]>x<![CDATA[b]]>" + new string('y', 1000), Encoding.ASCII, 100, out int byteCount);
+
+    Assert.That(result, Is.EqualTo("<![CDATA[a]]>x<![CDATA[b]]>" + new string('y', 56) + "...[truncated]"));
+    Assert.That(byteCount, Is.EqualTo(97));
+  }
+
+  /// <summary>A section that starts after the cut is not in the record, so nothing is closed.</summary>
+  [Test]
+  public void ACutBeforeTheFirstCDataSectionAddsTheMarkerAlone()
+  {
+    string result = TruncateToBytes(new string('a', 1000) + "<![CDATA[x]]>", Encoding.ASCII, 100, out int byteCount);
+
+    Assert.That(result, Is.EqualTo(new string('a', 83) + "...[truncated]"));
+    Assert.That(byteCount, Is.EqualTo(97));
+  }
+
+  /// <summary>The search for a section is ordinal: a soft hyphen inside the token is not ignored.</summary>
+  [Test]
+  public void ASoftHyphenInsideTheTokenIsNotACDataStart()
+  {
+    string result = TruncateToBytes("<![CD" + (char)0xAD + "ATA[" + new string('a', 1000), Encoding.UTF8, 100, out int byteCount);
+
+    Assert.That(result, Does.EndWith("a...[truncated]"));
+    Assert.That(byteCount, Is.EqualTo(100));
+  }
+
+  /// <summary>The same after a closed section, where the search runs in the kept text.</summary>
+  [Test]
+  public void ASoftHyphenTokenAfterAClosedCDataSectionIsNotAStart()
+  {
+    string result = TruncateToBytes("<![CDATA[x]]><![CD" + (char)0xAD + "ATA[" + new string('a', 1000), Encoding.UTF8, 100, out int _);
+
+    Assert.That(result, Does.EndWith("a...[truncated]"));
+  }
+
   private static Encoding WithEscapingFallback(Encoding encoding)
     => _contentEscape.Invoke<Encoding>(nameof(WithEscapingFallback), [encoding]);
 

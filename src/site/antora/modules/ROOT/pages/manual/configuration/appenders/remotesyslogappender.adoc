@@ -45,6 +45,8 @@ You can also specify:
 * identity (default: application name)
 * sendQueueSize (default: 500), how many datagrams may wait to be sent
 * enqueueTimeoutMillis (default: 5000), how long a logging call waits for room in a full queue
+** In `Split` mode, the wait applies to each line of an event.
+** An event with many lines can wait longer than this value in total.
 * maxDatagramSize (default: 65507), the largest datagram sent, inherited from the xref:./udpappender.adoc[]
 
 RFC 3164 allows only the visible ASCII characters and space in the message, so anything else is
@@ -148,9 +150,11 @@ However, there are size limitations associated with UDP:
 * **Message size:** Each log message is limited to **64 KB**, including both the message content and the headers.
 * **Practical size limit:** On many networks, such as Ethernet, the practical limit for message size is typically much lower, around **1500 bytes**.
 * **Message truncation:** If a log message exceeds these size limits, it will be **truncated**, which means some of the message content will be lost.
+* **XML layouts:** A truncated XML event is not well-formed. The appender closes an open CDATA section.
 
 To avoid truncation, ensure that log messages are kept within the size limits of your network setup.
 
-On Linux, a router with a smaller MTU than the sending host drops a datagram that fits the host but
-not the router, at most once every 10 minutes. The appender resends the record after it, so only that
-one is lost. To avoid this, set `maxDatagramSize` to the router's MTU minus 28 (IPv4).
+* On Linux, a router with a smaller MTU than the sending host drops a datagram that is too large for the router. This can occur again after 10 minutes.
+* The appender sends the record after such a datagram again, one time.
+* If many large datagrams follow each other quickly, the appender can lose more records.
+* To prevent this, set `maxDatagramSize` to the MTU of the router minus 28 (IPv4).
