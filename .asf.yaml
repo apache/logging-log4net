@@ -30,7 +30,10 @@ github:
   features:
     issues: true
     discussions: true
-  del_branch_on_merge: true
+  pull_requests:
+    allow_auto_merge: true
+    allow_update_branch: true
+    del_branch_on_merge: true
   labels:
     - apache
     - dotnet
@@ -56,15 +59,35 @@ github:
     close_issue: "Re: [I] {title} ({repository})"
     catchall: "[GH] {title} ({repository})"
   rulesets:
-    - name: "Default Branch Protection"
+    - name: "Branch protection"
       type: branch
       branches:
         includes:
           - "~DEFAULT_BRANCH"
-          - "release/*"
-          - "rel/*"
         excludes: []
       bypass_teams:
         - root
       restrict_deletion: true
       restrict_force_push: true
+      required_status_checks:
+        - name: "build (linux)"
+          app_slug: "github-actions"
+        - name: "build (macos)"
+          app_slug: "github-actions"
+        - name: "build (windows)"
+          app_slug: "github-actions"
+    # Raw rules, since the convenience syntax has no `restrict_update` yet:
+    # https://github.com/apache/infrastructure-asfyaml/issues/96
+    - name: "Tag protection"
+      target: tag
+      enforcement: active
+      bypass_actors: []
+      conditions:
+        ref_name:
+          include:
+            - "refs/tags/rel/*"
+          exclude: []
+      rules:
+        - type: deletion
+        - type: non_fast_forward
+        - type: update

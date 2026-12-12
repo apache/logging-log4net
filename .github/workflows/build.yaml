@@ -28,12 +28,17 @@ jobs:
 
   build:
 
+    # The label names the check, so a runner bump keeps the required checks in .asf.yaml valid.
+    name: build (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
 
     strategy:
       fail-fast: false
       matrix:
-        os: [ macos-latest, ubuntu-24.04, windows-latest ]
+        include:
+          - { label: linux,   os: ubuntu-24.04 }
+          - { label: macos,   os: macos-latest }
+          - { label: windows, os: windows-latest }
 
     env:
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
@@ -63,7 +68,7 @@ jobs:
       # comment or cref fails the pull request rather than the release build. The script itself
       # is covered on all three runners by the Pester suite below; the real docfx run needs one.
       - name: API reference
-        if: matrix.os == 'ubuntu-24.04'
+        if: matrix.label == 'linux'
         shell: pwsh
         run: ./scripts/build-api-docs.ps1
 
