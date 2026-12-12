@@ -70,7 +70,19 @@ public sealed class ReaderWriterLock
   /// reaches zero, the lock is released.
   /// </para>
   /// </remarks>
-  public void ReleaseReaderLock() => _readerWriterLock.ExitReadLock();
+  public void ReleaseReaderLock()
+  {
+    try
+    {
+      _readerWriterLock.ExitReadLock();
+    }
+    catch (ThreadInterruptedException)
+    {
+      // The exit throws before it changes the lock: release again, then give the interrupt back.
+      ReleaseReaderLock();
+      Thread.CurrentThread.Interrupt();
+    }
+  }
 
   /// <summary>
   /// Acquires the writer lock
@@ -99,7 +111,19 @@ public sealed class ReaderWriterLock
   /// When the count reaches zero, the writer lock is released.
   /// </para>
   /// </remarks>
-  public void ReleaseWriterLock() => _readerWriterLock.ExitWriteLock();
+  public void ReleaseWriterLock()
+  {
+    try
+    {
+      _readerWriterLock.ExitWriteLock();
+    }
+    catch (ThreadInterruptedException)
+    {
+      // The exit throws before it changes the lock: release again, then give the interrupt back.
+      ReleaseWriterLock();
+      Thread.CurrentThread.Interrupt();
+    }
+  }
 
   private readonly ReaderWriterLockSlim _readerWriterLock = new(LockRecursionPolicy.SupportsRecursion);
 }

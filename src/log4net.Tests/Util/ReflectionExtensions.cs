@@ -104,6 +104,10 @@ internal static class ReflectionExtensions
     /// <summary>Reads an instance field.</summary>
     internal T GetFieldValue<T>(string name) => (T)FindField(target.GetType(), name).GetValue(target)!;
 
+    /// <summary>Reads an instance field, or returns the default when the type has no such field.</summary>
+    internal T? GetFieldValueOrDefault<T>(string name)
+      => FieldOrNull(target.GetType(), name) is FieldInfo field ? (T?)field.GetValue(target) : default;
+
     /// <summary>Writes an instance field.</summary>
     internal void SetFieldValue(string name, object? value)
       => FindField(target.GetType(), name).SetValue(target, value);
@@ -164,8 +168,11 @@ internal static class ReflectionExtensions
     throw Missing(owner, name);
   }
 
-  /// <summary>Walks the base types, since a private member is not inherited.</summary>
   private static FieldInfo FindField(Type owner, string name)
+    => FieldOrNull(owner, name) ?? throw Missing(owner, name);
+
+  /// <summary>Walks the base types, since a private member is not inherited.</summary>
+  private static FieldInfo? FieldOrNull(Type owner, string name)
   {
     for (Type? type = owner; type is not null; type = type.BaseType)
     {
@@ -174,7 +181,7 @@ internal static class ReflectionExtensions
         return found;
       }
     }
-    throw Missing(owner, name);
+    return null;
   }
 
   private static InvalidOperationException Missing(Type owner, string name)
