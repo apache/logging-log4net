@@ -108,13 +108,8 @@ public class ReaderWriterLockTest
   /// </summary>
   private static void SetSpinLockHeld(ReaderWriterLockSlim slim, bool held)
   {
-    // .NET and .NET Framework 4.8.1 keep a _spinLock struct, .NET Framework 4.8 and earlier an int myLock
-    object spinLock;
-    try
-    {
-      spinLock = slim.GetFieldValue<object>("_spinLock");
-    }
-    catch (InvalidOperationException)
+    // .NET and .NET Framework 4.7.2 and later keep a _spinLock struct, earlier versions an int myLock
+    if (slim.GetFieldValueOrDefault<object>("_spinLock") is not { } spinLock)
     {
       slim.SetFieldValue("myLock", held ? 1 : 0);
       return;
