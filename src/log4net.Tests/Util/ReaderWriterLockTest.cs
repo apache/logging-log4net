@@ -18,9 +18,7 @@
 #endregion
 
 using System;
-#if !NETFRAMEWORK
 using System.Reflection;
-#endif
 using System.Threading;
 
 using log4net.Util;
@@ -110,13 +108,19 @@ public class ReaderWriterLockTest
   /// </summary>
   private static void SetSpinLockHeld(ReaderWriterLockSlim slim, bool held)
   {
-#if NETFRAMEWORK
-    slim.SetFieldValue("myLock", held ? 1 : 0);
-#else
-    object spinLock = slim.GetFieldValue<object>("_spinLock");
+    // .NET and .NET Framework 4.8.1 keep a _spinLock struct, .NET Framework 4.8 and earlier an int myLock
+    object spinLock;
+    try
+    {
+      spinLock = slim.GetFieldValue<object>("_spinLock");
+    }
+    catch (InvalidOperationException)
+    {
+      slim.SetFieldValue("myLock", held ? 1 : 0);
+      return;
+    }
     FieldInfo isLocked = spinLock.GetType().NonPublicField("_isLocked");
     isLocked.SetValue(spinLock, isLocked.FieldType == typeof(bool) ? held : held ? 1 : 0);
     slim.SetFieldValue("_spinLock", spinLock);
-#endif
   }
 }
