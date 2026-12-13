@@ -55,7 +55,8 @@ internal static class HttpRequestExtensions
     internal NameValueCollection GetUnvalidatedValues()
     {
       UnvalidatedRequestValues unvalidated = request.Unvalidated;
-      NameValueCollection values = new();
+      // As Params: a culture comparer merges names that differ only by an ignorable character.
+      NameValueCollection values = new(StringComparer.OrdinalIgnoreCase);
       values.Add(unvalidated.QueryString);
       if (request.TryGetLoadedForm() is NameValueCollection form)
       {

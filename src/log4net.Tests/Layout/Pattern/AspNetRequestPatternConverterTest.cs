@@ -24,6 +24,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web;
 using System.Web.Hosting;
 
@@ -92,6 +93,37 @@ public sealed class AspNetRequestPatternConverterTest
     string rendered = Render("%aspnet-request|%message");
 
     Assert.That(rendered, Does.EndWith("|TestMessage"));
+  }
+
+  /// <summary>
+  /// A culture comparer merged a name with a look-alike that differs by a soft hyphen, and the list showed one of them.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void ALookAlikeNameDoesNotHideTheRealOne()
+  {
+    // The request decodes a percent-encoded soft hyphen byte by byte, so pass it decoded.
+    string lookAlike = "Is" + (char)0xAD + "Admin";
+    CurrentRequest(lookAlike + "=1&IsAdmin=2");
+
+    string rendered = Render("%aspnet-request|%message");
+
+    Assert.That(rendered, Contains.Substring(lookAlike).Using(StringComparison.Ordinal));
+    Assert.That(rendered, Contains.Substring("IsAdmin").Using(StringComparison.Ordinal));
+  }
+
+  /// <summary>
+  /// Names that differ only by case stay one entry, as in <see cref="HttpRequest.Params"/>.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void NamesThatDifferOnlyByCaseStayOneEntry()
+  {
+    HttpContext.Current = new(new FormPost(query: "request_method=fromquery"));
+
+    string rendered = Render("%aspnet-request|%message");
+
+    Assert.That(Regex.Matches(rendered, "request_method", RegexOptions.IgnoreCase), Has.Count.EqualTo(1));
   }
 
   /// <summary>
