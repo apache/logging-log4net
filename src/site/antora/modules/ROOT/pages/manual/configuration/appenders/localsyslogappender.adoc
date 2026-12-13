@@ -58,6 +58,9 @@ applies per line. The default leaves room for glibc's prefix of priority, timest
 Lower it on a host with a smaller send buffer, or to a receiver's own limit: rsyslog keeps 8 KiB by
 default and cuts a longer message itself, silently.
 
+* The musl C library (Alpine Linux) cuts each record at 1024 bytes, its prefix included, and adds no mark.
+* With musl, set `MaxRecordSize` to `957`. log4net then cuts the record, adds `...[truncated]` and reports the cut.
+
 [source,xml]
 ----
 <appender name="LocalSyslogAppender" type="log4net.Appender.LocalSyslogAppender">

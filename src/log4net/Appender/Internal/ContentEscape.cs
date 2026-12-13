@@ -153,7 +153,10 @@ internal static class ContentEscape
         return message;
       }
 
-      int markerBytes = encoding.GetByteCount(TruncationMarker);
+      // Room to close a CDATA section the cut may leave open.
+      bool hasCData = message.IndexOf(CDataStart, StringComparison.Ordinal) >= 0;
+      string marker = hasCData ? TruncationMarker + CDataEnd : TruncationMarker;
+      int markerBytes = encoding.GetByteCount(marker);
       string kept = message.Substring(0, CountCharsThatFit(message, encoding, maxBytes - markerBytes));
       byteCount = encoding.GetByteCount(kept) + markerBytes;
       while (byteCount > maxBytes && kept.Length > 0)
@@ -164,7 +167,15 @@ internal static class ContentEscape
         byteCount = encoding.GetByteCount(kept) + markerBytes;
       }
 
-      return kept + TruncationMarker;
+      // An open section would turn the records after this one into text. A closed one needs no end.
+      if (hasCData
+        && kept.LastIndexOf(CDataStart, StringComparison.Ordinal) <= kept.LastIndexOf(CDataEnd, StringComparison.Ordinal))
+      {
+        marker = TruncationMarker;
+        byteCount -= encoding.GetByteCount(CDataEnd);
+      }
+
+      return kept + marker;
     }
   }
 
@@ -219,6 +230,10 @@ internal static class ContentEscape
   /// Marks text that was cut to fit a sink.
   /// </summary>
   internal const string TruncationMarker = "...[truncated]";
+
+  private const string CDataStart = "<![CDATA[";
+
+  private const string CDataEnd = "]]>";
 
   /// <summary>Every character <see cref="Escape"/> can write.</summary>
   private const string EscapeAlphabet = @"\0123456789abcdefu";

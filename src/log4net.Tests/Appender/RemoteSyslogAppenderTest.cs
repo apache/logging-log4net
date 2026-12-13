@@ -336,7 +336,8 @@ public sealed class RemoteSyslogAppenderTest
   }
 
   /// <summary>
-  /// A second error is the record's own: it is lost and counted, as any failed send.
+  /// A second error loses the record: it is counted, as any failed send. In a burst it can be the
+  /// error of another datagram.
   /// </summary>
   [Test]
   public void ASecondSocketErrorLosesTheRecord()

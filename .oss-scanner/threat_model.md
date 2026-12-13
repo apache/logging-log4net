@@ -21,10 +21,10 @@ silently altering it is not.
 
 Matters most:
 
-- **Structured output** must stay well-formed whatever the content: `XmlLayout`,
-  `XmlLayoutSchemaLog4j`, and the RFC 3164 framing built by `RemoteSyslogAppender`. A content
-  character that breaks the structure of the document log4net itself emits is a defect we own (log
-  injection, CWE-117).
+- **Structured output** must stay well-formed whatever the content, except an event cut at a size
+  limit (see below): `XmlLayout`, `XmlLayoutSchemaLog4j`, and the RFC 3164 framing built by
+  `RemoteSyslogAppender`. A content character that breaks the structure of the document log4net
+  itself emits is a defect we own (log injection, CWE-117).
 - `LocalSyslogAppender` builds no framing; libc `syslog()` does. Content passed to it must not act
   as a format string (`EscapePercent`).
 - `log4net.Appender.Internal.ContentEscape` and `RemoteSyslogAppender.AppendMessage`: the shared
@@ -38,7 +38,7 @@ Matters most:
   `SmtpAppender` and `SmtpPickupDirAppender` in core and `SmtpAppender` in `log4net.Ext.Mail`.
 - `TelnetAppender` is the only inbound network surface: it listens and streams events to whoever
   connects. Its listening address and port are configuration (trusted), but its handling of
-  connections is in scope.
+  connections is in scope, except as noted below.
 - Robustness: an appender must never let an exception escape to the logging caller, and must not
   hang, crash the process or leak resources because of content.
 
@@ -63,6 +63,20 @@ Less important or out of scope:
   halfwidth katakana as fullwidth katakana.
 - The deprecated `log4net.Appender.SmtpAppender` gives a different character set in the mail header
   than the body uses for code page 932 (`iso-2022-jp` for `shift_jis`) and code pages 1250 to 1254.
+- An event that is larger than the size limit of a sink is cut and marked. With an XML layout the cut
+  event is not well-formed. log4net closes an open CDATA section, so the cut event cannot hide the
+  events after it. Not a finding.
+- The musl C library cuts a `syslog(3)` record at 1024 bytes. This is a limit of the platform.
+  `MaxRecordSize` 957 lets log4net cut and mark the record. Documented. Not a finding.
+- `TraceAppender` and `DebugAppender` give the text to the trace listeners. A listener owns its sink.
+  An event that the default listener loses or cuts in `syslog(3)` is documented. Not a finding.
+- In `Split` mode the enqueue wait of `RemoteSyslogAppender` applies to each line, so an event with
+  many lines can wait longer than `EnqueueTimeoutMillis` in total. Documented. Not a finding.
+- Clients of `TelnetAppender` are trusted (administrators, developers). A client that reads slowly
+  slows the logging calls. Documented. Not a finding.
+- `RemoteSyslogAppender` sends a record again one time after a socket error. A burst of ICMP errors
+  can lose more records. UDP gives no delivery guarantee, and `maxDatagramSize` prevents the errors.
+  Documented. Not a finding.
 
 ## How to exercise it
 

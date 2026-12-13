@@ -405,6 +405,7 @@ public class LocalSyslogAppender : AppenderSkeleton
   /// glibc drops a record larger than the socket send buffer (212960 bytes with the default
   /// <c>net.core.wmem_default</c>) without a word, and the default leaves room for its prefix. A longer
   /// record is cut, marked <c>...[truncated]</c> and reported, per line in <see cref="SyslogNewLineHandling.Split"/> mode.
+  /// The musl C library cuts a record at 1024 bytes: set 957 there.
   /// </remarks>
   /// <exception cref="ArgumentOutOfRangeException">The value specified is less than 512.</exception>
   public int MaxRecordSize

@@ -20,7 +20,10 @@
 using System;
 using System.Linq;
 using System.Text;
+using System.Xml;
 using log4net.Appender;
+using log4net.Core;
+using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 using NUnit.Framework;
 
@@ -159,4 +162,24 @@ public sealed class UdpAppenderTest
     Assert.That(decoded, Does.EndWith(Marker));
     Assert.That(decoded, !Contains.Substring("\ufffd").Using(StringComparison.Ordinal));
   }
+
+  /// <summary>
+  /// A cut inside a CDATA section left it open. In a file of appended datagrams the end of a later
+  /// section closed it, and the events between read as text without any parser error.
+  /// </summary>
+  [Test]
+  public void ACutXmlEventDoesNotSwallowTheEventsAfterIt()
+  {
+    UdpAppender appender = new() { Encoding = Encoding.UTF8, MaxDatagramSize = 1024 };
+    appender.ErrorHandler = new RecordingErrorHandler();
+    XmlLayout layout = new();
+    string collected = Encoding.UTF8.GetString(GetDatagramBytes(appender, Render(layout, "<<<<<" + new string('a', 3000))))
+      + Render(layout, "bob") + Render(layout, "<<<<<carol");
+
+    XmlDocument document = new();
+    Assert.That(() => document.LoadXml($"<log xmlns:log4net=\"log4net\">{collected}</log>"), Throws.TypeOf<XmlException>());
+  }
+
+  private static string Render(XmlLayout layout, string message)
+    => layout.Format(new LoggingEvent(new() { Level = Level.Warn, LoggerName = "Login", Message = message }));
 }
