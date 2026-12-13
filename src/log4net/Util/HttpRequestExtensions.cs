@@ -95,6 +95,8 @@ internal static class HttpRequestExtensions
   {
     try
     {
+      // Throws while the stream is not read to its end and stores nothing. The form getter would store an empty form.
+      _ = request.InputStream;
       return request.Unvalidated.Form;
     }
     catch (Exception e) when (e is HttpException or InvalidOperationException)

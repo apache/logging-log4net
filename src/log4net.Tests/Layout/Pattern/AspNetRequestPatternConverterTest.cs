@@ -274,6 +274,23 @@ public sealed class AspNetRequestPatternConverterTest
   }
 
   /// <summary>
+  /// An event during a buffered read must not cost the application, or a later event, the form.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AnEventDuringABufferedReadKeepsTheForm()
+  {
+    HttpContext.Current = new(new FormPost("name=value"));
+    Stream body = HttpContext.Current.Request.GetBufferedInputStream();
+    _ = Render("%aspnet-request{name}|%message");
+
+    body.CopyTo(Stream.Null);
+
+    Assert.That(HttpContext.Current.Request.Form["name"], Is.EqualTo("value"));
+    Assert.That(Render("%aspnet-request{name}|%message"), Is.EqualTo("value|TestMessage"));
+  }
+
+  /// <summary>
   /// The query string comes before the server variables, as in the indexer the lookup replaces.
   /// </summary>
   [Test]

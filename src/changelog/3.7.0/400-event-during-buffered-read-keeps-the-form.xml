@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="400" link="https://github.com/apache/logging-log4net/issues/400"/>
+  <issue id="399" link="https://github.com/apache/logging-log4net/pull/399"/>
+  <description format="asciidoc">An event logged while the application reads the request body with `GetBufferedInputStream` no
+  longer empties `Request.Form`. Before, the form stayed empty for the rest of the request (fixed by @FreeAndNil)</description>
+</entry>
