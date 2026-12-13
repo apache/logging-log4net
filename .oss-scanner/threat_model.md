@@ -85,6 +85,8 @@ Less important or out of scope:
   first reader only. If `%aspnet-request` is that reader, it shows `NOT AVAILABLE` for that event
   (query string, cookies) or no form field, and the application then gets a cut collection and no
   exception. The limit is off by default. Not a finding.
+- Without a key, `%aspnet-request` and `%aspnet-session` show the names only, not the values.
+  Documented. Not a finding.
 
 ## How to exercise it
 

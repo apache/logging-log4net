@@ -46,17 +46,13 @@ internal sealed class AspNetRequestPatternConverter : AspNetPatternLayoutConvert
   { }
 
   /// <summary>
-  /// Write the ASP.Net Cache item to the output
+  /// Writes the request value that <see cref="PatternConverter.Option"/> names, or the names of all request values.
   /// </summary>
   /// <param name="writer"><see cref="TextWriter" /> that will receive the formatted result.</param>
   /// <param name="loggingEvent">The <see cref="LoggingEvent" /> on which the pattern converter should be executed.</param>
   /// <param name="httpContext">The <see cref="HttpContext" /> under which the ASP.Net request is running.</param>
   /// <remarks>
-  /// <para>
-  /// Writes out the value of a named property. The property name
-  /// should be set in the <see cref="PatternConverter.Option"/>
-  /// property.
-  /// </para>
+  /// Without an option the output has the names only, not the values.
   /// </remarks>
   protected override void Convert(TextWriter writer, LoggingEvent loggingEvent, HttpContext httpContext)
   {
