@@ -77,6 +77,10 @@ Less important or out of scope:
 - `RemoteSyslogAppender` sends a record again one time after a socket error. A burst of ICMP errors
   can lose more records. UDP gives no delivery guarantee, and `maxDatagramSize` prevents the errors.
   Documented. Not a finding.
+- `%aspnet-request` shows form fields only after the application has read the whole body with
+  `GetBufferedInputStream`. Most applications read the body in a different way: `Request.Form` and
+  `Request.InputStream` (MVC, WebForms) or `GetBufferlessInputStream`. For them, `%aspnet-request`
+  shows no form fields. The layout never reads the body from the client. Documented. Not a finding.
 
 ## How to exercise it
 

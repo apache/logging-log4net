@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="changed">
+  <issue id="396" link="https://github.com/apache/logging-log4net/issues/396"/>
+  <issue id="399" link="https://github.com/apache/logging-log4net/pull/399"/>
+  <description format="asciidoc">`%aspnet-request` shows form fields only when the application has read the request with
+  `GetBufferedInputStream`, which most applications do not. To log a form value, put it into
+  `ThreadContext.Properties` and use `%property`. Before, the pattern could read the request from the client
+  again and block all logging to that appender (ANT-2026-8BIHMP8E, implemented by @FreeAndNil)</description>
+</entry>

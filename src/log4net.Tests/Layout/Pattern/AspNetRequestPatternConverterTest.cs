@@ -168,18 +168,60 @@ public sealed class AspNetRequestPatternConverterTest
   }
 
   /// <summary>
-  /// Once the application has read the body, a form field is still reported.
+  /// A classic read does not prove that the body is loaded, so the form is left out; a name that is also a
+  /// cookie or a server variable then shows that one.
+  /// </summary>
+  [TestCase("name", "(null)")]
+  [TestCase("cookie", "fromcookie")]
+  [TestCase("REQUEST_METHOD", "POST")]
+  [NonParallelizable]
+  public void AClassicReadLeavesTheFormOut(string name, string expected)
+  {
+    HttpContext.Current = new(new FormPost("name=value&cookie=fromform&REQUEST_METHOD=fromform")
+    {
+      Cookie = "cookie=fromcookie",
+    });
+    Assert.That(HttpContext.Current.Request.Form["name"], Is.EqualTo("value"));
+
+    string rendered = Render($"%aspnet-request{{{name}}}|%message");
+
+    Assert.That(rendered, Is.EqualTo(expected + "|TestMessage"));
+  }
+
+  /// <summary>
+  /// A classic read that failed leaves no body behind, and reading the form then asked the client for it again.
   /// </summary>
   [Test]
   [NonParallelizable]
-  public void AFormFieldIsShownOnceTheBodyHasBeenRead()
+  public void AFailedClassicReadIsNotRepeated()
   {
-    HttpContext.Current = new(new FormPost("name=value"));
-    _ = HttpContext.Current.Request.Form;
+    FormPost workerRequest = new() { FailsToReadTheBody = true };
+    HttpContext.Current = new(workerRequest);
+    Assert.That(() => HttpContext.Current.Request.InputStream, Throws.TypeOf<HttpException>());
+
+    string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
+
+    Assert.That(workerRequest.BodyReads, Is.EqualTo(1));
+    Assert.That(HttpContext.Current.Request.ReadEntityBodyMode, Is.EqualTo(ReadEntityBodyMode.Classic));
+    Assert.That(rendered, Is.EqualTo("POST|TestMessage"));
+  }
+
+  /// <summary>
+  /// A buffered read that failed is not made again either: the form is left out.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AFailedBufferedReadIsNotRepeated()
+  {
+    FormPost workerRequest = new() { FailsToReadTheBody = true };
+    HttpContext.Current = new(workerRequest);
+    Assert.That(() => HttpContext.Current.Request.GetBufferedInputStream().CopyTo(Stream.Null),
+      Throws.TypeOf<HttpException>());
 
     string rendered = Render("%aspnet-request{name}|%message");
 
-    Assert.That(rendered, Is.EqualTo("value|TestMessage"));
+    Assert.That(workerRequest.BodyReads, Is.EqualTo(1));
+    Assert.That(rendered, Is.EqualTo(SystemInfo.NullText + "|TestMessage"));
   }
 
   /// <summary>
@@ -294,9 +336,24 @@ public sealed class AspNetRequestPatternConverterTest
     private readonly byte[]? _preloaded = preloaded is null ? null : Encoding.ASCII.GetBytes(preloaded);
 
     /// <summary>
-    /// Whether ASP.NET tried to read the body from the client, where a real request blocks.
+    /// How often ASP.NET tried to read the body from the client, where a real request blocks.
     /// </summary>
-    public bool WasAskedForTheBody { get; private set; }
+    public int BodyReads { get; private set; }
+
+    /// <summary>
+    /// Whether ASP.NET tried to read the body from the client at all.
+    /// </summary>
+    public bool WasAskedForTheBody => BodyReads > 0;
+
+    /// <summary>
+    /// Whether a read from the client fails, as it does when the client is gone.
+    /// </summary>
+    public bool FailsToReadTheBody { get; init; }
+
+    /// <summary>
+    /// The Cookie header of the request.
+    /// </summary>
+    public string? Cookie { get; init; }
 
     /// <inheritdoc/>
     public override string GetHttpVerbName() => "POST";
@@ -304,6 +361,7 @@ public sealed class AspNetRequestPatternConverterTest
     /// <inheritdoc/>
     public override string GetKnownRequestHeader(int index) => index switch
     {
+      HeaderCookie when Cookie is not null => Cookie,
       HeaderContentType => "application/x-www-form-urlencoded",
       HeaderContentLength => (_preloaded?.Length ?? 1000).ToString(CultureInfo.InvariantCulture),
       _ => base.GetKnownRequestHeader(index),
@@ -318,9 +376,12 @@ public sealed class AspNetRequestPatternConverterTest
     /// <inheritdoc/>
     public override int ReadEntityBody(byte[] buffer, int size)
     {
-      WasAskedForTheBody = true;
-      return 0;
+      BodyReads++;
+      return FailsToReadTheBody ? throw new HttpException("The client is gone.") : 0;
     }
+
+    /// <inheritdoc/>
+    public override int ReadEntityBody(byte[] buffer, int offset, int size) => ReadEntityBody(buffer, size);
   }
 
   /// <summary>

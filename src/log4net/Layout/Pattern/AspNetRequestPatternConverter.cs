@@ -30,8 +30,8 @@ namespace log4net.Layout.Pattern;
 /// Converter for <c>%aspnet-request</c>: parameters of <see cref="HttpContext.Request" />.
 /// </summary>
 /// <remarks>
-/// Form fields appear only once the application has read the body in classic or buffered mode, so that a
-/// client withholding its body cannot hold the appender.
+/// Form fields appear only after the application has read the body to its end with
+/// <see cref="HttpRequest.GetBufferedInputStream"/>, so that the layout never loads the body from the client.
 /// </remarks>
 /// <author>Ron Grabowski</author>
 [SuppressMessage("Microsoft.Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Reflection")]
@@ -68,8 +68,7 @@ internal sealed class AspNetRequestPatternConverter : AspNetPatternLayoutConvert
     }
     catch (HttpException)
     {
-      // No readable request: IIS integrated mode during Application_Start, an oversized body,
-      // or a client that went away.
+      // No readable request, as in IIS integrated mode during Application_Start.
       writer.Write(SystemInfo.NotAvailableText);
       return;
     }
