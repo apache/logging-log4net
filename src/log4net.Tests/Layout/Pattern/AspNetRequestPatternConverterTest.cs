@@ -23,6 +23,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web;
@@ -287,6 +288,52 @@ public sealed class AspNetRequestPatternConverterTest
   }
 
   /// <summary>
+  /// System.Web throws <see cref="InvalidOperationException"/> for more names than the key limit in App.config,
+  /// which once cost the event.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void TooManyQueryStringNamesStillWriteTheEvent()
+  {
+    string query = string.Join("&", Enumerable.Range(0, 1001).Select(index => $"k{index}=v"));
+    HttpContext.Current = new(new FormPost(query: query));
+
+    string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
+
+    Assert.That(rendered, Is.EqualTo(SystemInfo.NotAvailableText + "|TestMessage"));
+  }
+
+  /// <summary>
+  /// More form fields than the key limit in App.config: the form is left out, the rest of the request is reported.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void TooManyFormFieldsLeaveTheFormOut()
+  {
+    string form = string.Join("&", Enumerable.Range(0, 1001).Select(index => $"k{index}=v"));
+    HttpContext.Current = new(new FormPost(form));
+    HttpContext.Current.Request.GetBufferedInputStream().CopyTo(Stream.Null);
+
+    string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
+
+    Assert.That(rendered, Is.EqualTo("POST|TestMessage"));
+  }
+
+  /// <summary>
+  /// A request that System.Web cannot read shows the marker, and the event is still written.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AnUnreadableRequestWritesTheNotAvailableMarker()
+  {
+    HttpContext.Current = new(new FormPost { FailsToReadTheCookies = true });
+
+    string rendered = Render("%aspnet-request{name}|%message");
+
+    Assert.That(rendered, Is.EqualTo(SystemInfo.NotAvailableText + "|TestMessage"));
+  }
+
+  /// <summary>
   /// A benign request is unchanged, so the paths above are not hiding a broken happy path.
   /// </summary>
   [Test]
@@ -355,12 +402,18 @@ public sealed class AspNetRequestPatternConverterTest
     /// </summary>
     public string? Cookie { get; init; }
 
+    /// <summary>
+    /// Whether the Cookie header cannot be read, which stands for a request that System.Web cannot read.
+    /// </summary>
+    public bool FailsToReadTheCookies { get; init; }
+
     /// <inheritdoc/>
     public override string GetHttpVerbName() => "POST";
 
     /// <inheritdoc/>
     public override string GetKnownRequestHeader(int index) => index switch
     {
+      HeaderCookie when FailsToReadTheCookies => throw new HttpException("The request cannot be read."),
       HeaderCookie when Cookie is not null => Cookie,
       HeaderContentType => "application/x-www-form-urlencoded",
       HeaderContentLength => (_preloaded?.Length ?? 1000).ToString(CultureInfo.InvariantCulture),

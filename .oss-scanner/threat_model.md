@@ -81,6 +81,10 @@ Less important or out of scope:
   `GetBufferedInputStream`. Most applications read the body in a different way: `Request.Form` and
   `Request.InputStream` (MVC, WebForms) or `GetBufferlessInputStream`. For them, `%aspnet-request`
   shows no form fields. The layout never reads the body from the client. Documented. Not a finding.
+- If a request has more names than `aspnet:MaxHttpCollectionKeys` allows, System.Web throws for the
+  first reader only. If `%aspnet-request` is that reader, it shows `NOT AVAILABLE` for that event
+  (query string, cookies) or no form field, and the application then gets a cut collection and no
+  exception. The limit is off by default. Not a finding.
 
 ## How to exercise it
 

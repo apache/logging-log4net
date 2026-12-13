@@ -18,6 +18,7 @@
 //
 #endregion
 
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Web;
@@ -66,9 +67,10 @@ internal sealed class AspNetRequestPatternConverter : AspNetPatternLayoutConvert
       // Unvalidated reads past ASP.NET request validation, which throws on content like "<script>".
       value = Option is null ? request.GetUnvalidatedValues() : request.GetUnvalidatedValue(Option);
     }
-    catch (HttpException)
+    catch (Exception e) when (e is HttpException or InvalidOperationException)
     {
-      // No readable request, as in IIS integrated mode during Application_Start.
+      // No readable request, as in IIS integrated mode during Application_Start, or more names than
+      // aspnet:MaxHttpCollectionKeys allows.
       writer.Write(SystemInfo.NotAvailableText);
       return;
     }

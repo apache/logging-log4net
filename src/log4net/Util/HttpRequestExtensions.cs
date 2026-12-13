@@ -100,6 +100,7 @@ internal static class HttpRequestExtensions
     catch (Exception e) when (e is HttpException or InvalidOperationException)
     {
       // System.Web throws InvalidOperationException while the buffered stream is not read to its end.
+      // It also throws for more names than aspnet:MaxHttpCollectionKeys, and only for the first reader (threat model).
       return null;
     }
   }
