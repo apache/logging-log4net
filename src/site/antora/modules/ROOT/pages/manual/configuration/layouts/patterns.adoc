@@ -252,13 +252,17 @@ In a Release build the stack trace has no debug symbols and may miss calls remov
 [#aspnet-patterns]
 == ASP.NET patterns
 
-Without a key each shows all items, with `+{key}+` the named one.
-
-`%aspnet-request` shows form fields only once the application has read the request body in classic or buffered mode.
-Before that, and after a bufferless read, they are left out, so that a client withholding its body cannot hold the appender.
-Query string, cookies and server variables are always shown.
-
-`%aspnet-cache` shows `NOT AVAILABLE` when rendered outside a request.
-`%aspnet-context`, `%aspnet-request` and `%aspnet-session` show `NOT AVAILABLE` for an event buffered in another request, logged outside one, or built from `LoggingEventData`.
-A buffer only knows the logging request when its `fix` includes `Properties`, as `All` (the default) and `Partial` do; otherwise it shows the request that flushes it.
-For the logging request's values use `ThreadContext.Properties` and `%property`.
+* Without a key, a pattern shows all items.
+`%aspnet-request` and `%aspnet-session` show the names only.
+With `+{key}+`, a pattern shows the value of that item.
+* `%aspnet-request` reads the query string, the cookies and the server variables.
+* It reads form fields only after the application has read the whole body with `GetBufferedInputStream`.
+Most applications read the body with `Request.Form`, `Request.InputStream`, model binding (MVC) or postback (WebForms).
+For them, `+%aspnet-request{name}+` shows no form field.
+Before 3.7.0 the layout loaded the body itself for this, and a slow client could block all logging to the appender.
+* To log a form value, put it into the event in your code, for example `ThreadContext.Properties["name"] = Request.Form["name"]`, and use `+%property{name}+`.
+* Outside a request, all `%aspnet-*` patterns show `NOT AVAILABLE`.
+`%aspnet-context`, `%aspnet-request` and `%aspnet-session` also show it for an event that is not from the current request, and for an event built from `LoggingEventData`.
+They also show it for an event that was buffered before the first layout with one of these three patterns existed.
+* If the `fix` of a buffer does not include `Properties`, these patterns show the request that flushes the buffer.
+To keep the values of the logging request, use `ThreadContext.Properties` and `%property`.

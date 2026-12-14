@@ -18,6 +18,7 @@
 //
 #endregion
 
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Web;
@@ -30,8 +31,8 @@ namespace log4net.Layout.Pattern;
 /// Converter for <c>%aspnet-request</c>: parameters of <see cref="HttpContext.Request" />.
 /// </summary>
 /// <remarks>
-/// Form fields appear only once the application has read the body in classic or buffered mode, so that a
-/// client withholding its body cannot hold the appender.
+/// Form fields appear only after the application has read the body to its end with
+/// <see cref="HttpRequest.GetBufferedInputStream"/>, so that the layout never loads the body from the client.
 /// </remarks>
 /// <author>Ron Grabowski</author>
 [SuppressMessage("Microsoft.Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Reflection")]
@@ -45,17 +46,13 @@ internal sealed class AspNetRequestPatternConverter : AspNetPatternLayoutConvert
   { }
 
   /// <summary>
-  /// Write the ASP.Net Cache item to the output
+  /// Writes the request value that <see cref="PatternConverter.Option"/> names, or the names of all request values.
   /// </summary>
   /// <param name="writer"><see cref="TextWriter" /> that will receive the formatted result.</param>
   /// <param name="loggingEvent">The <see cref="LoggingEvent" /> on which the pattern converter should be executed.</param>
   /// <param name="httpContext">The <see cref="HttpContext" /> under which the ASP.Net request is running.</param>
   /// <remarks>
-  /// <para>
-  /// Writes out the value of a named property. The property name
-  /// should be set in the <see cref="PatternConverter.Option"/>
-  /// property.
-  /// </para>
+  /// Without an option the output has the names only, not the values.
   /// </remarks>
   protected override void Convert(TextWriter writer, LoggingEvent loggingEvent, HttpContext httpContext)
   {
@@ -66,10 +63,10 @@ internal sealed class AspNetRequestPatternConverter : AspNetPatternLayoutConvert
       // Unvalidated reads past ASP.NET request validation, which throws on content like "<script>".
       value = Option is null ? request.GetUnvalidatedValues() : request.GetUnvalidatedValue(Option);
     }
-    catch (HttpException)
+    catch (Exception e) when (e is HttpException or InvalidOperationException)
     {
-      // No readable request: IIS integrated mode during Application_Start, an oversized body,
-      // or a client that went away.
+      // No readable request, as in IIS integrated mode during Application_Start, or more names than
+      // aspnet:MaxHttpCollectionKeys allows.
       writer.Write(SystemInfo.NotAvailableText);
       return;
     }

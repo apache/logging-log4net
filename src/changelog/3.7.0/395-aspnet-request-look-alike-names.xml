@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="395" link="https://github.com/apache/logging-log4net/issues/395"/>
+  <issue id="399" link="https://github.com/apache/logging-log4net/pull/399"/>
+  <description format="asciidoc">`%aspnet-request` without a key shows every name of the request again. Since 3.5.0, two names that
+  differed only by an invisible character, for example a soft hyphen, showed as one (ANT-2026-MNX65Z51,
+  fixed by @FreeAndNil)</description>
+</entry>

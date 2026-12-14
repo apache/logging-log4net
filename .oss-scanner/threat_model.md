@@ -77,6 +77,16 @@ Less important or out of scope:
 - `RemoteSyslogAppender` sends a record again one time after a socket error. A burst of ICMP errors
   can lose more records. UDP gives no delivery guarantee, and `maxDatagramSize` prevents the errors.
   Documented. Not a finding.
+- `%aspnet-request` shows form fields only after the application has read the whole body with
+  `GetBufferedInputStream`. Most applications read the body in a different way: `Request.Form` and
+  `Request.InputStream` (MVC, WebForms) or `GetBufferlessInputStream`. For them, `%aspnet-request`
+  shows no form fields. The layout never reads the body from the client. Documented. Not a finding.
+- If a request has more names than `aspnet:MaxHttpCollectionKeys` allows, System.Web throws for the
+  first reader only. If `%aspnet-request` is that reader, it shows `NOT AVAILABLE` for that event
+  (query string, cookies) or no form field, and the application then gets a cut collection and no
+  exception. The limit is off by default. Not a finding.
+- Without a key, `%aspnet-request` and `%aspnet-session` show the names only, not the values.
+  Documented. Not a finding.
 
 ## How to exercise it
 

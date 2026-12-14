@@ -35,7 +35,7 @@ internal static class HttpRequestExtensions
   {
     /// <summary>
     /// Looks <paramref name="name"/> up in the order of the <see cref="UnvalidatedRequestValues"/> indexer,
-    /// but only in a form the application has read already.
+    /// but in the form only after a buffered read.
     /// </summary>
     /// <param name="name">The query, form, cookie or server variable name.</param>
     /// <returns>The first value found, or <see langword="null"/>.</returns>
@@ -51,11 +51,12 @@ internal static class HttpRequestExtensions
     /// <summary>
     /// Rebuilds <see cref="HttpRequest.Params"/> from the unvalidated values.
     /// </summary>
-    /// <returns>Query string, a loaded form, cookies and server variables.</returns>
+    /// <returns>Query string, the form after a buffered read, cookies and server variables.</returns>
     internal NameValueCollection GetUnvalidatedValues()
     {
       UnvalidatedRequestValues unvalidated = request.Unvalidated;
-      NameValueCollection values = new();
+      // As Params: a culture comparer merges names that differ only by an ignorable character.
+      NameValueCollection values = new(StringComparer.OrdinalIgnoreCase);
       values.Add(unvalidated.QueryString);
       if (request.TryGetLoadedForm() is NameValueCollection form)
       {
@@ -71,19 +72,18 @@ internal static class HttpRequestExtensions
     }
 
     /// <summary>
-    /// The unvalidated form, or <see langword="null"/> while reading it would wait for the client.
+    /// The unvalidated form after a buffered read, else <see langword="null"/>: any other read could load the body.
     /// </summary>
     /// <returns>The form, or <see langword="null"/>.</returns>
     /// <remarks>
-    /// A layout runs under the appender's lock, and the first read of the form loads the body from the
-    /// client: one that withheld its body would stall every thread that logs.
+    /// A layout runs under the appender's lock, and a read of the form that loads the body from the
+    /// client would stall every thread that logs.
     /// </remarks>
     internal NameValueCollection? TryGetLoadedForm()
       => request.ReadEntityBodyMode switch
       {
-        ReadEntityBodyMode.Classic => request.Unvalidated.Form,
         ReadEntityBodyMode.Buffered => TryGetForm(request),
-        // None: not read yet. Bufferless: the form is never filled, and reading it throws.
+        // None: not read yet. Classic: a read that failed is made again. Bufferless: the form is never filled.
         _ => null,
       };
   }
@@ -95,11 +95,14 @@ internal static class HttpRequestExtensions
   {
     try
     {
+      // Throws while the stream is not read to its end and stores nothing. The form getter would store an empty form.
+      _ = request.InputStream;
       return request.Unvalidated.Form;
     }
     catch (Exception e) when (e is HttpException or InvalidOperationException)
     {
       // System.Web throws InvalidOperationException while the buffered stream is not read to its end.
+      // It also throws for more names than aspnet:MaxHttpCollectionKeys, and only for the first reader (threat model).
       return null;
     }
   }

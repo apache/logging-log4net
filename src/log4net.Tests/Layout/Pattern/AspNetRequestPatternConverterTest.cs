@@ -23,7 +23,9 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web;
 using System.Web.Hosting;
 
@@ -95,6 +97,37 @@ public sealed class AspNetRequestPatternConverterTest
   }
 
   /// <summary>
+  /// A culture comparer merged a name with a look-alike that differs by a soft hyphen, and the list showed one of them.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void ALookAlikeNameDoesNotHideTheRealOne()
+  {
+    // The request decodes a percent-encoded soft hyphen byte by byte, so pass it decoded.
+    string lookAlike = "Is" + (char)0xAD + "Admin";
+    CurrentRequest(lookAlike + "=1&IsAdmin=2");
+
+    string rendered = Render("%aspnet-request|%message");
+
+    Assert.That(rendered, Contains.Substring(lookAlike).Using(StringComparison.Ordinal));
+    Assert.That(rendered, Contains.Substring("IsAdmin").Using(StringComparison.Ordinal));
+  }
+
+  /// <summary>
+  /// Names that differ only by case stay one entry, as in <see cref="HttpRequest.Params"/>.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void NamesThatDifferOnlyByCaseStayOneEntry()
+  {
+    HttpContext.Current = new(new FormPost(query: "request_method=fromquery"));
+
+    string rendered = Render("%aspnet-request|%message");
+
+    Assert.That(Regex.Matches(rendered, "request_method", RegexOptions.IgnoreCase), Has.Count.EqualTo(1));
+  }
+
+  /// <summary>
   /// Guards the next tests: if reading the form does not ask the client for the body, they pass vacuously.
   /// </summary>
   [Test]
@@ -136,18 +169,60 @@ public sealed class AspNetRequestPatternConverterTest
   }
 
   /// <summary>
-  /// Once the application has read the body, a form field is still reported.
+  /// A classic read does not prove that the body is loaded, so the form is left out; a name that is also a
+  /// cookie or a server variable then shows that one.
+  /// </summary>
+  [TestCase("name", "(null)")]
+  [TestCase("cookie", "fromcookie")]
+  [TestCase("REQUEST_METHOD", "POST")]
+  [NonParallelizable]
+  public void AClassicReadLeavesTheFormOut(string name, string expected)
+  {
+    HttpContext.Current = new(new FormPost("name=value&cookie=fromform&REQUEST_METHOD=fromform")
+    {
+      Cookie = "cookie=fromcookie",
+    });
+    Assert.That(HttpContext.Current.Request.Form["name"], Is.EqualTo("value"));
+
+    string rendered = Render($"%aspnet-request{{{name}}}|%message");
+
+    Assert.That(rendered, Is.EqualTo(expected + "|TestMessage"));
+  }
+
+  /// <summary>
+  /// A classic read that failed leaves no body behind, and reading the form then asked the client for it again.
   /// </summary>
   [Test]
   [NonParallelizable]
-  public void AFormFieldIsShownOnceTheBodyHasBeenRead()
+  public void AFailedClassicReadIsNotRepeated()
   {
-    HttpContext.Current = new(new FormPost("name=value"));
-    _ = HttpContext.Current.Request.Form;
+    FormPost workerRequest = new() { FailsToReadTheBody = true };
+    HttpContext.Current = new(workerRequest);
+    Assert.That(() => HttpContext.Current.Request.InputStream, Throws.TypeOf<HttpException>());
+
+    string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
+
+    Assert.That(workerRequest.BodyReads, Is.EqualTo(1));
+    Assert.That(HttpContext.Current.Request.ReadEntityBodyMode, Is.EqualTo(ReadEntityBodyMode.Classic));
+    Assert.That(rendered, Is.EqualTo("POST|TestMessage"));
+  }
+
+  /// <summary>
+  /// A buffered read that failed is not made again either: the form is left out.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AFailedBufferedReadIsNotRepeated()
+  {
+    FormPost workerRequest = new() { FailsToReadTheBody = true };
+    HttpContext.Current = new(workerRequest);
+    Assert.That(() => HttpContext.Current.Request.GetBufferedInputStream().CopyTo(Stream.Null),
+      Throws.TypeOf<HttpException>());
 
     string rendered = Render("%aspnet-request{name}|%message");
 
-    Assert.That(rendered, Is.EqualTo("value|TestMessage"));
+    Assert.That(workerRequest.BodyReads, Is.EqualTo(1));
+    Assert.That(rendered, Is.EqualTo(SystemInfo.NullText + "|TestMessage"));
   }
 
   /// <summary>
@@ -199,6 +274,23 @@ public sealed class AspNetRequestPatternConverterTest
   }
 
   /// <summary>
+  /// An event during a buffered read must not cost the application, or a later event, the form.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AnEventDuringABufferedReadKeepsTheForm()
+  {
+    HttpContext.Current = new(new FormPost("name=value"));
+    Stream body = HttpContext.Current.Request.GetBufferedInputStream();
+    _ = Render("%aspnet-request{name}|%message");
+
+    body.CopyTo(Stream.Null);
+
+    Assert.That(HttpContext.Current.Request.Form["name"], Is.EqualTo("value"));
+    Assert.That(Render("%aspnet-request{name}|%message"), Is.EqualTo("value|TestMessage"));
+  }
+
+  /// <summary>
   /// The query string comes before the server variables, as in the indexer the lookup replaces.
   /// </summary>
   [Test]
@@ -210,6 +302,52 @@ public sealed class AspNetRequestPatternConverterTest
     string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
 
     Assert.That(rendered, Is.EqualTo("fromquery|TestMessage"));
+  }
+
+  /// <summary>
+  /// System.Web throws <see cref="InvalidOperationException"/> for more names than the key limit in App.config,
+  /// which once cost the event.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void TooManyQueryStringNamesStillWriteTheEvent()
+  {
+    string query = string.Join("&", Enumerable.Range(0, 1001).Select(index => $"k{index}=v"));
+    HttpContext.Current = new(new FormPost(query: query));
+
+    string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
+
+    Assert.That(rendered, Is.EqualTo(SystemInfo.NotAvailableText + "|TestMessage"));
+  }
+
+  /// <summary>
+  /// More form fields than the key limit in App.config: the form is left out, the rest of the request is reported.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void TooManyFormFieldsLeaveTheFormOut()
+  {
+    string form = string.Join("&", Enumerable.Range(0, 1001).Select(index => $"k{index}=v"));
+    HttpContext.Current = new(new FormPost(form));
+    HttpContext.Current.Request.GetBufferedInputStream().CopyTo(Stream.Null);
+
+    string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
+
+    Assert.That(rendered, Is.EqualTo("POST|TestMessage"));
+  }
+
+  /// <summary>
+  /// A request that System.Web cannot read shows the marker, and the event is still written.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AnUnreadableRequestWritesTheNotAvailableMarker()
+  {
+    HttpContext.Current = new(new FormPost { FailsToReadTheCookies = true });
+
+    string rendered = Render("%aspnet-request{name}|%message");
+
+    Assert.That(rendered, Is.EqualTo(SystemInfo.NotAvailableText + "|TestMessage"));
   }
 
   /// <summary>
@@ -262,9 +400,29 @@ public sealed class AspNetRequestPatternConverterTest
     private readonly byte[]? _preloaded = preloaded is null ? null : Encoding.ASCII.GetBytes(preloaded);
 
     /// <summary>
-    /// Whether ASP.NET tried to read the body from the client, where a real request blocks.
+    /// How often ASP.NET tried to read the body from the client, where a real request blocks.
     /// </summary>
-    public bool WasAskedForTheBody { get; private set; }
+    public int BodyReads { get; private set; }
+
+    /// <summary>
+    /// Whether ASP.NET tried to read the body from the client at all.
+    /// </summary>
+    public bool WasAskedForTheBody => BodyReads > 0;
+
+    /// <summary>
+    /// Whether a read from the client fails, as it does when the client is gone.
+    /// </summary>
+    public bool FailsToReadTheBody { get; init; }
+
+    /// <summary>
+    /// The Cookie header of the request.
+    /// </summary>
+    public string? Cookie { get; init; }
+
+    /// <summary>
+    /// Whether the Cookie header cannot be read, which stands for a request that System.Web cannot read.
+    /// </summary>
+    public bool FailsToReadTheCookies { get; init; }
 
     /// <inheritdoc/>
     public override string GetHttpVerbName() => "POST";
@@ -272,6 +430,8 @@ public sealed class AspNetRequestPatternConverterTest
     /// <inheritdoc/>
     public override string GetKnownRequestHeader(int index) => index switch
     {
+      HeaderCookie when FailsToReadTheCookies => throw new HttpException("The request cannot be read."),
+      HeaderCookie when Cookie is not null => Cookie,
       HeaderContentType => "application/x-www-form-urlencoded",
       HeaderContentLength => (_preloaded?.Length ?? 1000).ToString(CultureInfo.InvariantCulture),
       _ => base.GetKnownRequestHeader(index),
@@ -286,9 +446,12 @@ public sealed class AspNetRequestPatternConverterTest
     /// <inheritdoc/>
     public override int ReadEntityBody(byte[] buffer, int size)
     {
-      WasAskedForTheBody = true;
-      return 0;
+      BodyReads++;
+      return FailsToReadTheBody ? throw new HttpException("The client is gone.") : 0;
     }
+
+    /// <inheritdoc/>
+    public override int ReadEntityBody(byte[] buffer, int offset, int size) => ReadEntityBody(buffer, size);
   }
 
   /// <summary>
