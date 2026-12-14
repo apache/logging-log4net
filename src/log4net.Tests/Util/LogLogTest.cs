@@ -227,6 +227,131 @@ public class LogLogTest
   }
 
   /// <summary>
+  /// A handler of <see cref="LogLog.LogReceived"/> that throws used to end the internal call with its
+  /// exception, and the handlers after it did not get the message.
+  /// </summary>
+  [TestCase(nameof(LogLog.Warn))]
+  [TestCase(nameof(LogLog.Debug))]
+  [TestCase(nameof(LogLog.Error))]
+  [NonParallelizable]
+  public void AThrowingHandlerCostsNeitherTheCallNorTheNextHandler(string method)
+  {
+    int received = 0;
+    LogReceivedEventHandler throwing = (_, _) => throw new InvalidOperationException("handler failed");
+    LogReceivedEventHandler counting = (_, e) => received += e.LogLog.Message == "for the handlers" ? 1 : 0;
+    bool internalDebugging = LogLog.InternalDebugging;
+    LogLog.LogReceived += throwing;
+    LogLog.LogReceived += counting;
+    try
+    {
+      LogLog.InternalDebugging = true;
+      Action<Type, string, Exception?> log = method switch
+      {
+        nameof(LogLog.Debug) => LogLog.Debug,
+        nameof(LogLog.Warn) => LogLog.Warn,
+        _ => LogLog.Error
+      };
+      LogLog.ExecuteWithoutEmittingInternalMessages(
+        () => Assert.That(() => log(GetType(), "for the handlers", null), Throws.Nothing));
+    }
+    finally
+    {
+      LogLog.InternalDebugging = internalDebugging;
+      LogLog.LogReceived -= counting;
+      LogLog.LogReceived -= throwing;
+    }
+
+    Assert.That(received, Is.EqualTo(1));
+  }
+
+  /// <summary>
+  /// The exception of a handler is written as an internal error, but not while internal messages are off.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AFailedHandlerIsReportedOnTheErrorStream()
+  {
+    TraceListenerRecorder recorder = new();
+    LogReceivedEventHandler throwing = (_, _) => throw new InvalidOperationException("handler failed");
+    bool quietMode = LogLog.QuietMode;
+    Trace.Listeners.Add(recorder);
+    LogLog.LogReceived += throwing;
+    try
+    {
+      LogLog.ExecuteWithoutEmittingInternalMessages(() => LogLog.Error(GetType(), "not emitted"));
+      LogLog.QuietMode = true;
+      LogLog.OnLogReceived(GetType(), "prefix", "quiet", null);
+      Assert.That(recorder.Lines, Is.Empty);
+
+      // Emitting is the subject here, so this one reaches the console by design.
+      LogLog.QuietMode = false;
+      LogLog.Error(GetType(), "emitted");
+    }
+    finally
+    {
+      LogLog.QuietMode = quietMode;
+      LogLog.LogReceived -= throwing;
+      Trace.Listeners.Remove(recorder);
+    }
+
+    Assert.That(recorder.Lines, Has.Count.EqualTo(3));
+    Assert.That(recorder.Lines[0], Is.EqualTo("log4net:ERROR emitted"));
+    Assert.That(recorder.Lines[1], Is.EqualTo("log4net:ERROR Exception in a LogReceived handler"));
+    Assert.That(recorder.Lines[2], Does.StartWith("System.InvalidOperationException: handler failed"));
+  }
+
+  /// <summary>
+  /// A fatal exception of a handler is not held back.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2201:Do not raise reserved exception types")]
+  public void AFatalExceptionOfAHandlerIsPassedOn()
+  {
+    LogReceivedEventHandler throwing = (_, _) => throw new OutOfMemoryException("handler failed");
+    LogLog.LogReceived += throwing;
+    try
+    {
+      LogLog.ExecuteWithoutEmittingInternalMessages(
+        () => Assert.That(() => LogLog.Error(GetType(), "message"), Throws.TypeOf<OutOfMemoryException>()));
+    }
+    finally
+    {
+      LogLog.LogReceived -= throwing;
+    }
+  }
+
+  /// <summary>
+  /// log4net reports a failed callback and an object that cannot be rendered through <see cref="LogLog"/>.
+  /// A handler that throws there used to make the logging call itself throw.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AThrowingHandlerDoesNotFailALoggingCall()
+  {
+    StringAppender appender = new() { Layout = new PatternLayout("%message%newline") };
+    ILoggerRepository repository = LogManager.CreateRepository(Guid.NewGuid().ToString());
+    BasicConfigurator.Configure(repository, appender);
+    ILog log = LogManager.GetLogger(repository.Name, "test");
+    LogReceivedEventHandler throwing = (_, _) => throw new InvalidOperationException("handler failed");
+    LogLog.LogReceived += throwing;
+    try
+    {
+      LogLog.ExecuteWithoutEmittingInternalMessages(() =>
+      {
+        Assert.That(() => log.InfoExt(() => throw new FormatException("callback failed")), Throws.Nothing);
+        Assert.That(() => log.Info(new ThrowsUnrenderableException()), Throws.Nothing);
+      });
+    }
+    finally
+    {
+      LogLog.LogReceived -= throwing;
+    }
+
+    Assert.That(appender.GetString(), Does.StartWith("<log4net.Error>"));
+  }
+
+  /// <summary>
   /// Tests the <see cref="LogLog.LogReceivedAdapter"/> class.
   /// </summary>
   [Test]

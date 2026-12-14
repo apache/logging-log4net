@@ -54,6 +54,9 @@ public sealed class LogLog
   /// <summary>
   /// The event raised when an internal message has been received.
   /// </summary>
+  /// <remarks>
+  /// An exception of a handler is written to the error stream and not passed on. The handlers after it still run.
+  /// </remarks>
   public static event LogReceivedEventHandler? LogReceived;
 
   /// <summary>
@@ -254,7 +257,31 @@ public sealed class LogLog
   /// <param name="prefix"></param>
   /// <param name="message"></param>
   /// <param name="exception"></param>
-  public static void OnLogReceived(Type source, string prefix, string message, Exception? exception) => LogReceived?.Invoke(null, new LogReceivedEventArgs(new LogLog(source, prefix, message, exception)));
+  public static void OnLogReceived(Type source, string prefix, string message, Exception? exception)
+  {
+    if (LogReceived is not LogReceivedEventHandler handlers)
+    {
+      return;
+    }
+
+    LogReceivedEventArgs args = new(new LogLog(source, prefix, message, exception));
+    foreach (LogReceivedEventHandler handler in handlers.GetInvocationList())
+    {
+      try
+      {
+        handler(null, args);
+      }
+      catch (Exception e) when (!e.IsFatal())
+      {
+        // Not through Error: it raises this event again.
+        if (IsErrorEnabled && EmitInternalMessages)
+        {
+          EmitErrorLine(ErrPrefix + "Exception in a LogReceived handler");
+          EmitErrorLine(e.ToStringSafe());
+        }
+      }
+    }
+  }
 
   /// <summary>
   /// Test if LogLog.Debug is enabled for output.
