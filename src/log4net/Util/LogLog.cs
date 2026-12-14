@@ -21,6 +21,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using log4net.Appender.Internal;
 
 namespace log4net.Util;
 
@@ -472,6 +473,8 @@ public sealed class LogLog
   {
     try
     {
+      // The text can quote logged content. A writer that cannot encode a lone surrogate fails from then on.
+      message = message.EscapeUnpairedSurrogates();
       Console.Out.WriteLine(message);
       Trace.WriteLine(message);
     }
@@ -501,6 +504,8 @@ public sealed class LogLog
   {
     try
     {
+      // The text can quote logged content. A writer that cannot encode a lone surrogate fails from then on.
+      message = message.EscapeUnpairedSurrogates();
       Console.Error.WriteLine(message);
       Trace.WriteLine(message);
     }

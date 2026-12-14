@@ -32,7 +32,8 @@ Matters most:
   character escapes it visibly; it never drops the character, the rest of the record, or the event,
   except as noted under severity and for the encodings that are not supported (below).
   `AppenderSkeleton.RenderLoggingEvent` escapes lone surrogates for every appender, so a sink needs no
-  call of its own for them. NUL stays per sink.
+  call of its own for them. `LogLog` escapes lone surrogates in the text that it writes to the console
+  and to `Trace`. NUL stays per sink.
 - Anything where untrusted content reaches pattern converters, format expansion, or the appenders
   that send it on: `UdpAppender`, `RemoteSyslogAppender`, `TelnetAppender`, and the mail appenders,
   `SmtpAppender` and `SmtpPickupDirAppender` in core and `SmtpAppender` in `log4net.Ext.Mail`.
