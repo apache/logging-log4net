@@ -276,7 +276,9 @@ Before proceeding, consider if it's absolutely necessary to have multiple proces
 
 FileAppender offers different locking models, but they have limitations:
 
-* **Default** - Holds an exclusive write lock, preventing other processes from writing.
+* **Default** (ExclusiveLock) - Opens the file one time and keeps it open.
+On Windows a second writer cannot open the file.
+Outside Windows a second writer can open it, and each writer then overwrites text of the other.
 * **MinimalLock** - Acquires the write lock only while logging, allowing interleaved writes but with significant performance loss.
 Outside Windows it also takes the named Mutex of InterProcessLock.
 * **InterProcessLock** - Uses a named Mutex to synchronize, but requires all processes to cooperate.

@@ -90,6 +90,12 @@ Less important or out of scope:
   exception. The limit is off by default. Not a finding.
 - Without a key, `%aspnet-request` and `%aspnet-session` show the names only, not the values.
   Documented. Not a finding.
+- Outside Windows the default `ExclusiveLock` of `FileAppender` keeps no second writer out. Two writers
+  to one file overwrite the text of each other. Which writers use a file is configuration. Documented.
+  Not a finding.
+- A write to the log file that fails (full volume, I/O error) can get an event, or a part of it, into
+  the file later. With `InterProcessLock` that part can replace records that another process wrote in
+  the meantime. The cause is the volume, not the content of one event. Documented. Not a finding.
 - A log file that is truncated in place (for example logrotate `copytruncate`) stops an appender with
   `InterProcessLock` until the file is as long as it was at the open. With the default lock and with
   `NoLock` the file then starts with NUL characters. Documented. Not a finding.
