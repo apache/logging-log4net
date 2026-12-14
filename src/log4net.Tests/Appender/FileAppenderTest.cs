@@ -160,6 +160,42 @@ public sealed class FileAppenderTest
   }
 
   /// <summary>
+  /// A file that was truncated in place makes the seek to its end fail. The appender then kept the mutex,
+  /// and every other writer of the file waited for the lock timeout and lost its event.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AFailedSeekReleasesTheInterProcessLock()
+  {
+    using AutoTempFolder folder = new();
+    string file = Path.Combine(folder.Path, "truncated.log");
+    File.WriteAllText(file, "not empty at the open" + Environment.NewLine);
+    RecordingErrorHandler errors = new();
+    FileAppender.InterProcessLock lockingModel = new() { LockTimeoutMillis = 200 };
+    FileAppender appender = CreateAppender(file, lockingModel);
+    appender.ErrorHandler = errors;
+    appender.ActivateOptions();
+    using (new FileStream(file, FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite))
+    {
+      // As logrotate copytruncate does. A stream in append mode does not seek below its length at the open.
+    }
+
+    appender.DoAppend(CreateEvent("lost"));
+
+    FileAppender other = CreateAppender(file, new FileAppender.InterProcessLock { LockTimeoutMillis = 200 });
+    other.ActivateOptions();
+    // On another thread: the mutex lets its owner in again.
+    Task.Run(() => other.DoAppend(CreateEvent("written"))).Wait();
+    other.Close();
+
+    Assert.That(ReadWhileOpen(file), Is.EqualTo("written" + Environment.NewLine));
+    // A failed acquire leaves nothing to release. With a count that was not taken back this throws.
+    lockingModel.ReleaseLock();
+    appender.Close();
+    Assert.That(errors.Messages[0], Is.EqualTo("Unable to move to the end of the log file, so the logging event was not written."));
+  }
+
+  /// <summary>
   /// Verifies that <see cref="FileAppender.InterProcessLock"/> releases the mutex
   /// when the underlying file stream is null.
   /// </summary>

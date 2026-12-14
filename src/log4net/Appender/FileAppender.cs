@@ -779,9 +779,21 @@ public class FileAppender : TextWriterAppender
         // should always be true (and fast) for FileStream
         if (_stream is not null)
         {
-          if (_stream.CanSeek)
+          try
           {
-            _stream.Seek(0, SeekOrigin.End);
+            if (_stream.CanSeek)
+            {
+              _stream.Seek(0, SeekOrigin.End);
+            }
+          }
+          catch (Exception e) when (!e.IsFatal())
+          {
+            // ReleaseLock is not called for a failed acquire.
+            _recursiveWatch--;
+            _mutex.ReleaseMutex();
+            CurrentAppender?.ErrorHandler.Error(
+              "Unable to move to the end of the log file, so the logging event was not written.", e);
+            return null;
           }
         }
         else

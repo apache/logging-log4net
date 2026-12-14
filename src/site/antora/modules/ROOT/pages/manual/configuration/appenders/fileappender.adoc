@@ -115,6 +115,10 @@ so that no text lands after or over another process's; `immediateFlush` set to `
 with them.
 For speed put a `BufferingForwardingAppender` in front: one lock and one flush per batch.
 
+* Do not truncate the file in place while an appender has it open, for example with `copytruncate` of logrotate.
+* With `InterProcessLock` the appender then loses each event, until the file is as long as it was when the appender opened it.
+* With the default lock and with `NoLock` the file then starts with NUL characters.
+
 `RollingFileAppender` takes a second mutex around the decision to roll and has its own
 `lockTimeoutMillis` for it, with the same default.
 An event that cannot get that lock is written to the current file without checking whether it should

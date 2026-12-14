@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="403" link="https://github.com/apache/logging-log4net/issues/403"/>
+  <issue id="405" link="https://github.com/apache/logging-log4net/pull/405"/>
+  <description format="asciidoc">`FileAppender` with `InterProcessLock` now releases the lock when it cannot move to the end
+  of the file, for example after the file was truncated in place. Before, all other threads and processes that
+  write to the file waited for `lockTimeoutMillis` on each event and lost the event (ANT-2026-IVJ7HYD1, fixed by
+  @FreeAndNil)</description>
+</entry>

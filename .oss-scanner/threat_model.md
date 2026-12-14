@@ -90,6 +90,9 @@ Less important or out of scope:
   exception. The limit is off by default. Not a finding.
 - Without a key, `%aspnet-request` and `%aspnet-session` show the names only, not the values.
   Documented. Not a finding.
+- A log file that is truncated in place (for example logrotate `copytruncate`) stops an appender with
+  `InterProcessLock` until the file is as long as it was at the open. With the default lock and with
+  `NoLock` the file then starts with NUL characters. Documented. Not a finding.
 
 ## How to exercise it
 
