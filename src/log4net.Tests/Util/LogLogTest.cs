@@ -23,7 +23,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Text;
 using System.Threading.Tasks;
+using log4net.Appender;
 using log4net.Config;
 using log4net.Layout;
 using log4net.Repository;
@@ -137,6 +140,218 @@ public class LogLogTest
   }
 
   /// <summary>
+  /// An internal message can quote logged content. A lone surrogate in it is written as <c>\uXXXX</c>:
+  /// a writer with a strict encoding keeps what it cannot encode and fails on every later write.
+  /// </summary>
+  [TestCase(nameof(LogLog.Warn))]
+  [TestCase(nameof(LogLog.Debug))]
+  [TestCase(nameof(LogLog.Error))]
+  [NonParallelizable]
+  public void ALoneSurrogateLeavesStrictWritersUsable(string method)
+  {
+    using MemoryStream traceStream = new();
+    using MemoryStream consoleStream = new();
+    // A StreamWriter over a stream encodes with a UTF-8 that throws, and so does this listener's.
+    using TextWriterTraceListener listener = new(traceStream);
+    using StreamWriter console = new(consoleStream) { AutoFlush = true };
+    TextWriter consoleOut = Console.Out;
+    TextWriter consoleError = Console.Error;
+    bool internalDebugging = LogLog.InternalDebugging;
+    Trace.Listeners.Add(listener);
+    try
+    {
+      Console.SetOut(console);
+      Console.SetError(console);
+      LogLog.InternalDebugging = true;
+      Action<Type, string, Exception?> log = method switch
+      {
+        nameof(LogLog.Debug) => LogLog.Debug,
+        nameof(LogLog.Warn) => LogLog.Warn,
+        _ => LogLog.Error
+      };
+      // Built with char arithmetic: a lone surrogate does not survive in an attribute or a UTF-8 literal.
+      log(GetType(), "message " + (char)0xdc00, new FormatException("The input string '4" + (char)0xd83d + "' was not in a correct format."));
+
+      Assert.That(() =>
+      {
+        console.WriteLine("next");
+        listener.WriteLine("next");
+        listener.Flush();
+      }, Throws.Nothing);
+    }
+    finally
+    {
+      LogLog.InternalDebugging = internalDebugging;
+      Console.SetOut(consoleOut);
+      Console.SetError(consoleError);
+      Trace.Listeners.Remove(listener);
+    }
+
+    foreach (MemoryStream stream in new[] { traceStream, consoleStream })
+    {
+      Assert.That(Encoding.UTF8.GetString(stream.ToArray()), Does.Contain(@"message \udc00")
+        .And.Contain(@"The input string '4\ud83d' was not in a correct format.")
+        .And.Contain("next" + Environment.NewLine));
+    }
+  }
+
+  /// <summary>
+  /// Rendering a logged object fails with an exception that quotes a lone surrogate, and log4net reports
+  /// it. The <see cref="TraceAppender"/> on the same listener still writes the next event.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AReportedRenderFailureDoesNotSilenceTheTraceAppender()
+  {
+    using MemoryStream stream = new();
+    using TextWriterTraceListener listener = new(stream);
+    Trace.Listeners.Add(listener);
+    try
+    {
+      TraceAppender appender = new() { Layout = new PatternLayout("%message%newline") };
+      appender.ActivateOptions();
+      ILoggerRepository repository = LogManager.CreateRepository(Guid.NewGuid().ToString());
+      BasicConfigurator.Configure(repository, appender);
+      ILog log = LogManager.GetLogger(repository.Name, "orders");
+
+      log.Info(new QuotesItsValueWhenRendered("4" + (char)0xd83d));
+      log.Info("next customer");
+      listener.Flush();
+
+      Assert.That(Encoding.UTF8.GetString(stream.ToArray()), Does.Contain("next customer"));
+    }
+    finally
+    {
+      Trace.Listeners.Remove(listener);
+    }
+  }
+
+  /// <summary>
+  /// A handler of <see cref="LogLog.LogReceived"/> that throws used to end the internal call with its
+  /// exception, and the handlers after it did not get the message.
+  /// </summary>
+  [TestCase(nameof(LogLog.Warn))]
+  [TestCase(nameof(LogLog.Debug))]
+  [TestCase(nameof(LogLog.Error))]
+  [NonParallelizable]
+  public void AThrowingHandlerCostsNeitherTheCallNorTheNextHandler(string method)
+  {
+    int received = 0;
+    LogReceivedEventHandler throwing = (_, _) => throw new InvalidOperationException("handler failed");
+    LogReceivedEventHandler counting = (_, e) => received += e.LogLog.Message == "for the handlers" ? 1 : 0;
+    bool internalDebugging = LogLog.InternalDebugging;
+    LogLog.LogReceived += throwing;
+    LogLog.LogReceived += counting;
+    try
+    {
+      LogLog.InternalDebugging = true;
+      Action<Type, string, Exception?> log = method switch
+      {
+        nameof(LogLog.Debug) => LogLog.Debug,
+        nameof(LogLog.Warn) => LogLog.Warn,
+        _ => LogLog.Error
+      };
+      LogLog.ExecuteWithoutEmittingInternalMessages(
+        () => Assert.That(() => log(GetType(), "for the handlers", null), Throws.Nothing));
+    }
+    finally
+    {
+      LogLog.InternalDebugging = internalDebugging;
+      LogLog.LogReceived -= counting;
+      LogLog.LogReceived -= throwing;
+    }
+
+    Assert.That(received, Is.EqualTo(1));
+  }
+
+  /// <summary>
+  /// The exception of a handler is written as an internal error, but not while internal messages are off.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AFailedHandlerIsReportedOnTheErrorStream()
+  {
+    TraceListenerRecorder recorder = new();
+    LogReceivedEventHandler throwing = (_, _) => throw new InvalidOperationException("handler failed");
+    bool quietMode = LogLog.QuietMode;
+    Trace.Listeners.Add(recorder);
+    LogLog.LogReceived += throwing;
+    try
+    {
+      LogLog.ExecuteWithoutEmittingInternalMessages(() => LogLog.Error(GetType(), "not emitted"));
+      LogLog.QuietMode = true;
+      LogLog.OnLogReceived(GetType(), "prefix", "quiet", null);
+      Assert.That(recorder.Lines, Is.Empty);
+
+      // Emitting is the subject here, so this one reaches the console by design.
+      LogLog.QuietMode = false;
+      LogLog.Error(GetType(), "emitted");
+    }
+    finally
+    {
+      LogLog.QuietMode = quietMode;
+      LogLog.LogReceived -= throwing;
+      Trace.Listeners.Remove(recorder);
+    }
+
+    Assert.That(recorder.Lines, Has.Count.EqualTo(3));
+    Assert.That(recorder.Lines[0], Is.EqualTo("log4net:ERROR emitted"));
+    Assert.That(recorder.Lines[1], Is.EqualTo("log4net:ERROR Exception in a LogReceived handler"));
+    Assert.That(recorder.Lines[2], Does.StartWith("System.InvalidOperationException: handler failed"));
+  }
+
+  /// <summary>
+  /// A fatal exception of a handler is not held back.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2201:Do not raise reserved exception types")]
+  public void AFatalExceptionOfAHandlerIsPassedOn()
+  {
+    LogReceivedEventHandler throwing = (_, _) => throw new OutOfMemoryException("handler failed");
+    LogLog.LogReceived += throwing;
+    try
+    {
+      LogLog.ExecuteWithoutEmittingInternalMessages(
+        () => Assert.That(() => LogLog.Error(GetType(), "message"), Throws.TypeOf<OutOfMemoryException>()));
+    }
+    finally
+    {
+      LogLog.LogReceived -= throwing;
+    }
+  }
+
+  /// <summary>
+  /// log4net reports a failed callback and an object that cannot be rendered through <see cref="LogLog"/>.
+  /// A handler that throws there used to make the logging call itself throw.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AThrowingHandlerDoesNotFailALoggingCall()
+  {
+    StringAppender appender = new() { Layout = new PatternLayout("%message%newline") };
+    ILoggerRepository repository = LogManager.CreateRepository(Guid.NewGuid().ToString());
+    BasicConfigurator.Configure(repository, appender);
+    ILog log = LogManager.GetLogger(repository.Name, "test");
+    LogReceivedEventHandler throwing = (_, _) => throw new InvalidOperationException("handler failed");
+    LogLog.LogReceived += throwing;
+    try
+    {
+      LogLog.ExecuteWithoutEmittingInternalMessages(() =>
+      {
+        Assert.That(() => log.InfoExt(() => throw new FormatException("callback failed")), Throws.Nothing);
+        Assert.That(() => log.Info(new ThrowsUnrenderableException()), Throws.Nothing);
+      });
+    }
+    finally
+    {
+      LogLog.LogReceived -= throwing;
+    }
+
+    Assert.That(appender.GetString(), Does.StartWith("<log4net.Error>"));
+  }
+
+  /// <summary>
   /// Tests the <see cref="LogLog.LogReceivedAdapter"/> class.
   /// </summary>
   [Test]
@@ -246,4 +461,12 @@ internal sealed class ThrowsUnrenderableException
 {
   /// <inheritdoc/>
   public override string ToString() => throw new ArgumentOutOfRangeException("value", this, "unsupported");
+}
+
+/// <summary>A message object whose rendering fails with an exception that quotes its value.</summary>
+internal sealed class QuotesItsValueWhenRendered(string value)
+{
+  /// <inheritdoc/>
+  public override string ToString()
+    => throw new FormatException($"The input string '{value}' was not in a correct format.");
 }

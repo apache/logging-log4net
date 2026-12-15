@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="401" link="https://github.com/apache/logging-log4net/issues/401"/>
+  <issue id="405" link="https://github.com/apache/logging-log4net/pull/405"/>
+  <description format="asciidoc">A lone surrogate in an internal message of log4net now appears as `\uXXXX` on the console
+  and in `Trace`, as in the appenders. Before, it could stop a trace listener or a redirected console that has a
+  strict encoding, and `TraceAppender` and `ConsoleAppender` lost all later events. `LogReceived` handlers still
+  get the original text (ANT-2026-5TT3H68T, fixed by @FreeAndNil)</description>
+</entry>

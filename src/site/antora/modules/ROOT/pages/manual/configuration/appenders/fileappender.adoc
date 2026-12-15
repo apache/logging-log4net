@@ -77,6 +77,21 @@ This example shows how to configure the appender to use the minimal locking mode
 </appender>
 ----
 
+[#fileappender-several-writers]
+== Several writers to one file
+
+[WARNING]
+====
+Outside Windows the default locking model (`ExclusiveLock`) does not keep a second writer out.
+
+* A second appender or a second process can open the same file. log4net does not report an error.
+* Each writer overwrites text of the other writer.
+* A second writer that has `appendToFile` set to `false` makes the file empty.
+* If a file has more than one writer, set `InterProcessLock` or `MinimalLock` for each writer.
+====
+
+On Windows a second writer cannot open the file. It reports an error and tries again with each event.
+
 [#fileappender-lock-timeout]
 == Waiting for the lock
 
@@ -111,11 +126,26 @@ network share, or set it to `-1` to wait for as long as it takes.
 ----
 
 `InterProcessLock` and `MinimalLock` write out what they buffered before each release of the lock,
-so that no text lands after or over another process's; `immediateFlush` set to `false` has no effect
-with them.
+so that no text lands after or over another process's (except after a failed write, see
+<<fileappender-failed-write>>); `immediateFlush` set to `false` has no effect with them.
 For speed put a `BufferingForwardingAppender` in front: one lock and one flush per batch.
+
+* Do not truncate the file in place while an appender has it open, for example with `copytruncate` of logrotate.
+* With `InterProcessLock` the appender then loses each event, until the file is as long as it was when the appender opened it.
+* With the default lock and with `NoLock` the file then starts with NUL characters.
 
 `RollingFileAppender` takes a second mutex around the decision to roll and has its own
 `lockTimeoutMillis` for it, with the same default.
 An event that cannot get that lock is written to the current file without checking whether it should
 roll first, rather than waiting.
+
+[#fileappender-failed-write]
+== After a failed write
+
+A write to the log file can fail, for example when the volume is full.
+
+* The appender reports the failure through the error handler.
+* The event, or a part of it, can get into the file later, immediately before the next event.
+* With an XML layout the file is then not well-formed.
+* With `InterProcessLock` that part can replace text that another process wrote in the meantime.
+* Keep sufficient free space on the volume of the log file.

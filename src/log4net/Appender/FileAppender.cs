@@ -65,7 +65,8 @@ namespace log4net.Appender;
 /// The <see cref="FileAppender"/> supports pluggable file locking models via
 /// the <see cref="LockingModel"/> property.
 /// The default behavior, implemented by <see cref="ExclusiveLock"/> 
-/// is to obtain an exclusive write lock on the file until this appender is closed.
+/// is to keep the file open for writing until this appender is closed.
+/// On Windows that keeps a second writer out. Outside Windows it does not.
 /// The alternative models only hold a
 /// write lock while the appender is writing a logging event (<see cref="MinimalLock"/>)
 /// or synchronize by using a named system-wide Mutex (<see cref="InterProcessLock"/>).
@@ -362,7 +363,9 @@ public class FileAppender : TextWriterAppender
   /// <remarks>
   /// <para>
   /// Open the file once for writing and hold it open until <see cref="CloseFile"/> is called. 
-  /// Maintains an exclusive lock on the file during this time.
+  /// On Windows this keeps a second writer out. Outside Windows a second writer can open the file, and
+  /// each writer overwrites text of the other: use <see cref="InterProcessLock"/> or
+  /// <see cref="MinimalLock"/> for several writers.
   /// </para>
   /// </remarks>
   public class ExclusiveLock : LockingModelBase
@@ -779,9 +782,21 @@ public class FileAppender : TextWriterAppender
         // should always be true (and fast) for FileStream
         if (_stream is not null)
         {
-          if (_stream.CanSeek)
+          try
           {
-            _stream.Seek(0, SeekOrigin.End);
+            if (_stream.CanSeek)
+            {
+              _stream.Seek(0, SeekOrigin.End);
+            }
+          }
+          catch (Exception e) when (!e.IsFatal())
+          {
+            // ReleaseLock is not called for a failed acquire.
+            _recursiveWatch--;
+            _mutex.ReleaseMutex();
+            CurrentAppender?.ErrorHandler.Error(
+              "Unable to move to the end of the log file, so the logging event was not written.", e);
+            return null;
           }
         }
         else

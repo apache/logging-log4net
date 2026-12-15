@@ -32,7 +32,8 @@ Matters most:
   character escapes it visibly; it never drops the character, the rest of the record, or the event,
   except as noted under severity and for the encodings that are not supported (below).
   `AppenderSkeleton.RenderLoggingEvent` escapes lone surrogates for every appender, so a sink needs no
-  call of its own for them. NUL stays per sink.
+  call of its own for them. `LogLog` escapes lone surrogates in the text that it writes to the console
+  and to `Trace`. NUL stays per sink.
 - Anything where untrusted content reaches pattern converters, format expansion, or the appenders
   that send it on: `UdpAppender`, `RemoteSyslogAppender`, `TelnetAppender`, and the mail appenders,
   `SmtpAppender` and `SmtpPickupDirAppender` in core and `SmtpAppender` in `log4net.Ext.Mail`.
@@ -51,6 +52,8 @@ Less important or out of scope:
 - A logged object's own `ToString()` is application code: one that recurses or never terminates is
   not a log4net defect. One that throws is caught while rendering (`RendererMap.FindAndRender`); a
   path where that exception still reaches the logging caller is in scope.
+- A handler of `LogLog.LogReceived` is application code. log4net reports its exception and calls the
+  next handler; a path where that exception still reaches the logging caller is in scope.
 - The character set in the mail header tells a reader how to decode the body. Only `utf-16` and `utf-32`
   leave the byte order open, and log4net writes a byte order mark for them. A reader that follows a byte
   order mark against the character set in the header is not a finding.
@@ -87,6 +90,15 @@ Less important or out of scope:
   exception. The limit is off by default. Not a finding.
 - Without a key, `%aspnet-request` and `%aspnet-session` show the names only, not the values.
   Documented. Not a finding.
+- Outside Windows the default `ExclusiveLock` of `FileAppender` keeps no second writer out. Two writers
+  to one file overwrite the text of each other. Which writers use a file is configuration. Documented.
+  Not a finding.
+- A write to the log file that fails (full volume, I/O error) can get an event, or a part of it, into
+  the file later. With `InterProcessLock` that part can replace records that another process wrote in
+  the meantime. The cause is the volume, not the content of one event. Documented. Not a finding.
+- A log file that is truncated in place (for example logrotate `copytruncate`) stops an appender with
+  `InterProcessLock` until the file is as long as it was at the open. With the default lock and with
+  `NoLock` the file then starts with NUL characters. Documented. Not a finding.
 
 ## How to exercise it
 
