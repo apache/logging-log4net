@@ -19,6 +19,7 @@
 
 using System.Net;
 using System.Threading;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;

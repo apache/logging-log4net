@@ -177,7 +177,7 @@ internal sealed class SentMail
     TextPart? textPart = message.Body as TextPart;
     Body = textPart?.Text ?? string.Empty;
     BodyCharset = textPart?.ContentType.Charset;
-    BodyTransferEncoding = textPart?.ContentTransferEncoding ?? ContentEncoding.Default;
+    BodyTransferEncoding = textPart?.ContentTransferEncoding ?? ContentEncoding.Unspecified;
 
     // SMTP line ends, as MailKit writes the message onto the wire.
     FormatOptions wire = FormatOptions.Default.Clone();

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="updated">
+  <issue id="406" link="https://github.com/apache/logging-log4net/pull/406"/>
+  <description format="asciidoc">`log4net.Ext.Mail` now uses `MailKit` 5.1.0 instead of 4.18.2. `MailKit` 5 no longer accepts
+  a mail address without a domain: with `root` as `to`, `cc`, `bcc`, `from` or `replyTo`, the mail is not sent, so
+  add the domain. The `MimeKit` types are now in the assembly `MimeKit.Core`: rebuild an appender that overrides
+  `SmtpAppender.CreateMessage`, and update your own reference to the `MimeKit` package to 5.x. If your code uses the
+  API of `MailKit` or `MimeKit`, see their porting guides (implemented by @octonoctulus)</description>
+</entry>
