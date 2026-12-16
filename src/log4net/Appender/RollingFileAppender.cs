@@ -900,7 +900,7 @@ public partial class RollingFileAppender : FileAppender
         {
           // Stay at zero when zero backups are desired
         }
-        else if (-1 == MaxSizeRollBackups)
+        else if (MaxSizeRollBackups < 0)
         {
           // Infinite backups, so go as high as the highest value
           CurrentSizeRollBackups = backup;
