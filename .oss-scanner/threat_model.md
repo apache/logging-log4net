@@ -96,6 +96,9 @@ Less important or out of scope:
 - A write to the log file that fails (full volume, I/O error) can get an event, or a part of it, into
   the file later. With `InterProcessLock` that part can replace records that another process wrote in
   the meantime. The cause is the volume, not the content of one event. Documented. Not a finding.
+- If another program has a numbered backup open, `RollingFileAppender` cannot rename it when the date
+  changes. The backup then counts in the new period. The appender deletes it when that period reaches
+  `MaxSizeRollBackups`. The cause is the other program, not content. Not a finding.
 - A log file that is truncated in place (for example logrotate `copytruncate`) stops an appender with
   `InterProcessLock` until the file is as long as it was at the open. With the default lock and with
   `NoLock` the file then starts with NUL characters. Documented. Not a finding.

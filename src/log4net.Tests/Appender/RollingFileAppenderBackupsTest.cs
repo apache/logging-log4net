@@ -442,6 +442,76 @@ public sealed class RollingFileAppenderBackupsTest
   }
 
   /// <summary>
+  /// A backup the date roll could not rename keeps its number, so the next size rolls count it.
+  /// </summary>
+  [TestCase(1, 1, 1)]
+  [TestCase(1, 1, 2)]
+  [TestCase(1, 2, 1)]
+  [TestCase(-1, 1, 1)]
+  public void ABackupTheDateRollCouldNotMoveSurvivesTheNextSizeRolls(int countDirection, int firstHeld, int heldCount)
+  {
+    using AutoTempFolder folder = new();
+    string file = Path.Combine(folder.Path, "app.log");
+    MockDateTime clock = new(_dayOne);
+    RecordingErrorHandler errors = new();
+    RollingFileAppender appender = new()
+    {
+      File = file,
+      RollingStyle = RollingMode.Composite,
+      CountDirection = countDirection,
+      MaxFileSize = 1,
+      MaxSizeRollBackups = 10,
+      DateTimeStrategy = clock,
+      ErrorHandler = errors,
+      Layout = new PatternLayout("%message%newline")
+    };
+    appender.ActivateOptions();
+    Log(appender, "event 1", "event 2", "event 3");
+
+    // File.Move refuses an existing target, and the appender's delete skips a directory.
+    string[] blocked = [.. Enumerable.Range(firstHeld, heldCount).Select(number => $"{file}.2026-11-30.{number}")];
+    Array.ForEach(blocked, path => Directory.CreateDirectory(path));
+    clock.Now = _dayOne.AddDays(1);
+    Log(appender, "event 4");
+    Array.ForEach(blocked, Directory.Delete);
+    Log(appender, "event 5", "event 6");
+    appender.Close();
+
+    Assert.That(errors.Messages, Has.Count.EqualTo(heldCount), "the date roll must fail for each held backup");
+    Assert.That(Events(folder.Path),
+      Is.EqualTo(new[] { "event 1", "event 2", "event 3", "event 4", "event 5", "event 6" }));
+  }
+
+  /// <summary>
+  /// The same at a start in a later period, which rolls the files of the last run.
+  /// </summary>
+  [Test]
+  public void ABackupTheStartupRollCouldNotMoveSurvivesTheNextSizeRoll()
+  {
+    using AutoTempFolder folder = new();
+    string file = Path.Combine(folder.Path, "app.log");
+    RecordingErrorHandler errors = new();
+    MockDateTime clock = new(_dayOne);
+    void Configure(RollingFileAppender appender)
+    {
+      appender.File = file;
+      appender.RollingStyle = RollingMode.Composite;
+      appender.MaxSizeRollBackups = 10;
+      appender.DateTimeStrategy = clock;
+      appender.ErrorHandler = errors;
+    }
+
+    Run(Configure, "event 1", "event 2");
+    SetLastWriteTimes(folder.Path, _dayOne);
+    Directory.CreateDirectory(file + ".2026-11-30.1");
+    clock.Now = _dayOne.AddDays(1);
+    Run(Configure, "event 3", "event 4");
+
+    Assert.That(errors.Messages, Has.Count.EqualTo(1), "the startup roll must fail for the held backup");
+    Assert.That(Events(folder.Path), Is.EqualTo(new[] { "event 1", "event 2", "event 3", "event 4" }));
+  }
+
+  /// <summary>
   /// One run of an application: every event after the first in a file rolls it.
   /// </summary>
   private static void Run(Action<RollingFileAppender> configure, params string[] messages)

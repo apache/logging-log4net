@@ -1309,6 +1309,7 @@ public partial class RollingFileAppender : FileAppender
 
     // A time roll that renames successfully proves the obstruction is gone.
     _pendingRename = null;
+    int highestHeldBackup = 0;
     if (StaticLogFileName)
     {
       // Compute filename, but only if datePattern is specified
@@ -1339,7 +1340,10 @@ public partial class RollingFileAppender : FileAppender
       {
         string from = CombinePath(File!, "." + i);
         string to = CombinePath(_scheduledFilename!, "." + i);
-        RollFile(from, to);
+        if (!TryRollFile(from, to))
+        {
+          highestHeldBackup = i;
+        }
       }
 
       if (!TryRollFile(File!, _scheduledFilename!))
@@ -1348,8 +1352,8 @@ public partial class RollingFileAppender : FileAppender
       }
     }
 
-    //We've cleared out the old date and are ready for the new
-    CurrentSizeRollBackups = 0;
+    // A backup that could not be renamed stays counted until the limit deletes it, see .oss-scanner/threat_model.md.
+    CurrentSizeRollBackups = highestHeldBackup;
 
     //new scheduled name
     _scheduledFilename = CombinePath(File!, _now.ToString(DatePattern, DateTimeFormatInfo.InvariantInfo));
