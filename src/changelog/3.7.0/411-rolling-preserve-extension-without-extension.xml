@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="411" link="https://github.com/apache/logging-log4net/issues/411"/>
+  <issue id="415" link="https://github.com/apache/logging-log4net/pull/415"/>
+  <description format="asciidoc">`RollingFileAppender` with `preserveLogFileNameExtension` now finds the backups
+  of a file without an extension, for example `app.1`. Before, it overwrote these backups after a restart. With
+  numbered files, it did not delete the oldest file at the limit (ANT-2026-J904LMU1, fixed by
+  @FreeAndNil)</description>
+</entry>

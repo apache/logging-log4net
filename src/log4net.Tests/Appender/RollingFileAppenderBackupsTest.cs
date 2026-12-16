@@ -193,6 +193,99 @@ public sealed class RollingFileAppenderBackupsTest
   }
 
   /// <summary>
+  /// A file without extension has its backup number at the end, also with the extension preserved.
+  /// </summary>
+  [TestCase(RollingMode.Size, true, "yyyyMMdd")]
+  [TestCase(RollingMode.Composite, false, "yyyyMMdd")]
+  public void ARestartFindsTheBackupsOfAFileWithoutExtension(
+    RollingMode rollingStyle, bool staticLogFileName, string datePattern)
+  {
+    using AutoTempFolder folder = new();
+    void Configure(RollingFileAppender appender)
+    {
+      appender.File = Path.Combine(folder.Path, "app");
+      appender.PreserveLogFileNameExtension = true;
+      appender.RollingStyle = rollingStyle;
+      appender.StaticLogFileName = staticLogFileName;
+      appender.DatePattern = datePattern;
+      appender.MaxSizeRollBackups = -1;
+    }
+
+    Run(Configure, "first", "second");
+    Run(Configure, "third");
+
+    Assert.That(Events(folder.Path), Is.EqualTo(new[] { "first", "second", "third" }));
+  }
+
+  /// <summary>
+  /// A name that is only an extension or a number, such as <c>.1.log</c> or <c>.1</c>, has its backup number in front.
+  /// </summary>
+  [TestCase("", RollingMode.Size, false, false, 1)]
+  [TestCase(".log", RollingMode.Size, true, true, -1)]
+  [TestCase("", RollingMode.Composite, false, true, -1)]
+  public void ARestartFindsTheBackupsOfANameThatStartsWithTheNumber(
+    string name, RollingMode rollingStyle, bool staticLogFileName, bool preserveExtension, int countDirection)
+  {
+    using AutoTempFolder folder = new();
+    void Configure(RollingFileAppender appender)
+    {
+      appender.File = folder.Path + Path.DirectorySeparatorChar + name;
+      appender.PreserveLogFileNameExtension = preserveExtension;
+      appender.RollingStyle = rollingStyle;
+      appender.StaticLogFileName = staticLogFileName;
+      appender.CountDirection = countDirection;
+      appender.MaxSizeRollBackups = -1;
+    }
+
+    Run(Configure, "first", "second");
+    Run(Configure, "third");
+
+    Assert.That(Events(folder.Path), Is.EqualTo(new[] { "first", "second", "third" }));
+  }
+
+  /// <summary>
+  /// Counting up, the oldest numbered file of a file without extension is deleted at the limit.
+  /// </summary>
+  [Test]
+  public void CountingUpKeepsTheLimitForAFileWithoutExtension()
+  {
+    using AutoTempFolder folder = new();
+    void Configure(RollingFileAppender appender)
+    {
+      appender.File = Path.Combine(folder.Path, "app");
+      appender.PreserveLogFileNameExtension = true;
+      appender.RollingStyle = RollingMode.Size;
+      appender.StaticLogFileName = false;
+      appender.CountDirection = 1;
+      appender.MaxSizeRollBackups = 2;
+    }
+
+    Run(Configure, "first", "second", "third", "fourth", "fifth", "sixth");
+
+    Assert.That(FileNames(folder.Path), Is.EqualTo(new[] { "app.3", "app.4", "app.5" }));
+  }
+
+  /// <summary>
+  /// With a static name the date of an archived backup is not its extension.
+  /// </summary>
+  [TestCase(new[] { "app", "app.1", "app.2" }, 2)]
+  [TestCase(new[] { "app", "app.1.2026-10-03" }, 0)]
+  public void TheScanReadsTheNumbersOfAFileWithoutExtension(string[] files, int expectedBackups)
+  {
+    RollingFileAppender appender = new()
+    {
+      PreserveLogFileNameExtension = true,
+      RollingStyle = RollingMode.Composite,
+      MaxSizeRollBackups = -1,
+      DateTimeStrategy = new MockDateTime(_dayOne)
+    };
+
+    appender.InitializeRollBackups("app", files);
+
+    Assert.That(appender.CurrentSizeRollBackups, Is.EqualTo(expectedBackups));
+  }
+
+  /// <summary>
   /// One run of an application: every event after the first in a file rolls it.
   /// </summary>
   private static void Run(Action<RollingFileAppender> configure, params string[] messages)

@@ -973,14 +973,14 @@ public partial class RollingFileAppender : FileAppender
     int result = -1;
     string fileName = curFileName;
 
-    if (PreserveLogFileNameExtension)
+    if (IsBackupNumberBeforeExtension(baseFile))
     {
       fileName = Path.GetFileNameWithoutExtension(fileName);
       baseFile = Path.GetFileNameWithoutExtension(baseFile);
     }
 
     int index = fileName.LastIndexOf(".", StringComparison.Ordinal);
-    if (index > 0)
+    if (index >= 0)
     {
       // without dates log.txt.errors.3 is another file (#338)
       if ((StaticLogFileName || !_rollDate)
@@ -1225,6 +1225,26 @@ public partial class RollingFileAppender : FileAppender
     }
     return path1 + path2;
   }
+
+  /// <summary>
+  /// Whether <see cref="CombinePath"/> writes a backup number before the extension: only when the
+  /// numbered file, dated or not, has one.
+  /// </summary>
+  private bool IsBackupNumberBeforeExtension(string baseFile)
+  {
+    if (!PreserveLogFileNameExtension)
+    {
+      return false;
+    }
+
+    string numberedFile = IsFileNameDated
+      ? CombinePath(baseFile, DateTimeStrategy.Now.ToString(DatePattern, DateTimeFormatInfo.InvariantInfo))
+      : baseFile;
+    return Path.GetExtension(numberedFile).Length > 0;
+  }
+
+  /// <summary>Whether the file that is written has the date in its name.</summary>
+  private bool IsFileNameDated => _rollDate && !StaticLogFileName;
 
   /// <summary>
   /// Rollover the file(s) to date/time tagged file(s).
@@ -1624,7 +1644,7 @@ public partial class RollingFileAppender : FileAppender
         string archiveFileBaseName = baseFileName;
         if (!StaticLogFileName)
         {
-          if (PreserveLogFileNameExtension)
+          if (IsBackupNumberBeforeExtension(_baseFileName ?? baseFileName))
           {
             string extension = Path.GetExtension(archiveFileBaseName);
             string baseName = Path.Combine(Path.GetDirectoryName(archiveFileBaseName), Path.GetFileNameWithoutExtension(archiveFileBaseName));
