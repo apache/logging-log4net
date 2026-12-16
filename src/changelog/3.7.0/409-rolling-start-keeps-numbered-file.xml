@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="409" link="https://github.com/apache/logging-log4net/issues/409"/>
+  <issue id="415" link="https://github.com/apache/logging-log4net/pull/415"/>
+  <description format="asciidoc">With numbered files (`staticLogFileName` false, `countDirection` 0 or more) and
+  no append, `RollingFileAppender` now uses a new file at each start. Before, it deleted the content of the
+  newest file. `maxSizeRollBackups` sets the number of old files that stay. With `0`, the default, the appender
+  still uses only one file (ANT-2026-A3YTW6PK, fixed by @FreeAndNil)</description>
+</entry>

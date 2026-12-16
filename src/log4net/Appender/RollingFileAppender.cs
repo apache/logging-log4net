@@ -859,6 +859,12 @@ public partial class RollingFileAppender : FileAppender
     {
       LogLog.Debug(_declaringType, $"Output file [{fileName}] already exists. Not appending to file. Rolling existing file out of the way.");
       RollOverRenameFiles(fileName);
+
+      // A numbered file is not renamed: the next number is used, as in RollOverSize.
+      if (!StaticLogFileName && CountDirection >= 0)
+      {
+        CurrentSizeRollBackups++;
+      }
     }
   }
 

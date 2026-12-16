@@ -66,6 +66,84 @@ public sealed class RollingFileAppenderBackupsTest
   }
 
   /// <summary>
+  /// A start that does not append uses the next number and leaves the newest file of the last run.
+  /// </summary>
+  [TestCase(RollingMode.Once, 0)]
+  [TestCase(RollingMode.Once, 1)]
+  [TestCase(RollingMode.Size, 1)]
+  public void AStartWithoutAppendKeepsTheNewestNumberedFile(RollingMode rollingStyle, int countDirection)
+  {
+    using AutoTempFolder folder = new();
+    void Configure(RollingFileAppender appender)
+    {
+      appender.File = Path.Combine(folder.Path, "app.log");
+      appender.RollingStyle = rollingStyle;
+      appender.AppendToFile = false;
+      appender.StaticLogFileName = false;
+      appender.CountDirection = countDirection;
+      appender.MaxSizeRollBackups = -1;
+    }
+
+    Run(Configure, "first");
+    Run(Configure, "second");
+
+    Assert.That(FileNames(folder.Path), Is.EqualTo(new[] { "app.log.0", "app.log.1" }));
+    Assert.That(Events(folder.Path), Is.EqualTo(new[] { "first", "second" }));
+  }
+
+  /// <summary>
+  /// The limit still deletes the oldest numbered file at such a start.
+  /// </summary>
+  [Test]
+  public void StartsWithoutAppendKeepTheLimit()
+  {
+    using AutoTempFolder folder = new();
+    void Configure(RollingFileAppender appender)
+    {
+      appender.File = Path.Combine(folder.Path, "app.log");
+      appender.RollingStyle = RollingMode.Once;
+      appender.StaticLogFileName = false;
+      appender.CountDirection = 1;
+      appender.MaxSizeRollBackups = 3;
+    }
+
+    foreach (string run in new[] { "run 1", "run 2", "run 3", "run 4", "run 5", "run 6" })
+    {
+      Run(Configure, run);
+    }
+
+    Assert.That(FileNames(folder.Path), Is.EqualTo(new[] { "app.log.2", "app.log.3", "app.log.4", "app.log.5" }));
+    Assert.That(Events(folder.Path), Is.EqualTo(new[] { "run 3", "run 4", "run 5", "run 6" }));
+  }
+
+  /// <summary>
+  /// A file that the start renames is counted by the rename, so the limit holds at the next roll.
+  /// </summary>
+  [TestCase(1, true, "app.log.2")]
+  [TestCase(-1, true, "app.log.1")]
+  [TestCase(-1, false, "app.log.1")]
+  public void AStartWithoutAppendCountsARenamedFileOnce(
+    int countDirection, bool staticLogFileName, string expectedBackup)
+  {
+    using AutoTempFolder folder = new();
+    void Configure(RollingFileAppender appender)
+    {
+      appender.File = Path.Combine(folder.Path, "app.log");
+      appender.RollingStyle = RollingMode.Size;
+      appender.AppendToFile = false;
+      appender.StaticLogFileName = staticLogFileName;
+      appender.CountDirection = countDirection;
+      appender.MaxSizeRollBackups = 1;
+    }
+
+    Run(Configure, "first");
+    Run(Configure, "second", "third");
+
+    Assert.That(FileNames(folder.Path), Is.EqualTo(new[] { "app.log", expectedBackup }));
+    Assert.That(Events(folder.Path), Is.EqualTo(new[] { "second", "third" }));
+  }
+
+  /// <summary>
   /// One run of an application: every event after the first in a file rolls it.
   /// </summary>
   private static void Run(Action<RollingFileAppender> configure, params string[] messages)
@@ -92,4 +170,9 @@ public sealed class RollingFileAppenderBackupsTest
     => [.. Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
       .SelectMany(File.ReadAllLines)
       .OrderBy(line => line, StringComparer.Ordinal)];
+
+  private static string[] FileNames(string folder)
+    => [.. Directory.GetFiles(folder)
+      .Select(path => Path.GetFileName(path))
+      .OrderBy(name => name, StringComparer.Ordinal)];
 }
