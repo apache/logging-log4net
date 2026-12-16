@@ -512,6 +512,66 @@ public sealed class RollingFileAppenderBackupsTest
   }
 
   /// <summary>
+  /// A rename that works only at the retry counts its backup once, so the limit deletes the oldest one.
+  /// </summary>
+  [Test]
+  public void ARetriedRenameCountsItsBackupOnce()
+  {
+    using AutoTempFolder folder = new();
+    string file = Path.Combine(folder.Path, "app.log");
+    RecordingErrorHandler errors = new();
+    RollingFileAppender appender = new()
+    {
+      File = file,
+      RollingStyle = RollingMode.Size,
+      CountDirection = 1,
+      MaxFileSize = 1,
+      MaxSizeRollBackups = 2,
+      ErrorHandler = errors,
+      Layout = new PatternLayout("%message%newline")
+    };
+    appender.ActivateOptions();
+    Log(appender, "event 1", "event 2");
+
+    // File.Move refuses an existing target, and the appender's delete skips a directory.
+    Directory.CreateDirectory(file + ".2");
+    Log(appender, "event 3");
+    Directory.Delete(file + ".2");
+    Log(appender, "event 4", "event 5");
+    appender.Close();
+
+    Assert.That(errors.Messages, Has.Count.EqualTo(1), "the rename must fail once");
+    Assert.That(FileNames(folder.Path), Is.EqualTo(new[] { "app.log", "app.log.2", "app.log.3" }));
+    Assert.That(Events(folder.Path), Is.EqualTo(new[] { "event 2", "event 3", "event 4", "event 5" }));
+  }
+
+  /// <summary>
+  /// Counting up without a limit deletes nothing, also not a higher number that the appender has not counted.
+  /// </summary>
+  [Test]
+  public void ANegativeLimitDeletesNoHigherNumber()
+  {
+    using AutoTempFolder folder = new();
+    string file = Path.Combine(folder.Path, "app.log");
+    RollingFileAppender appender = new()
+    {
+      File = file,
+      RollingStyle = RollingMode.Size,
+      CountDirection = 1,
+      MaxFileSize = 1,
+      MaxSizeRollBackups = -1,
+      Layout = new PatternLayout("%message%newline")
+    };
+    appender.ActivateOptions();
+    Log(appender, "event 1");
+    File.WriteAllText(file + ".2", "not counted" + Environment.NewLine);
+    Log(appender, "event 2");
+    appender.Close();
+
+    Assert.That(Events(folder.Path), Is.EqualTo(new[] { "event 1", "event 2", "not counted" }));
+  }
+
+  /// <summary>
   /// One run of an application: every event after the first in a file rolls it.
   /// </summary>
   private static void Run(Action<RollingFileAppender> configure, params string[] messages)

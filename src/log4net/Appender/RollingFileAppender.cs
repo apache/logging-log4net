@@ -1637,90 +1637,79 @@ public partial class RollingFileAppender : FileAppender
   protected virtual void RollOverRenameFiles(string baseFileName)
   {
     baseFileName.EnsureNotNull();
-    // If maxBackups <= 0, then there is no file renaming to be done.
     if (MaxSizeRollBackups == 0)
     {
       return;
     }
+
     if (CountDirection < 0)
     {
-      // Delete the oldest file, to keep Windows happy.
-      if (CurrentSizeRollBackups == MaxSizeRollBackups)
-      {
-        DeleteFile(CombinePath(baseFileName, "." + MaxSizeRollBackups));
-        CurrentSizeRollBackups--;
-      }
-
-      // Map {(maxBackupIndex - 1), ..., 2, 1} to {maxBackupIndex, ..., 3, 2}
-      for (int i = CurrentSizeRollBackups; i >= 1; i--)
-      {
-        RollFile(CombinePath(baseFileName, "." + i), CombinePath(baseFileName, "." + (i + 1)));
-      }
-
-      CurrentSizeRollBackups++;
-
-      // Rename fileName to fileName.1
-      if (!TryRollFile(baseFileName, CombinePath(baseFileName, ".1")))
-      {
-        CurrentSizeRollBackups--;
-        RecordFailedBaseRename(baseFileName, CombinePath(baseFileName, ".1"), wasBackupCountReverted: true);
-      }
+      ShiftBackups(baseFileName);
+      RenameBaseFile(baseFileName, 1);
+      return;
     }
-    else
+
+    if (MaxSizeRollBackups > 0 && CurrentSizeRollBackups >= MaxSizeRollBackups)
     {
-      //countDirection >= 0
-      if (CurrentSizeRollBackups >= MaxSizeRollBackups && MaxSizeRollBackups > 0)
-      {
-        //delete the first and keep counting up.
-        int oldestFileIndex = CurrentSizeRollBackups - MaxSizeRollBackups;
-
-        // If static then there is 1 file without a number, therefore 1 less archive
-        if (StaticLogFileName)
-        {
-          oldestFileIndex++;
-        }
-
-        // If using a static log file then the base for the numbered sequence is the baseFileName passed in
-        // If not using a static log file then the baseFileName will already have a numbered postfix which
-        // we must remove, however it may have a date postfix which we must keep!
-        string archiveFileBaseName = baseFileName;
-        if (!StaticLogFileName)
-        {
-          if (IsBackupNumberBeforeExtension(_baseFileName ?? baseFileName))
-          {
-            string extension = Path.GetExtension(archiveFileBaseName);
-            string baseName = Path.Combine(Path.GetDirectoryName(archiveFileBaseName), Path.GetFileNameWithoutExtension(archiveFileBaseName));
-            int lastDotIndex = baseName.LastIndexOf(".", StringComparison.Ordinal);
-            if (lastDotIndex >= 0)
-            {
-              archiveFileBaseName = baseName.Substring(0, lastDotIndex) + extension;
-            }
-          }
-          else
-          {
-            int lastDotIndex = archiveFileBaseName.LastIndexOf(".", StringComparison.Ordinal);
-            if (lastDotIndex >= 0)
-            {
-              archiveFileBaseName = archiveFileBaseName.Substring(0, lastDotIndex);
-            }
-          }
-        }
-
-        // Delete the archive file
-        DeleteFile(CombinePath(archiveFileBaseName, "." + oldestFileIndex));
-      }
-
-      if (StaticLogFileName)
-      {
-        CurrentSizeRollBackups++;
-        if (!TryRollFile(baseFileName, CombinePath(baseFileName, "." + CurrentSizeRollBackups)))
-        {
-          CurrentSizeRollBackups--;
-          RecordFailedBaseRename(baseFileName, CombinePath(baseFileName, "." + (CurrentSizeRollBackups + 1)),
-            wasBackupCountReverted: true);
-        }
-      }
+      DeleteOldestBackup(baseFileName);
     }
+
+    // A numbered file is not renamed: the caller advances the number.
+    if (StaticLogFileName)
+    {
+      RenameBaseFile(baseFileName, CurrentSizeRollBackups + 1);
+    }
+  }
+
+  /// <summary>
+  /// Counting down: gives each backup the next higher number, and deletes the oldest one at the limit.
+  /// </summary>
+  private void ShiftBackups(string baseFileName)
+  {
+    if (CurrentSizeRollBackups == MaxSizeRollBackups)
+    {
+      DeleteFile(CombinePath(baseFileName, "." + MaxSizeRollBackups));
+      CurrentSizeRollBackups--;
+    }
+
+    for (int i = CurrentSizeRollBackups; i >= 1; i--)
+    {
+      RollFile(CombinePath(baseFileName, "." + i), CombinePath(baseFileName, "." + (i + 1)));
+    }
+  }
+
+  /// <summary>Renames the base file to a backup with this number, and records a failure for the retry.</summary>
+  private void RenameBaseFile(string baseFileName, int backupNumber)
+  {
+    string backup = CombinePath(baseFileName, "." + backupNumber);
+    CurrentSizeRollBackups++;
+    if (!TryRollFile(baseFileName, backup))
+    {
+      CurrentSizeRollBackups--;
+      RecordFailedBaseRename(baseFileName, backup, wasBackupCountReverted: true);
+    }
+  }
+
+  /// <summary>Counting up: deletes the backup with the lowest number.</summary>
+  private void DeleteOldestBackup(string baseFileName)
+  {
+    int oldest = CurrentSizeRollBackups - MaxSizeRollBackups;
+    // A static file has no number itself, so there is one numbered file less.
+    string backup = StaticLogFileName
+      ? CombinePath(baseFileName, "." + (oldest + 1))
+      : CombinePath(RemoveBackupNumber(baseFileName), "." + oldest);
+    DeleteFile(backup);
+  }
+
+  /// <summary>The name of a numbered file without the number. A date in the name stays.</summary>
+  private string RemoveBackupNumber(string numberedFile)
+  {
+    string extension = IsBackupNumberBeforeExtension(_baseFileName ?? numberedFile)
+      ? Path.GetExtension(numberedFile)
+      : "";
+    string name = numberedFile.Substring(0, numberedFile.Length - extension.Length);
+    int lastDotIndex = name.LastIndexOf('.');
+    return lastDotIndex >= 0 ? name.Substring(0, lastDotIndex) + extension : numberedFile;
   }
 
   /// <summary>
