@@ -345,7 +345,7 @@ public class ColoredConsoleAppender : AppenderSkeleton
 
     // Look up the codepage encoding for the console
     Encoding consoleEncoding = GetWriterEncoding(Encoding.GetEncoding(NativeMethods.GetConsoleOutputCP()),
-#if NET40
+#if NET35 || NET40
       // No Console.IsOutputRedirected: only a real console has a screen buffer.
       !NativeMethods.GetConsoleScreenBufferInfo(
         NativeMethods.GetStdHandle(_writeToErrorStream ? NativeMethods.StdErrorHandle : NativeMethods.StdOutputHandle), out _));

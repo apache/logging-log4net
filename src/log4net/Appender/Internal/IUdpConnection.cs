@@ -47,5 +47,7 @@ public interface IUdpConnection : IDisposable
   /// <param name="datagram">An array of type System.Byte that specifies the UDP datagram that you intend to send represented as an array of bytes.</param>
   /// <param name="bytes">The number of bytes in the datagram.</param>
   /// <returns>Task for Completion</returns>
+#pragma warning disable CS3002 // The Task of the net35 package is not marked as CLS-compliant
   Task<int> SendAsync(byte[] datagram, int bytes);
+#pragma warning restore CS3002
 }

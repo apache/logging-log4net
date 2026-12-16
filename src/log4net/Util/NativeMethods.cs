@@ -21,7 +21,7 @@ using log4net.Appender;
 using System;
 using System.Runtime.InteropServices;
 
-#if NET40
+#if NET35 || NET40
 namespace System.Runtime.InteropServices
 {
   /// <summary>

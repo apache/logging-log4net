@@ -59,7 +59,7 @@ public sealed class PluginMap(ILoggerRepository repository)
   /// Gets all possible plugins as a list of <see cref="IPlugin" /> objects.
   /// </summary>
   /// <value>All possible plugins as a list of <see cref="IPlugin" /> objects.</value>
-  public PluginCollection AllPlugins => new(_mapName2Plugin.Values);
+  public PluginCollection AllPlugins => new(_mapName2Plugin.Values!);
 
   /// <summary>
   /// Adds a <see cref="IPlugin" /> to the map.

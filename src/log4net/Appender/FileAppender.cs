@@ -119,19 +119,19 @@ public class FileAppender : TextWriterAppender
       base.Dispose(disposing);
     }
 
-#if NET40
+#if NET35 || NET40
     public Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
 #else
     public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
 #endif
       => AssertLocked().ReadAsync(buffer, offset, count, cancellationToken);
 
-#if NET40
+#if NET35 || NET40
     public Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
     {
       AssertLocked();
       Write(buffer, offset, count);
-      return Task.CompletedTask;
+      return Task.FromResult(true);
     }
 #else
     public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)

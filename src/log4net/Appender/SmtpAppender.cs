@@ -386,7 +386,13 @@ public class SmtpAppender : BufferingAppenderSkeleton
   {
     // Create and configure the smtp client
 #pragma warning disable CS0618 // Type or member is obsolete
+#if NET35
+    SmtpClient smtpClient = new();
+    // Only the 4.0 runtime and later can dispose the client.
+    using IDisposable? disposable = smtpClient as IDisposable;
+#else
     using SmtpClient smtpClient = new();
+#endif
 #pragma warning restore CS0618 // Type or member is obsolete
     if (!string.IsNullOrEmpty(SmtpHost))
     {
@@ -431,7 +437,11 @@ public class SmtpAppender : BufferingAppenderSkeleton
     }
     if (!string.IsNullOrEmpty(ReplyTo))
     {
+#if NET35
+      mailMessage.ReplyTo = new MailAddress(ReplyTo);
+#else
       mailMessage.ReplyToList.Add(new MailAddress(ReplyTo));
+#endif
     }
     mailMessage.Subject = Subject;
     mailMessage.SubjectEncoding = SubjectEncoding;

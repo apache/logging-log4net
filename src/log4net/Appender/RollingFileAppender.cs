@@ -138,7 +138,7 @@ public partial class RollingFileAppender : FileAppender
   /// retry has to put back. The time roll does not touch the counter, the size roll does.
   /// </param>
   /// <param name="RetryAtCount">The size the file must reach before the rename is attempted again.</param>
-  private sealed record PendingRename(string From, string To, bool WasBackupCountReverted, long RetryAtCount = 0);
+  private readonly record struct PendingRename(string From, string To, bool WasBackupCountReverted, long RetryAtCount = 0);
 
   /// <summary>
   /// Style of rolling to use
@@ -586,7 +586,7 @@ public partial class RollingFileAppender : FileAppender
       // failed time rename needs the retry just as much, and MaxFileSize only paces it.
       if (_pendingRename is not null)
       {
-        if (CountingWriter.Count >= _pendingRename.RetryAtCount)
+        if (CountingWriter.Count >= _pendingRename.Value.RetryAtCount)
         {
           RetryFailedRoll();
         }
@@ -640,7 +640,7 @@ public partial class RollingFileAppender : FileAppender
       // AppendToFile says, or the roll destroys what it could not move.
       append = append
         || (_pendingRename is not null
-          && string.Equals(fileName, _pendingRename.From, StringComparison.Ordinal));
+          && string.Equals(fileName, _pendingRename.Value.From, StringComparison.Ordinal));
 
       // Calculate the current size of the file
       long currentCount = 0;
@@ -1479,7 +1479,7 @@ public partial class RollingFileAppender : FileAppender
       // The failing rename already reported, and OnlyOnceErrorHandler silences the handler after
       // the first report, so this one goes through LogLog to survive.
       LogLog.Error(_declaringType, $"""
-        Rolling {_pendingRename.From} failed, so it is kept and appended to. Only that rename is
+        Rolling {_pendingRename.Value.From} failed, so it is kept and appended to. Only that rename is
         retried, once per {RetryGrowth} bytes of growth, so the backups are left alone.
         """);
     }
@@ -1498,7 +1498,7 @@ public partial class RollingFileAppender : FileAppender
     // A refused lock leaves no writer, so not CountingWriter; the threshold stays where it was.
     if (_pendingRename is not null && QuietWriter is CountingQuietTextWriter countingWriter)
     {
-      _pendingRename = _pendingRename with { RetryAtCount = countingWriter.Count + RetryGrowth };
+      _pendingRename = _pendingRename.Value with { RetryAtCount = countingWriter.Count + RetryGrowth };
     }
   }
 
@@ -1510,7 +1510,7 @@ public partial class RollingFileAppender : FileAppender
   private void RetryFailedRoll()
   {
     CloseFile();
-    PendingRename pending = _pendingRename!;
+    PendingRename pending = _pendingRename!.Value;
     if (TryRollFile(pending.From, pending.To))
     {
       if (pending.WasBackupCountReverted)
@@ -1529,7 +1529,7 @@ public partial class RollingFileAppender : FileAppender
 
   /// <summary>Whether a rename failed and left the file, so it must be appended to.</summary>
   private bool ShouldAppendAfterFailedRoll()
-    => _pendingRename is not null && FileExists(_pendingRename.From);
+    => _pendingRename is not null && FileExists(_pendingRename.Value.From);
 
   /// <summary>Renames as <see cref="RollFile"/> does, reporting whether it worked.</summary>
   private bool TryRollFile(string fromFile, string toFile)

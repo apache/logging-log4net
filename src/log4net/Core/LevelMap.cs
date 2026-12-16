@@ -106,7 +106,7 @@ public sealed class LevelMap
   /// <summary>
   /// Gets all possible levels as a collection of Level objects.
   /// </summary>
-  public LevelCollection AllLevels => new(_mapName2Level.Values);
+  public LevelCollection AllLevels => new(_mapName2Level.Values!);
 
   /// <summary>
   /// Looks up a named level from the map.
@@ -120,5 +120,5 @@ public sealed class LevelMap
   /// </param>
   /// <returns>the level in the map with the name specified</returns>
   public Level LookupWithDefault(Level defaultLevel) 
-    => _mapName2Level.GetOrAdd(defaultLevel.EnsureNotNull().Name, defaultLevel);
+    => _mapName2Level.GetOrAdd(defaultLevel.EnsureNotNull().Name, defaultLevel)!;
 }

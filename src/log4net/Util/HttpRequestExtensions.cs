@@ -77,7 +77,7 @@ internal static class HttpRequestExtensions
     /// A layout runs under the appender's lock, and a read of the form that loads the body from the
     /// client would stall every thread that logs.
     /// </remarks>
-#if NET40
+#if NET35 || NET40
     internal NameValueCollection? TryGetLoadedForm()
       => typeof(HttpRequest).GetProperty("ReadEntityBodyMode")?.GetValue(request, null).ToString() == "Buffered"
         ? TryGetForm(request)
@@ -92,7 +92,7 @@ internal static class HttpRequestExtensions
       };
 #endif
 
-#if NET40
+#if NET35 || NET40
     /// <summary>
     /// The query string, without request validation.
     /// </summary>
@@ -146,7 +146,7 @@ internal static class HttpRequestExtensions
     }
   }
 
-#if NET40
+#if NET35 || NET40
   /// <summary>
   /// Reads a property of <c>HttpRequest.Unvalidated</c>, which the runtime has from 4.5 on.
   /// </summary>

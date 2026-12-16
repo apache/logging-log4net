@@ -594,9 +594,15 @@ The configuration section should look like: <section name=""log4net"" type=""log
         // Allow the DTD to specify entity includes
         XmlReaderSettings settings = new()
         {
+#if NET35
+          // 3.5 cannot ignore a DTD, only refuse or parse it: parse it without loading external parts.
+          ProhibitDtd = false,
+          XmlResolver = null
+#else
           // .NET 4.0 warning CS0618: 'System.Xml.XmlReaderSettings.ProhibitDtd'
           // is obsolete: 'Use XmlReaderSettings.DtdProcessing property instead.'
           DtdProcessing = DtdProcessing.Ignore
+#endif
         };
 
         // Create a reader over the input stream
@@ -734,7 +740,7 @@ The configuration section should look like: <section name=""log4net"" type=""log
           (_, handler) =>
           {
             // Replace the old handler.
-            handler.Dispose();
+            handler!.Dispose();
             return new ConfigureAndWatchHandler(repository, configFile);
           });
       }

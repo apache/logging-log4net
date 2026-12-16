@@ -22,7 +22,7 @@ using System.Globalization;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
-#if NET40
+#if NET35 || NET40
 using System.Threading.Tasks;
 #endif
 using log4net.Appender.Internal;

@@ -42,9 +42,9 @@ internal sealed class UdpConnection : IUdpConnection
   }
 
   /// <inheritdoc/>
-#if NET40
+#if NET35 || NET40
   public Task<int> SendAsync(byte[] datagram, int bytes)
-    => Task<int>.Factory.FromAsync(Client.BeginSend, Client.EndSend, datagram, bytes, null);
+    => Task<int>.Factory.FromAsync(Client.BeginSend, Client.EndSend, datagram, bytes, null!);
 #else
   public Task<int> SendAsync(byte[] datagram, int bytes) => Client.SendAsync(datagram, bytes);
 #endif

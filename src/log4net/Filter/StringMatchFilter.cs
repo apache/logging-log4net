@@ -58,7 +58,7 @@ public class StringMatchFilter : FilterSkeleton
   {
     if (RegexToMatch is not null)
     {
-#if NET40
+#if NET35 || NET40
       m_regexToMatch = CreateRegex(RegexToMatch, TimeSpan.FromMilliseconds(_matchTimeoutMillis == 0 ? -1 : _matchTimeoutMillis));
 #else
       m_regexToMatch = new(RegexToMatch, RegexOptions.Compiled,
@@ -186,7 +186,7 @@ public class StringMatchFilter : FilterSkeleton
       isMatch = m_regexToMatch!.IsMatch(value);
       return true;
     }
-#if NET40
+#if NET35 || NET40
     catch (TimeoutException) // the base class of RegexMatchTimeoutException
 #else
     catch (RegexMatchTimeoutException)
@@ -206,7 +206,7 @@ public class StringMatchFilter : FilterSkeleton
     }
   }
 
-#if NET40
+#if NET35 || NET40
   /// <summary>
   /// Creates the regex with a match timeout where the runtime has one, which the 4.0 reference assembly hides.
   /// </summary>

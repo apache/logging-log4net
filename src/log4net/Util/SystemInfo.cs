@@ -209,7 +209,7 @@ public static class SystemInfo
   /// <summary>
   /// Gets the ID of the current thread.
   /// </summary>
-#if NET40
+#if NET35 || NET40
   public static int CurrentThreadId => System.Threading.Thread.CurrentThread.ManagedThreadId;
 #else
   public static int CurrentThreadId => Environment.CurrentManagedThreadId;

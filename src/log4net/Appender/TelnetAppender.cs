@@ -21,7 +21,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
-#if !NET40
+#if !NET35 && !NET40
 using System.Runtime.ExceptionServices;
 #endif
 using System.Text;
@@ -462,8 +462,8 @@ public class TelnetAppender : AppenderSkeleton
     {
       try
       {
-        Task.Factory.FromAsync(_serverSocket.BeginAccept, _serverSocket.EndAccept, null)
-          .ContinueWith(OnConnect, TaskScheduler.Default);
+        Task<Socket>.Factory.FromAsync(_serverSocket.BeginAccept, _serverSocket.EndAccept, null!)
+          .ContinueWith(task => OnConnect(task!), TaskScheduler.Default);
       }
       catch (Exception e) when (!e.IsFatal())
       {
@@ -564,8 +564,8 @@ public class TelnetAppender : AppenderSkeleton
       bool failed = false;
       try
       {
-#if NET40
-        Socket socket = acceptTask.Result;
+#if NET35 || NET40
+        Socket socket = acceptTask.Result!;
 #else
         Socket socket = acceptTask.GetAwaiter().GetResult();
 #endif
