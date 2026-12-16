@@ -730,11 +730,42 @@ public partial class RollingFileAppender : FileAppender
       fileName = Path.GetFileName(fullPath);
     }
 
-    List<string> arrayFiles = GetExistingFiles(fullPath);
+    List<string> arrayFiles = GetFilesBesideTheLogFile(fullPath);
     InitializeRollBackups(fileName, arrayFiles);
 
     LogLog.Debug(_declaringType, $"curSizeRollBackups starts at [{CurrentSizeRollBackups}]");
   }
+
+  /// <summary>
+  /// The files that can be numbered backups: beside the dated file when the date has a directory
+  /// separator, else beside the base file.
+  /// </summary>
+  private List<string> GetFilesBesideTheLogFile(string baseFilePath)
+  {
+    if (!IsFileNameDated || !HasDateADirectory())
+    {
+      return GetExistingFiles(baseFilePath);
+    }
+
+    try
+    {
+      return GetExistingFiles(CombinePath(baseFilePath, _now.ToString(DatePattern, DateTimeFormatInfo.InvariantInfo)));
+    }
+    catch (Exception e) when (!e.IsFatal())
+    {
+      // LogLog, not ErrorHandler: OnlyOnceErrorHandler would not report the open if that fails next.
+      LogLog.Warn(_declaringType, $"""
+        Cannot search the dated directory for backups of [{baseFilePath}]. Their count starts at 0,
+        so the next rolls can overwrite them.
+        """, e);
+      return [];
+    }
+  }
+
+  /// <summary>Whether the formatted date has a directory separator.</summary>
+  private bool HasDateADirectory()
+    => DatePattern is not null && _now.ToString(DatePattern, DateTimeFormatInfo.InvariantInfo)
+      .IndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]) >= 0;
 
   /// <summary>
   /// Generates a wildcard pattern that can be used to find all files
@@ -884,13 +915,14 @@ public partial class RollingFileAppender : FileAppender
     string dir = string.IsNullOrEmpty(baseFile) ? "" : Path.GetDirectoryName(baseFile);
     string baseFileWithoutExtension = Path.Combine(dir ?? "", Path.GetFileNameWithoutExtension(baseFile));
     
-    if (!IsLogFile() || IsBaseFile())
+    // The date can hold a directory, so a dated backup need not start with the base name.
+    if ((!IsFileNameDated && !IsLogFile()) || IsBaseFile())
     {
       return;
     }
 
     // Only look for files in the current roll point
-    if (_rollDate && !StaticLogFileName && !IsBackupOfDatedFile(Path.GetFileName(curFileName)))
+    if (IsFileNameDated && !IsBackupOfDatedFile(Path.GetFileName(curFileName)))
     {
       return;
     }
@@ -1171,6 +1203,15 @@ public partial class RollingFileAppender : FileAppender
         a separator, such as the default .yyyy-MM-dd, to keep the static name.
         """);
       StaticLogFileName = false;
+    }
+
+    if (_rollDate && StaticLogFileName && HasDateADirectory())
+    {
+      // LogLog for the same reason.
+      LogLog.Warn(_declaringType, $"""
+        DatePattern [{DatePattern}] of [{Name}] contains a directory, which the appender does not create
+        for a static name. A date roll fails if it does not exist. Set StaticLogFileName to false.
+        """);
     }
 
     SecurityContext ??= SecurityContextProvider.DefaultProvider.CreateSecurityContext(this);
