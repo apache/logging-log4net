@@ -1470,7 +1470,8 @@ public partial class RollingFileAppender : FileAppender
       RollOverRenameFiles(File);
     }
 
-    if (!StaticLogFileName && CountDirection >= 0)
+    // Without backups the numbered file keeps its number and is truncated, like a static one.
+    if (!StaticLogFileName && CountDirection >= 0 && MaxSizeRollBackups != 0)
     {
       CurrentSizeRollBackups++;
     }

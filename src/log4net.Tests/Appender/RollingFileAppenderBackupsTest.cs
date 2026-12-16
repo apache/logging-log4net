@@ -144,6 +144,55 @@ public sealed class RollingFileAppenderBackupsTest
   }
 
   /// <summary>
+  /// Without backups a numbered file keeps its number and is truncated, as a static one is.
+  /// </summary>
+  [TestCase(1, true, "app.0.log")]
+  [TestCase(0, false, "app.log.0")]
+  [TestCase(1, false, "app.log.0")]
+  public void ZeroBackupsKeepOneNumberedFile(int countDirection, bool preserveExtension, string expectedFile)
+  {
+    using AutoTempFolder folder = new();
+    void Configure(RollingFileAppender appender)
+    {
+      appender.File = Path.Combine(folder.Path, "app.log");
+      appender.RollingStyle = RollingMode.Size;
+      appender.StaticLogFileName = false;
+      appender.CountDirection = countDirection;
+      appender.PreserveLogFileNameExtension = preserveExtension;
+      appender.MaxSizeRollBackups = 0;
+    }
+
+    Run(Configure, "first", "second", "third");
+    Run(Configure, "fourth", "fifth");
+
+    Assert.That(FileNames(folder.Path), Is.EqualTo(new[] { expectedFile }));
+    Assert.That(Events(folder.Path), Is.EqualTo(new[] { "fifth" }));
+  }
+
+  /// <summary>
+  /// A negative limit keeps every numbered file, also across a restart.
+  /// </summary>
+  [Test]
+  public void ANegativeLimitKeepsEveryNumberedFile()
+  {
+    using AutoTempFolder folder = new();
+    void Configure(RollingFileAppender appender)
+    {
+      appender.File = Path.Combine(folder.Path, "app.log");
+      appender.RollingStyle = RollingMode.Size;
+      appender.StaticLogFileName = false;
+      appender.CountDirection = 1;
+      appender.MaxSizeRollBackups = -1;
+    }
+
+    Run(Configure, "first", "second");
+    Run(Configure, "third");
+
+    Assert.That(FileNames(folder.Path), Is.EqualTo(new[] { "app.log.0", "app.log.1", "app.log.2" }));
+    Assert.That(Events(folder.Path), Is.EqualTo(new[] { "first", "second", "third" }));
+  }
+
+  /// <summary>
   /// One run of an application: every event after the first in a file rolls it.
   /// </summary>
   private static void Run(Action<RollingFileAppender> configure, params string[] messages)

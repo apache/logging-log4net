@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="changed">
+  <issue id="410" link="https://github.com/apache/logging-log4net/issues/410"/>
+  <issue id="415" link="https://github.com/apache/logging-log4net/pull/415"/>
+  <description format="asciidoc">With numbered files (`staticLogFileName` false, `countDirection` 0 or more) and
+  `maxSizeRollBackups` `0`, the default, `RollingFileAppender` now keeps only one file. The documentation always
+  said this. Before, it kept all files. To keep all files, set `maxSizeRollBackups` to `-1` (ANT-2026-I429UH4K,
+  implemented by @FreeAndNil)</description>
+</entry>
