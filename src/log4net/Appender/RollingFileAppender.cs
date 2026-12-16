@@ -1222,10 +1222,6 @@ public partial class RollingFileAppender : FileAppender
       // call ExistingInit(). This will be done by the base.ActivateOptions() but
       // we need to duplicate that functionality here first.
       string baseFileName = ConvertToFullPath((_configuredFile ?? base.File)!.Trim());
-      if (baseFileName != _baseFileName)
-      {
-        _scheduledFilename = null;
-      }
       base.File = baseFileName;
 
       // Store fully qualified base file name
@@ -1241,7 +1237,8 @@ public partial class RollingFileAppender : FileAppender
       _rollingMutexName = rollingMutexName;
     }
 
-    if (_rollDate && File is not null && _scheduledFilename is null)
+    // On every activation: File or DatePattern can differ from the one before.
+    if (_rollDate && File is not null)
     {
       _scheduledFilename = CombinePath(File, _now.ToString(DatePattern, DateTimeFormatInfo.InvariantInfo));
     }
