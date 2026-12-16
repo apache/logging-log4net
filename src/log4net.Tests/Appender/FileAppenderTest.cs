@@ -40,6 +40,7 @@ using System.Diagnostics;
 using log4net.Tests.Appender.Internal;
 
 using static log4net.Tests.Appender.Internal.TestFileAppenders;
+using ILogger = log4net.Core.ILogger;
 
 namespace log4net.Tests.Appender;
 

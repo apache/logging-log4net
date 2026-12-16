@@ -37,6 +37,7 @@ using log4net.Repository;
 using log4net.Tests.Appender.Internal;
 using log4net.Util;
 using NUnit.Framework;
+using ILogger = log4net.Core.ILogger;
 
 namespace log4net.Tests.Appender;
 

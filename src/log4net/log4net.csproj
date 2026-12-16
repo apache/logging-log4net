@@ -103,6 +103,8 @@ log4net is designed with two distinct goals in mind: speed and flexibility
   <ItemGroup>
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="$(MicrosoftSourceLinkGitHubPackageVersion)" PrivateAssets="All" />
     <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="$(MicrosoftNetAnalyzersPackageVersion)" PrivateAssets="All" IncludeAssets="All" />
+    <PackageReference Include="Net4x.AsyncBridge" Version="1.5.0.*" />
+    <PackageReference Include="Net4x.AsyncBridgeExtensions" Version="1.0.0.*" />
   </ItemGroup>
   <Target Name="_ResolveCopyLocalNuGetPackagePdbsAndXml" Condition="$(CopyLocalLockFileAssemblies) == true" AfterTargets="ResolveReferences">
     <!-- "Workaround" for missing '.pdb'-Files from NuGet Packages -->

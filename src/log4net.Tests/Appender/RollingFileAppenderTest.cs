@@ -33,6 +33,7 @@ using log4net.Util;
 using NUnit.Framework;
 using System.Globalization;
 using System.Linq;
+using ILogger = log4net.Core.ILogger;
 
 namespace log4net.Tests.Appender;
 

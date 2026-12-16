@@ -1,52 +1,53 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <IsTestProject>true</IsTestProject>
-    <TargetFrameworks>net462;net10.0</TargetFrameworks>
-    <!-- net462 test assemblies can only be executed on Windows: VSTest hosts them through
+	<PropertyGroup>
+		<IsTestProject>true</IsTestProject>
+		<TargetFrameworks>net462;net10.0</TargetFrameworks>
+		<!-- net462 test assemblies can only be executed on Windows: VSTest hosts them through
          TestHostNetFramework/testhost.exe, which is not part of the Linux/macOS SDK. Building
          them elsewhere only produces assemblies that cannot be run, so skip the target. -->
-    <TargetFrameworks Condition="'$(OS)' != 'Windows_NT'">net10.0</TargetFrameworks>
-    <NoWarn>$(NoWarn);NETSDK1138;CS1701</NoWarn>
-    <OutputType>Library</OutputType>
-    <OutputPath>bin\$(Configuration)</OutputPath>
-    <Configurations>Debug;Release</Configurations>
-    <Platforms>AnyCPU</Platforms>
-    <Deterministic>true</Deterministic>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-    <DefineConstants>TRACE;DEBUG;$(DefineConstants)</DefineConstants>
-    <!-- suppress analyzer mismatch warning -->
-    <NoWarn>$(NoWarn);CS8032</NoWarn>
-    <VSTestLogger>quackers</VSTestLogger>
-  </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="..\log4net\Util\CallerAssembly.cs" Link="Util\CallerAssembly.cs" />
-    <Compile Include="..\log4net\Diagnostics\CodeAnalysis\CallerArgumentExpressionAttribute.cs" Link="Diagnostics\CodeAnalysis\CallerArgumentExpressionAttribute.cs" />
-    <Compile Include="..\log4net\Diagnostics\CodeAnalysis\IsExternalInit.cs" Link="Diagnostics\CodeAnalysis\IsExternalInit.cs" />
-    <Compile Include="..\log4net\Diagnostics\CodeAnalysis\NotNullAttribute.cs" Link="Diagnostics\CodeAnalysis\NotNullAttribute.cs" />
-    <Compile Include="..\log4net\Diagnostics\CodeAnalysis\ValidatedNotNullAttribute.cs" Link="Diagnostics\CodeAnalysis\ValidatedNotNullAttribute.cs" />
-    <Compile Include="..\log4net\Util\Log4NetAssert.cs" Link="Util\Log4NetAssert.cs" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\log4net\log4net.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="NUnit" Version="$(NUnitPackageVersion)" />
-    <PackageReference Include="NUnit.Analyzers" Version="$(NUnitAnalyzersPackageVersion)" />
-    <PackageReference Include="NUnit3TestAdapter" Version="$(NUnit3TestAdapterPackageVersion)" />
-    <PackageReference Include="PeanutButter.Utils" Version="$(PeanutButterUtilsPackageVersion)" />
-    <PackageReference Include="Quackers.TestLogger" Version="$(QuackersTestLoggerPackageVersion)" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(TargetFramework)'=='net462'">
-    <Reference Include="System.Configuration" />
-    <Reference Include="System.Runtime.Remoting" />
-    <Reference Include="System.Web" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(TargetFramework)'=='net10.0'">
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(MicrosoftNetTestSdkPackageVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Update="Integration\*.config">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
+		<TargetFrameworks Condition="'$(OS)' != 'Windows_NT'">net10.0</TargetFrameworks>
+		<NoWarn>$(NoWarn);NETSDK1138;CS1701</NoWarn>
+		<OutputType>Library</OutputType>
+		<OutputPath>bin\$(Configuration)</OutputPath>
+		<Configurations>Debug;Release</Configurations>
+		<Platforms>AnyCPU</Platforms>
+		<Deterministic>true</Deterministic>
+		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+		<DefineConstants>TRACE;DEBUG;$(DefineConstants)</DefineConstants>
+		<!-- suppress analyzer mismatch warning -->
+		<NoWarn>$(NoWarn);CS8032</NoWarn>
+		<VSTestLogger>quackers</VSTestLogger>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\log4net\Util\CallerAssembly.cs" Link="Util\CallerAssembly.cs" />
+		<Compile Include="..\log4net\Diagnostics\CodeAnalysis\CallerArgumentExpressionAttribute.cs" Link="Diagnostics\CodeAnalysis\CallerArgumentExpressionAttribute.cs" />
+		<Compile Include="..\log4net\Diagnostics\CodeAnalysis\IsExternalInit.cs" Link="Diagnostics\CodeAnalysis\IsExternalInit.cs" />
+		<Compile Include="..\log4net\Diagnostics\CodeAnalysis\NotNullAttribute.cs" Link="Diagnostics\CodeAnalysis\NotNullAttribute.cs" />
+		<Compile Include="..\log4net\Diagnostics\CodeAnalysis\ValidatedNotNullAttribute.cs" Link="Diagnostics\CodeAnalysis\ValidatedNotNullAttribute.cs" />
+		<Compile Include="..\log4net\Util\Log4NetAssert.cs" Link="Util\Log4NetAssert.cs" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\log4net\log4net.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="Net4x.BaseTypes" Version="1.3.1.*" Aliases="bt"/>
+		<PackageReference Include="NUnit" Version="$(NUnitPackageVersion)" />
+		<PackageReference Include="NUnit.Analyzers" Version="$(NUnitAnalyzersPackageVersion)" />
+		<PackageReference Include="NUnit3TestAdapter" Version="$(NUnit3TestAdapterPackageVersion)" />
+		<PackageReference Include="PeanutButter.Utils" Version="$(PeanutButterUtilsPackageVersion)" />
+		<PackageReference Include="Quackers.TestLogger" Version="$(QuackersTestLoggerPackageVersion)" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(TargetFramework)'=='net462'">
+		<Reference Include="System.Configuration" />
+		<Reference Include="System.Runtime.Remoting" />
+		<Reference Include="System.Web" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(TargetFramework)'=='net10.0'">
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(MicrosoftNetTestSdkPackageVersion)" />
+	</ItemGroup>
+	<ItemGroup>
+		<None Update="Integration\*.config">
+			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
 </Project>

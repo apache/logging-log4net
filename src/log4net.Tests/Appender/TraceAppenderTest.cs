@@ -29,6 +29,7 @@ using log4net.Layout;
 using log4net.Repository;
 using log4net.Tests.Appender.Internal;
 using NUnit.Framework;
+using TraceListener = System.Diagnostics.TraceListener;
 
 namespace log4net.Tests.Appender;
 

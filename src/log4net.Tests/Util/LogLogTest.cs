@@ -33,6 +33,7 @@ using log4net.Repository;
 using log4net.Tests.Appender;
 using log4net.Util;
 using NUnit.Framework;
+using TraceListener = System.Diagnostics.TraceListener;
 
 namespace log4net.Tests.Util;
 
