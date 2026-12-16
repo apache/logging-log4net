@@ -23,11 +23,10 @@ using System;
 using System.Globalization;
 using log4net.Config;
 using log4net.Core;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
-[TestFixture]
 public class RecursiveLoggingTest
 {
   private readonly EventRaisingAppender _eventRaisingAppender = new();
@@ -59,7 +58,7 @@ public class RecursiveLoggingTest
     }
   }
 
-  [Test]
+  [Fact]
   public void TestAllowRecursiveLoggingFromAppender()
   {
     SetupRepository();
@@ -67,6 +66,7 @@ public class RecursiveLoggingTest
     _eventCount = 0;
     _logger!.Log(typeof(RecursiveLoggingTest), Level.Warn, "Message logged", null);
 
-    Assert.That(_eventCount, Is.EqualTo(MaxRecursion), "Expected MaxRecursion recursive calls");
+    // Expected MaxRecursion recursive calls
+    Assert.Equal(MaxRecursion, _eventCount);
   }
 }

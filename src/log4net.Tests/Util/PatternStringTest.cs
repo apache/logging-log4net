@@ -23,7 +23,7 @@
 
 using System;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 using System.IO;
 using System.Reflection;
 using System.Configuration;
@@ -32,10 +32,9 @@ using PeanutButter.Utils;
 
 namespace log4net.Tests.Util;
 
-[TestFixture]
 public class PatternStringTest : MarshalByRefObject
 {
-  [Test]
+  [Fact]
   public void TestEnvironmentFolderPathPatternConverter()
   {
     string[] specialFolderNames = Enum.GetNames(typeof(Environment.SpecialFolder));
@@ -51,11 +50,11 @@ public class PatternStringTest : MarshalByRefObject
       Environment.SpecialFolder specialFolder =
           (Environment.SpecialFolder)Enum.Parse(typeof(Environment.SpecialFolder), specialFolderName);
 
-      Assert.That(evaluatedPattern, Is.EqualTo(Environment.GetFolderPath(specialFolder)));
+      Assert.Equal(Environment.GetFolderPath(specialFolder), evaluatedPattern);
     }
   }
 
-  [Test]
+  [Fact]
   public void TestAppSettingPathConverter()
   {
     const string configurationFileContent = 
@@ -75,7 +74,14 @@ public class PatternStringTest : MarshalByRefObject
       appDomain = CreateConfiguredDomain("AppSettingsTestDomain", configurationFileName);
 
       PatternStringTest pst = (PatternStringTest)appDomain.CreateInstanceAndUnwrap(Assembly.GetExecutingAssembly().FullName, this.GetType().FullName);
-      pst.TestAppSettingPathConverterInConfiguredDomain();
+      string[] values = pst.EvaluateAppSettingsInConfiguredDomain();
+
+      // Expected configuration file to contain a key TestKey with the value TestValue
+      Assert.Equal("TestValue", values[0]);
+      // Evaluated pattern expected to be identical to appSetting value
+      Assert.Equal(values[0], values[1]);
+      // Evaluated pattern expected to be "(null)" for non-existent appSettings key
+      Assert.Equal("(null)", values[2]);
     }
     finally
     {
@@ -86,23 +92,19 @@ public class PatternStringTest : MarshalByRefObject
     }
   }
 
-  private void TestAppSettingPathConverterInConfiguredDomain()
+  /// <summary>
+  /// Returns the app setting, its pattern and the pattern of an unknown key. The caller asserts: the
+  /// configuration of this domain lacks the binding redirects that xunit needs.
+  /// </summary>
+  private string[] EvaluateAppSettingsInConfiguredDomain()
   {
     _ = this; // force instance method for AppDomain-Call
-    string pattern = "%appSetting{TestKey}";
-    PatternString patternString = new(pattern);
-    string evaluatedPattern = patternString.Format();
-    string appSettingValue = ConfigurationManager.AppSettings["TestKey"];
-    Assert.That(appSettingValue, Is.EqualTo("TestValue"), 
-      "Expected configuration file to contain a key TestKey with the value TestValue");
-    Assert.That(evaluatedPattern, Is.EqualTo(appSettingValue), 
-      "Evaluated pattern expected to be identical to appSetting value");
-
-    string badPattern = "%appSetting{UnknownKey}";
-    patternString = new PatternString(badPattern);
-    evaluatedPattern = patternString.Format();
-    Assert.That(evaluatedPattern, Is.EqualTo("(null)"), 
-      "Evaluated pattern expected to be \"(null)\" for non-existent appSettings key");
+    return
+    [
+      ConfigurationManager.AppSettings["TestKey"],
+      new PatternString("%appSetting{TestKey}").Format(),
+      new PatternString("%appSetting{UnknownKey}").Format()
+    ];
   }
 
   private static AppDomain CreateConfiguredDomain(string domainName, string configurationFileName)

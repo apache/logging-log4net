@@ -24,14 +24,13 @@ using log4net.Appender;
 using log4net.Core;
 using log4net.Layout;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
 /// <summary>
 /// Tests for the internal <c>SurrogateEscapingWriter</c>, through what a layout writes to it.
 /// </summary>
-[TestFixture]
 public class SurrogateEscapingWriterTest
 {
   private const char High = '\ud83d';
@@ -129,36 +128,43 @@ public class SurrogateEscapingWriterTest
   }
 
   /// <summary>Clean text must not be chunked, a stream counts each write.</summary>
-  [Test]
+  [Fact]
   public void CleanStringIsOneWrite()
   {
     using RecordingWriter target = new();
 
     Render(target, writer => writer.Write("abc" + Pair + "def"));
 
-    Assert.That(target.Writes, Is.EqualTo(1));
-    Assert.That(target.ToString(), Is.EqualTo("abc" + Pair + "def"));
+    Assert.Equal(1, target.Writes);
+    Assert.Equal("abc" + Pair + "def", target.ToString());
   }
 
   /// <summary>Clean text must not be chunked, a stream counts each write.</summary>
-  [Test]
+  [Fact]
   public void CleanArrayIsOneWrite()
   {
     using RecordingWriter target = new();
 
     Render(target, writer => writer.Write("xabcx".ToCharArray(), 1, 3));
 
-    Assert.That(target.Writes, Is.EqualTo(1));
-    Assert.That(target.ToString(), Is.EqualTo("abc"));
+    Assert.Equal(1, target.Writes);
+    Assert.Equal("abc", target.ToString());
   }
 
   /// <summary>A pair split across two writes stays a pair, and arrives as one write.</summary>
   /// <param name="first">How the high surrogate is written.</param>
   /// <param name="second">How the low surrogate is written.</param>
-  [Test]
-  public void PairAcrossTwoWritesStaysAPair(
-    [Values] Overload first,
-    [Values] Overload second)
+  [Theory]
+  [InlineData(Overload.Char, Overload.Char)]
+  [InlineData(Overload.Char, Overload.String)]
+  [InlineData(Overload.Char, Overload.Array)]
+  [InlineData(Overload.String, Overload.Char)]
+  [InlineData(Overload.String, Overload.String)]
+  [InlineData(Overload.String, Overload.Array)]
+  [InlineData(Overload.Array, Overload.Char)]
+  [InlineData(Overload.Array, Overload.String)]
+  [InlineData(Overload.Array, Overload.Array)]
+  public void PairAcrossTwoWritesStaysAPair(Overload first, Overload second)
   {
     using RecordingWriter target = new();
 
@@ -168,40 +174,46 @@ public class SurrogateEscapingWriterTest
       Write(writer, second, Low);
     });
 
-    Assert.That(target.Writes, Is.EqualTo(1));
-    Assert.That(target.ToString(), Is.EqualTo(Pair));
+    Assert.Equal(1, target.Writes);
+    Assert.Equal(Pair, target.ToString());
   }
 
   /// <summary>A high surrogate at the end of the event has no low half to wait for.</summary>
   /// <param name="overload">How the surrogate is written.</param>
-  [Test]
-  public void HighSurrogateAtTheEndIsEscaped([Values] Overload overload)
+  [Theory]
+  [InlineData(Overload.Char)]
+  [InlineData(Overload.String)]
+  [InlineData(Overload.Array)]
+  public void HighSurrogateAtTheEndIsEscaped(Overload overload)
   {
     using RecordingWriter target = new();
 
     Render(target, writer =>
     {
       Write(writer, overload, High);
-      Assert.That(target.ToString(), Is.Empty);
+      Assert.Empty(target.ToString());
     });
 
-    Assert.That(target.ToString(), Is.EqualTo(@"\ud83d"));
+    Assert.Equal(@"\ud83d", target.ToString());
   }
 
   /// <summary>A low surrogate on its own never pairs with anything.</summary>
   /// <param name="overload">How the surrogate is written.</param>
-  [Test]
-  public void LowSurrogateIsEscaped([Values] Overload overload)
+  [Theory]
+  [InlineData(Overload.Char)]
+  [InlineData(Overload.String)]
+  [InlineData(Overload.Array)]
+  public void LowSurrogateIsEscaped(Overload overload)
   {
     using RecordingWriter target = new();
 
     Render(target, writer => Write(writer, overload, Low));
 
-    Assert.That(target.ToString(), Is.EqualTo(@"\ude00"));
+    Assert.Equal(@"\ude00", target.ToString());
   }
 
   /// <summary>What follows a held surrogate decides its fate, and is kept itself.</summary>
-  [Test]
+  [Fact]
   public void HeldSurrogateIsEscapedByTheNextCharacter()
   {
     using RecordingWriter target = new();
@@ -216,11 +228,11 @@ public class SurrogateEscapingWriterTest
       writer.Write("de".ToCharArray(), 0, 2);
     });
 
-    Assert.That(target.ToString(), Is.EqualTo(@"\ud83da\ud83dbc\ud83dde"));
+    Assert.Equal(@"\ud83da\ud83dbc\ud83dde", target.ToString());
   }
 
   /// <summary>Of two high surrogates in a row only the second can still get its low half.</summary>
-  [Test]
+  [Fact]
   public void SecondHighSurrogateReplacesTheHeldOne()
   {
     using RecordingWriter target = new();
@@ -232,11 +244,11 @@ public class SurrogateEscapingWriterTest
       writer.Write(Low);
     });
 
-    Assert.That(target.ToString(), Is.EqualTo(@"\ud83d\ud83d" + Pair + "x" + Pair));
+    Assert.Equal(@"\ud83d\ud83d" + Pair + "x" + Pair, target.ToString());
   }
 
   /// <summary>A surrogate inside a string or array is escaped where it stands.</summary>
-  [Test]
+  [Fact]
   public void SurrogateInsideTextIsEscaped()
   {
     using RecordingWriter target = new();
@@ -247,11 +259,11 @@ public class SurrogateEscapingWriterTest
       writer.Write(new[] { 'c', Low, 'd' }, 0, 3);
     });
 
-    Assert.That(target.ToString(), Is.EqualTo(@"a\ud83dbc\ude00d"));
+    Assert.Equal(@"a\ud83dbc\ude00d", target.ToString());
   }
 
   /// <summary>A flush may fall between the two halves of a pair.</summary>
-  [Test]
+  [Fact]
   public void FlushKeepsAHeldSurrogate()
   {
     using RecordingWriter target = new();
@@ -263,11 +275,11 @@ public class SurrogateEscapingWriterTest
       writer.Write(Low);
     });
 
-    Assert.That(target.ToString(), Is.EqualTo(Pair));
+    Assert.Equal(Pair, target.ToString());
   }
 
   /// <summary>Layouts wrap and close their writer, the target belongs to the appender.</summary>
-  [Test]
+  [Fact]
   public void DisposeEscapesAHeldSurrogateAndLeavesTheTargetOpen()
   {
     using RecordingWriter target = new();
@@ -278,12 +290,12 @@ public class SurrogateEscapingWriterTest
       writer.Dispose();
     });
 
-    Assert.That(target.Closed, Is.False);
-    Assert.That(target.ToString(), Is.EqualTo(@"\ud83d"));
+    Assert.False(target.Closed);
+    Assert.Equal(@"\ud83d", target.ToString());
   }
 
   /// <summary>Text after the wrapper must look as if it was written to the target.</summary>
-  [Test]
+  [Fact]
   public void NewLineFollowsTheTarget()
   {
     using RecordingWriter target = new() { NewLine = "|" };
@@ -292,10 +304,10 @@ public class SurrogateEscapingWriterTest
     {
       writer.WriteLine("a");
       writer.WriteLine();
-      Assert.That(writer.Encoding, Is.EqualTo(target.Encoding));
-      Assert.That(writer.FormatProvider, Is.EqualTo(target.FormatProvider));
+      Assert.Equal(target.Encoding, writer.Encoding);
+      Assert.Equal(target.FormatProvider, writer.FormatProvider);
     });
 
-    Assert.That(target.ToString(), Is.EqualTo("a||"));
+    Assert.Equal("a||", target.ToString());
   }
 }

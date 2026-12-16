@@ -20,20 +20,19 @@
 using System.Collections.Generic;
 using log4net.Appender;
 using log4net.Core;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
 /// <summary>
 /// Tests for <see cref="ForwardingAppender"/>.
 /// </summary>
-[TestFixture]
 public sealed class ForwardingAppenderTest
 {
   /// <summary>
   /// A batch is forwarded as one array to each attached appender in turn.
   /// </summary>
-  [Test]
+  [Fact]
   public void BatchIsForwardedToEachAppenderInTurn()
   {
     List<string> log = [];
@@ -47,7 +46,7 @@ public sealed class ForwardingAppenderTest
       new(typeof(ForwardingAppenderTest), null, "test", Level.Info, "2", null)
     ]);
 
-    Assert.That(log, Is.EqualTo(new[] { "A1", "A2", "B1", "B2" }));
+    Assert.Equal(new[] { "A1", "A2", "B1", "B2" }, log);
   }
 
   /// <summary>Records its name and each message into a shared list.</summary>

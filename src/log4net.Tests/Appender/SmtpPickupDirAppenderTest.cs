@@ -27,7 +27,7 @@ using log4net.Core;
 using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
@@ -36,8 +36,7 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// Used for internal unit testing the <see cref="SmtpPickupDirAppender"/> class.
 /// </summary>
-[TestFixture]
-public class SmtpPickupDirAppenderTest
+public sealed class SmtpPickupDirAppenderTest : IDisposable
 {
 
   private sealed class SilentErrorHandler : IErrorHandler
@@ -72,14 +71,12 @@ public class SmtpPickupDirAppenderTest
   /// Any initialization that happens before each test can
   /// go here
   /// </summary>
-  [SetUp]
-  public void SetUp() => ResetLogger();
+  public SmtpPickupDirAppenderTest() => ResetLogger();
 
   /// <summary>
   /// Any steps that happen after each test go here
   /// </summary>
-  [TearDown]
-  public void TearDown() => ResetLogger();
+  public void Dispose() => ResetLogger();
 
   /// <summary>
   /// Creates a logger hierarchy, configures a SMTP pickup dir appender and returns an ILogger
@@ -132,7 +129,7 @@ public class SmtpPickupDirAppenderTest
   /// An unpaired surrogate used to abort the write, losing every buffered event with it and
   /// leaving a truncated mail behind for the pickup service to send.
   /// </summary>
-  [Test]
+  [Fact]
   public void ContentThatCannotBeEncodedDoesNotDestroyTheBatch()
   {
     using AutoTempFolder pickupDir = new();
@@ -144,18 +141,19 @@ public class SmtpPickupDirAppenderTest
     log.Log(GetType(), Level.Info, "the event after it", null);
     DestroyLogger();
 
-    Assert.That(Directory.GetFiles(pickupDir.Path), Has.Length.EqualTo(1));
+    Assert.Single(Directory.GetFiles(pickupDir.Path));
     string content = File.ReadAllText(Directory.GetFiles(pickupDir.Path)[0]);
 
-    Assert.That(content, Does.Contain(@"poison\ud800event"));
-    Assert.That(content, Does.Contain("the event after it"));
-    Assert.That(sh.Message, Is.EqualTo(string.Empty), "Unexpected error message");
+    Assert.Contains(@"poison\ud800event", content, StringComparison.Ordinal);
+    Assert.Contains("the event after it", content, StringComparison.Ordinal);
+    // Unexpected error message
+    Assert.Equal(string.Empty, sh.Message);
   }
 
   /// <summary>
   /// An event that fails to render is replaced by a marker; the mail still carries the others.
   /// </summary>
-  [Test]
+  [Fact]
   public void EventThatFailsToRenderBecomesAMarkerInTheMail()
   {
     using AutoTempFolder pickupDir = new();
@@ -171,16 +169,16 @@ public class SmtpPickupDirAppenderTest
     appender.Close();
 
     string content = File.ReadAllText(Directory.GetFiles(pickupDir.Path)[0]);
-    Assert.That(content, Does.Contain(
-      "a\n<log4net.Error>Exception rendering event</log4net.Error>" + Environment.NewLine + "c\n"));
-    Assert.That(sh.Message, Is.Not.Empty);
+    Assert.Contains(
+      "a\n<log4net.Error>Exception rendering event</log4net.Error>" + Environment.NewLine + "c\n", content, StringComparison.Ordinal);
+    Assert.NotEmpty(sh.Message);
   }
 
   /// <summary>
   /// A resize together with a new <see cref="SmtpPickupDirAppender.PickupDir"/> sends the old buffer
   /// into the new folder, after its path was trimmed and made absolute.
   /// </summary>
-  [Test]
+  [Fact]
   public void AResizeSendsTheOldBufferToTheNewConvertedPickupDir()
   {
     using AutoTempFolder oldDir = new();
@@ -199,17 +197,18 @@ public class SmtpPickupDirAppenderTest
     appender.BufferSize = 2;
     appender.ActivateOptions();
 
-    Assert.That(sh.Message, Is.Empty, "Unexpected error message");
-    Assert.That(Directory.GetFiles(oldDir.Path), Is.Empty);
-    Assert.That(File.ReadAllText(Directory.GetFiles(newDir.Path).Single()),
-      Does.Contain("1" + Environment.NewLine + "2" + Environment.NewLine + "3" + Environment.NewLine));
+    // Unexpected error message
+    Assert.Empty(sh.Message);
+    Assert.Empty(Directory.GetFiles(oldDir.Path));
+    Assert.Contains("1" + Environment.NewLine + "2" + Environment.NewLine + "3" + Environment.NewLine,
+      File.ReadAllText(Directory.GetFiles(newDir.Path).Single()), StringComparison.Ordinal);
   }
 
   /// <summary>
   /// SMTP allows a CR only before LF, and Sendmail defers a picked up mail with a lone one. Such a CR
   /// from content is written as <c>\r</c>; a CRLF stays a line end.
   /// </summary>
-  [Test]
+  [Fact]
   public void ALoneCarriageReturnIsEscaped()
   {
     using AutoTempFolder pickupDir = new();
@@ -223,23 +222,24 @@ public class SmtpPickupDirAppenderTest
 
     string file = Directory.GetFiles(pickupDir.Path)[0];
     string content = File.ReadAllText(file);
-    Assert.That(content, Contains.Substring("mallory\\rx").Using(StringComparison.Ordinal));
-    Assert.That(content, Contains.Substring("first line\r\nsecond line").Using(StringComparison.Ordinal));
+    Assert.Contains("mallory\\rx", content, StringComparison.Ordinal);
+    Assert.Contains("first line\r\nsecond line", content, StringComparison.Ordinal);
     byte[] bytes = File.ReadAllBytes(file);
     bool bareCarriageReturn = false;
     for (int i = 0; i < bytes.Length; i++)
     {
       bareCarriageReturn |= bytes[i] == '\r' && (i + 1 == bytes.Length || bytes[i + 1] != '\n');
     }
-    Assert.That(bareCarriageReturn, Is.False, "a CR without LF in the file");
-    Assert.That(sh.Message, Is.EqualTo(string.Empty), "Unexpected error message");
+    Assert.False(bareCarriageReturn, "a CR without LF in the file");
+    // Unexpected error message
+    Assert.Equal(string.Empty, sh.Message);
   }
 
   /// <summary>
   /// The appender used to close the file with a lone dot, so a logged line that is only a dot was
   /// indistinguishable from it and ended the mail early for an agent honouring the terminator.
   /// </summary>
-  [Test]
+  [Fact]
   public void ALoggedDotIsTheOnlyDotLineInTheFile()
   {
     using AutoTempFolder pickupDir = new();
@@ -253,15 +253,16 @@ public class SmtpPickupDirAppenderTest
 
     string[] lines = File.ReadAllLines(Directory.GetFiles(pickupDir.Path)[0]);
 
-    Assert.That(Array.FindAll(lines, line => line == "."), Has.Length.EqualTo(1));
-    Assert.That(lines, Does.Contain("the event after it"));
-    Assert.That(sh.Message, Is.EqualTo(string.Empty), "Unexpected error message");
+    Assert.Single(Array.FindAll(lines, line => line == "."));
+    Assert.Contains("the event after it", lines);
+    // Unexpected error message
+    Assert.Equal(string.Empty, sh.Message);
   }
 
   /// <summary>
   /// Tests if the sent message contained the date header.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestOutputContainsSentDate()
   {
     using AutoTempFolder pickupDir = new();
@@ -273,7 +274,7 @@ public class SmtpPickupDirAppenderTest
     log.Log(GetType(), Level.Info, "This is a message 2", null);
     DestroyLogger();
 
-    Assert.That(Directory.GetFiles(pickupDir.Path), Has.Length.EqualTo(1));
+    Assert.Single(Directory.GetFiles(pickupDir.Path));
     string[] fileContent = File.ReadAllLines((Directory.GetFiles(pickupDir.Path)[0]));
     bool hasDateHeader = false;
     const string dateHeaderStart = "Date: ";
@@ -284,20 +285,20 @@ public class SmtpPickupDirAppenderTest
         string datePart = line.Substring(dateHeaderStart.Length);
         DateTime date = DateTime.ParseExact(datePart, "r", System.Globalization.CultureInfo.InvariantCulture);
         double diff = Math.Abs((date - beforeLog).TotalMilliseconds);
-        Assert.That(diff, Is.LessThanOrEqualTo(5000),
-          "Times should be equal, allowing a diff of five seconds to make test robust");
+        Assert.True(diff <= 5000, "Times should be equal, allowing a diff of five seconds to make test robust");
         hasDateHeader = true;
       }
     }
-    Assert.That(hasDateHeader, "Output must contains a date header");
+    Assert.True(hasDateHeader, "Output must contains a date header");
 
-    Assert.That(sh.Message, Is.EqualTo(string.Empty), "Unexpected error message");
+    // Unexpected error message
+    Assert.Equal(string.Empty, sh.Message);
   }
 
   /// <summary>
   /// Verifies that file extension is applied to output file name.
   /// </summary>
-  [Test]
+  [Fact]
   [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1846:Prefer 'AsSpan' over 'Substring'",
     Justification = "only .net8")]
   public void TestConfigurableFileExtension()
@@ -312,18 +313,19 @@ public class SmtpPickupDirAppenderTest
     log.Log(GetType(), Level.Info, "This is a message 2", null);
     DestroyLogger();
 
-    Assert.That(Directory.GetFiles(pickupDir.Path), Has.Length.EqualTo(1));
+    Assert.Single(Directory.GetFiles(pickupDir.Path));
     FileInfo fileInfo = new(Directory.GetFiles(pickupDir.Path)[0]);
-    Assert.That(fileInfo.Extension, Is.EqualTo("." + fileExtension));
-    Assert.That(Guid.TryParse(fileInfo.Name.Substring(0, fileInfo.Name.Length - fileInfo.Extension.Length), out _));
+    Assert.Equal("." + fileExtension, fileInfo.Extension);
+    Assert.True(Guid.TryParse(fileInfo.Name.Substring(0, fileInfo.Name.Length - fileInfo.Extension.Length), out _));
 
-    Assert.That(sh.Message, Is.EqualTo(""), "Unexpected error message");
+    // Unexpected error message
+    Assert.Equal("", sh.Message);
   }
 
   /// <summary>
   /// Verifies that logging a message actually produces output
   /// </summary>
-  [Test]
+  [Fact]
   public void TestDefaultFileNameIsAGuid()
   {
     using AutoTempFolder pickupDir = new();
@@ -334,43 +336,44 @@ public class SmtpPickupDirAppenderTest
     log.Log(GetType(), Level.Info, "This is a message 2", null);
     DestroyLogger();
 
-    Assert.That(Directory.GetFiles(pickupDir.Path), Has.Length.EqualTo(1));
+    Assert.Single(Directory.GetFiles(pickupDir.Path));
     FileInfo fileInfo = new(Directory.GetFiles(pickupDir.Path)[0]);
-    Assert.That(fileInfo.Extension, Is.Empty);
-    Assert.That(Guid.TryParse(fileInfo.Name, out _));
+    Assert.Empty(fileInfo.Extension);
+    Assert.True(Guid.TryParse(fileInfo.Name, out _));
 
-    Assert.That(sh.Message, Is.EqualTo(string.Empty), "Unexpected error message");
+    // Unexpected error message
+    Assert.Equal(string.Empty, sh.Message);
   }
 
   /// <summary>
   /// A short ASCII body goes out as 8bit, unchanged.
   /// </summary>
-  [Test]
+  [Fact]
   public void AShortAsciiBodyIsEightBit()
   {
     Mail mail = LogAndRead(null, "This is a message");
 
     AssertMimeHeaders(mail, "8bit");
-    Assert.That(mail.Body, Is.EqualTo("This is a message" + NewLine + NewLine));
+    Assert.Equal("This is a message" + NewLine + NewLine, mail.Body);
   }
 
   /// <summary>
   /// Without a charset a reader takes the body as US-ASCII and garbles non-ASCII text.
   /// </summary>
-  [Test]
+  [Fact]
   public void CyrillicTextIsDeclaredAsUtf8()
   {
     Mail mail = LogAndRead(null, "Привет");
 
     AssertMimeHeaders(mail, "8bit");
-    Assert.That(mail.Body, Is.EqualTo("Привет" + NewLine + NewLine));
+    Assert.Equal("Привет" + NewLine + NewLine, mail.Body);
   }
 
   /// <summary>
   /// A line over 998 octets gets the mail refused by a strict server, so the body goes out as base64,
   /// with multi-byte characters across the 57-octet cuts.
   /// </summary>
-  [Test]
+  [Fact]
   public void ALongNonAsciiLineIsBase64()
   {
     string message = "a" + string.Concat(Enumerable.Repeat("€", 300)) + string.Concat(Enumerable.Repeat("\U0001F600", 50));
@@ -378,26 +381,27 @@ public class SmtpPickupDirAppenderTest
     Mail mail = LogAndRead(null, message);
 
     AssertMimeHeaders(mail, "base64");
-    Assert.That(DecodeBase64(mail.Body), Is.EqualTo(message + NewLine + NewLine));
+    Assert.Equal(message + NewLine + NewLine, DecodeBase64(mail.Body));
   }
 
   /// <summary>
   /// Two events without a line break between them exceed the limit only together.
   /// </summary>
-  [Test]
+  [Fact]
   public void EventsJoinedIntoOneLongLineAreBase64()
   {
     Mail mail = LogAndRead(new PatternLayout("%m"), new string('a', 600), new string('b', 600));
 
     AssertMimeHeaders(mail, "base64");
-    Assert.That(DecodeBase64(mail.Body), Is.EqualTo(new string('a', 600) + new string('b', 600) + NewLine));
+    Assert.Equal(new string('a', 600) + new string('b', 600) + NewLine, DecodeBase64(mail.Body));
   }
 
   /// <summary>
   /// A full last base64 line is not followed by an empty one, and a partial one is padded.
   /// </summary>
-  [TestCase(1, 4)]
-  [TestCase(0, 76)]
+  [Theory]
+  [InlineData(1, 4)]
+  [InlineData(0, 76)]
   public void TheLastBase64LineIsNeitherEmptyNorUnpadded(int extraOctets, int lastLineLength)
   {
     // 1140 octets are 20 lines of 57; the two line breaks after the message count too.
@@ -406,15 +410,15 @@ public class SmtpPickupDirAppenderTest
     Mail mail = LogAndRead(null, message);
 
     AssertMimeHeaders(mail, "base64");
-    Assert.That(DecodeBase64(mail.Body), Is.EqualTo(message + NewLine + NewLine));
+    Assert.Equal(message + NewLine + NewLine, DecodeBase64(mail.Body));
     string[] lines = mail.Body.Split([NewLine], StringSplitOptions.None);
-    Assert.That(lines[lines.Length - 2], Has.Length.EqualTo(lastLineLength));
+    Assert.Equal(lastLineLength, lines[lines.Length - 2].Length);
   }
 
   /// <summary>
   /// In base64 the layout header and footer are encoded with the events.
   /// </summary>
-  [Test]
+  [Fact]
   public void HeaderAndFooterAreInsideTheBase64Body()
   {
     PatternLayout layout = new("%m%n") { Header = "HEADER" + NewLine, Footer = "FOOTER" + NewLine };
@@ -422,14 +426,14 @@ public class SmtpPickupDirAppenderTest
     Mail mail = LogAndRead(layout, new string('a', 1000));
 
     AssertMimeHeaders(mail, "base64");
-    Assert.That(DecodeBase64(mail.Body),
-      Is.EqualTo("HEADER" + NewLine + new string('a', 1000) + NewLine + "FOOTER" + NewLine + NewLine));
+    Assert.Equal("HEADER" + NewLine + new string('a', 1000) + NewLine + "FOOTER" + NewLine + NewLine,
+      DecodeBase64(mail.Body));
   }
 
   /// <summary>
   /// A NUL from the layout header is not escaped, so the body goes out as base64.
   /// </summary>
-  [Test]
+  [Fact]
   public void ANulInTheLayoutHeaderIsBase64()
   {
     PatternLayout layout = new("%m%n") { Header = "head\0er" + NewLine };
@@ -437,66 +441,66 @@ public class SmtpPickupDirAppenderTest
     Mail mail = LogAndRead(layout, "x");
 
     AssertMimeHeaders(mail, "base64");
-    Assert.That(DecodeBase64(mail.Body), Is.EqualTo("head\0er" + NewLine + "x" + NewLine + NewLine));
-    Assert.That(mail.Bytes, Does.Not.Contain((byte)0));
+    Assert.Equal("head\0er" + NewLine + "x" + NewLine + NewLine, DecodeBase64(mail.Body));
+    Assert.DoesNotContain((byte)0, mail.Bytes);
   }
 
   /// <summary>
   /// A NUL from content is escaped as <c>\0</c>, as the other sinks do, and the body stays 8bit.
   /// </summary>
-  [Test]
+  [Fact]
   public void ANulInAMessageIsEscaped()
   {
     Mail mail = LogAndRead(null, "a\0b");
 
     AssertMimeHeaders(mail, "8bit");
-    Assert.That(mail.Body, Is.EqualTo(@"a\0b" + NewLine + NewLine));
-    Assert.That(mail.Bytes, Does.Not.Contain((byte)0));
+    Assert.Equal(@"a\0b" + NewLine + NewLine, mail.Body);
+    Assert.DoesNotContain((byte)0, mail.Bytes);
   }
 
   /// <summary>
   /// An escaped lone CR does not change the transfer encoding.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnEscapedCarriageReturnStaysEightBit()
   {
     Mail mail = LogAndRead(null, "x\ry");
 
     AssertMimeHeaders(mail, "8bit");
-    Assert.That(mail.Body, Is.EqualTo(@"x\ry" + NewLine + NewLine));
+    Assert.Equal(@"x\ry" + NewLine + NewLine, mail.Body);
   }
 
   /// <summary>
   /// A server refuses an oversize mail as a whole, so a batch over the budget becomes several files.
   /// </summary>
-  [Test]
+  [Fact]
   public void ABatchOverTheBudgetIsWrittenAsSeveralMails()
   {
     string[] bodies = LogAndReadBodies(out string errors, 4096, null,
       new string('a', 1500), new string('b', 1500), new string('c', 1500), new string('d', 1500));
 
-    Assert.That(errors, Is.Empty);
-    Assert.That(bodies, Is.EqualTo(new[]
+    Assert.Empty(errors);
+    Assert.Equal(new[]
     {
       new string('a', 1500) + NewLine + new string('b', 1500) + NewLine + NewLine,
       new string('c', 1500) + NewLine + new string('d', 1500) + NewLine + NewLine,
-    }));
+    }, bodies);
   }
 
   /// <summary>A record too long for one mail is cut, marked and reported.</summary>
-  [Test]
+  [Fact]
   public void ARecordOverTheBudgetIsCutAndReported()
   {
     string[] bodies = LogAndReadBodies(out string errors, 4096, new PatternLayout("%m"), new string('a', 5000));
 
-    Assert.That(bodies, Is.EqualTo(new[] { new string('a', 4082 - NewLine.Length) + "...[truncated]" + NewLine }));
-    Assert.That(errors, Is.EqualTo("Truncated 1 logging event(s) to fit a mail body of 4096 bytes.\n"));
+    Assert.Equal(new[] { new string('a', 4082 - NewLine.Length) + "...[truncated]" + NewLine }, bodies);
+    Assert.Equal("Truncated 1 logging event(s) to fit a mail body of 4096 bytes.\n", errors);
   }
 
   /// <summary>
   /// A cut can part CR from LF. The lone CR then goes out in base64, where a strict server accepts it.
   /// </summary>
-  [Test]
+  [Fact]
   public void ACutBetweenCarriageReturnAndLineFeedIsBase64()
   {
     // Eight full lines, then a line whose CR is the last character that fits before the marker.
@@ -513,11 +517,11 @@ public class SmtpPickupDirAppenderTest
 
     Mail mail = Read(Directory.GetFiles(pickupDir.Path).Single());
     AssertMimeHeaders(mail, "base64");
-    Assert.That(DecodeBase64(mail.Body), Does.EndWith("a\r...[truncated]" + NewLine));
+    Assert.EndsWith("a\r...[truncated]" + NewLine, DecodeBase64(mail.Body), StringComparison.Ordinal);
   }
 
   /// <summary>Header and footer that fill the budget leave every event as the marker alone: reported once.</summary>
-  [Test]
+  [Fact]
   public void HeaderAndFooterOverTheBudgetAreReported()
   {
     using AutoTempFolder pickupDir = new();
@@ -528,21 +532,21 @@ public class SmtpPickupDirAppenderTest
 
     appender.ActivateOptions();
 
-    Assert.That(sh.Message, Does.StartWith("Header and footer leave no room in a mail body of 4096 bytes"));
+    Assert.StartsWith("Header and footer leave no room in a mail body of 4096 bytes", sh.Message, StringComparison.Ordinal);
   }
 
   /// <summary>The default is that of the other mail appenders.</summary>
-  [Test]
+  [Fact]
   public void MaxBodySizeDefaultsTo1MiB()
-    => Assert.That(new SmtpPickupDirAppender().MaxBodySize, Is.EqualTo(1_048_576));
+    => Assert.Equal(1_048_576, new SmtpPickupDirAppender().MaxBodySize);
 
   /// <summary>A budget below the smallest useful mail is refused.</summary>
-  [Test]
+  [Fact]
   public void MaxBodySizeRejectsValuesBelowTheMinimum()
-    => Assert.That(() => new SmtpPickupDirAppender { MaxBodySize = 4095 }, Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => new SmtpPickupDirAppender { MaxBodySize = 4095 });
 
   /// <summary>One mail that cannot be written is reported and does not cost the rest of the batch.</summary>
-  [Test]
+  [Fact]
   public void AFailedMailDoesNotCostTheRestOfTheBatch()
   {
     using AutoTempFolder pickupDir = new();
@@ -561,9 +565,9 @@ public class SmtpPickupDirAppenderTest
 
     Mail mail = Read(Directory.GetFiles(pickupDir.Path).Single());
     // Lines of 1500 characters go out as base64.
-    Assert.That(DecodeBase64(mail.Body), Is.EqualTo(new string('c', 1500) + NewLine + new string('d', 1500) + NewLine + NewLine));
-    Assert.That(sh.Message,
-      Is.EqualTo($"Failed to write a mail to the pickup directory [{appender.PickupDir}].\nno access\n"));
+    Assert.Equal(new string('c', 1500) + NewLine + new string('d', 1500) + NewLine + NewLine, DecodeBase64(mail.Body));
+    Assert.Equal($"Failed to write a mail to the pickup directory [{appender.PickupDir}].\nno access\n",
+      sh.Message);
   }
 
   /// <summary>A security context whose n-th impersonation fails.</summary>
@@ -608,7 +612,7 @@ public class SmtpPickupDirAppenderTest
     byte[] bytes = File.ReadAllBytes(file);
     string content = new UTF8Encoding(false, true).GetString(bytes);
     int end = content.IndexOf(NewLine + NewLine, StringComparison.Ordinal);
-    Assert.That(end, Is.GreaterThan(0), "no blank line after the headers");
+    Assert.True(end > 0, "no blank line after the headers");
     return new(content.Substring(0, end).Split([NewLine], StringSplitOptions.None),
       content.Substring(end + 2 * NewLine.Length), bytes);
   }
@@ -627,7 +631,8 @@ public class SmtpPickupDirAppenderTest
     }
     DestroyLogger();
 
-    Assert.That(sh.Message, Is.Empty, "Unexpected error message");
+    // Unexpected error message
+    Assert.Empty(sh.Message);
     return Read(Directory.GetFiles(pickupDir.Path).Single());
   }
 
@@ -636,11 +641,11 @@ public class SmtpPickupDirAppenderTest
   /// </summary>
   private static void AssertMimeHeaders(Mail mail, string transferEncoding)
   {
-    Assert.That(mail.Headers, Has.Length.EqualTo(7));
-    Assert.That(mail.Headers, Does.Contain("MIME-Version: 1.0"));
-    Assert.That(mail.Headers, Does.Contain("Content-Type: text/plain; charset=utf-8"));
-    Assert.That(mail.Headers.Where(header => header.StartsWith("Content-Transfer-Encoding:", StringComparison.Ordinal)),
-      Is.EqualTo(new[] { "Content-Transfer-Encoding: " + transferEncoding }));
+    Assert.Equal(7, mail.Headers.Length);
+    Assert.Contains("MIME-Version: 1.0", mail.Headers);
+    Assert.Contains("Content-Type: text/plain; charset=utf-8", mail.Headers);
+    Assert.Equal(new[] { "Content-Transfer-Encoding: " + transferEncoding },
+      mail.Headers.Where(header => header.StartsWith("Content-Transfer-Encoding:", StringComparison.Ordinal)));
   }
 
   /// <summary>
@@ -649,10 +654,12 @@ public class SmtpPickupDirAppenderTest
   private static string DecodeBase64(string body)
   {
     string[] lines = body.Split([NewLine], StringSplitOptions.None);
-    Assert.That(lines[lines.Length - 1], Is.Empty, "the body ends with a line break");
+    // the body ends with a line break
+    Assert.Empty(lines[lines.Length - 1]);
     for (int i = 0; i < lines.Length - 1; i++)
     {
-      Assert.That(lines[i].Length, i < lines.Length - 2 ? Is.EqualTo(76) : Is.InRange(1, 76), $"line {i}");
+      Assert.True(i < lines.Length - 2 ? lines[i].Length == 76 : lines[i].Length is >= 1 and <= 76,
+        $"line {i} has {lines[i].Length} characters");
     }
     return new UTF8Encoding(false, true).GetString(Convert.FromBase64String(string.Concat(lines)));
   }

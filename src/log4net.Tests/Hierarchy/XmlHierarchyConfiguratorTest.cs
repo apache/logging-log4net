@@ -20,31 +20,28 @@
 */
 
 using System.Xml;
-using NUnit.Framework;
+using Xunit;
 
 using log4net.Repository.Hierarchy;
 
 namespace log4net.Tests.Hierarchy;
 
-[TestFixture]
 public class XmlHierarchyConfiguratorTest
 {
   public string? TestProp { set; get; }
 
-  [Test]
-  [Platform(Include="Win")]
+  [PlatformFact(TestPlatforms.Windows)]
   public void EnvironmentOnWindowsIsCaseInsensitive()
   {
     SetTestPropWithPath();
-    Assert.That(TestProp, Is.Not.EqualTo("Path="));
+    Assert.NotEqual("Path=", TestProp);
   }
 
-  [Test]
-  [Platform(Include="Unix")]
+  [PlatformFact(TestPlatforms.Unix)]
   public void EnvironmentOnUnixIsCaseSensitive()
   {
     SetTestPropWithPath();
-    Assert.That(TestProp, Is.EqualTo("Path="));
+    Assert.Equal("Path=", TestProp);
   }
 
   private void SetTestPropWithPath()

@@ -22,58 +22,71 @@ using System;
 using log4net.Core;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
 /// <summary>
 /// Used for internal unit testing the <see cref="CyclicBuffer"/> class.
 /// </summary>
-[TestFixture]
 public class CyclicBufferTest
 {
-  [Test]
+  [Fact]
   public void TestConstructorSize0()
-    => Assert.That(() => new CyclicBuffer(0), Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => new CyclicBuffer(0));
 
-  [Test]
+  [Fact]
   public void TestSize1()
   {
     CyclicBuffer cb = new(1);
 
-    Assert.That(cb.Length, Is.EqualTo(0), "Empty Buffer should have length 0");
-    Assert.That(cb.MaxSize, Is.EqualTo(1), "Buffer should have max size 1");
+    // Empty Buffer should have length 0
+    Assert.Equal(0, cb.Length);
+    // Buffer should have max size 1
+    Assert.Equal(1, cb.MaxSize);
 
     LoggingEvent event1 = new(null, null, null, null, null, null);
     LoggingEvent event2 = new(null, null, null, null, null, null);
 
     LoggingEvent? discardedEvent = cb.Append(event1);
 
-    Assert.That(discardedEvent, Is.Null, "No event should be discarded until the buffer is full");
-    Assert.That(cb.Length, Is.EqualTo(1), "Buffer should have length 1");
-    Assert.That(cb.MaxSize, Is.EqualTo(1), "Buffer should still have max size 1");
+    // No event should be discarded until the buffer is full
+    Assert.Null(discardedEvent);
+    // Buffer should have length 1
+    Assert.Equal(1, cb.Length);
+    // Buffer should still have max size 1
+    Assert.Equal(1, cb.MaxSize);
 
     discardedEvent = cb.Append(event2);
 
-    Assert.That(discardedEvent, Is.SameAs(event1), "Expect event1 to now be discarded");
-    Assert.That(cb.Length, Is.EqualTo(1), "Buffer should still have length 1");
-    Assert.That(cb.MaxSize, Is.EqualTo(1), "Buffer should really still have max size 1");
+    // Expect event1 to now be discarded
+    Assert.Same(event1, discardedEvent);
+    // Buffer should still have length 1
+    Assert.Equal(1, cb.Length);
+    // Buffer should really still have max size 1
+    Assert.Equal(1, cb.MaxSize);
 
     LoggingEvent[] discardedEvents = cb.PopAll();
 
-    Assert.That(discardedEvents, Has.Length.EqualTo(1), "Popped events length should be 1");
-    Assert.That(discardedEvents[0], Is.SameAs(event2), "Expect event2 to now be popped");
-    Assert.That(cb.Length, Is.EqualTo(0), "Buffer should be back to length 0");
-    Assert.That(cb.MaxSize, Is.EqualTo(1), "Buffer should really really still have max size 1");
+    // Popped events length should be 1
+    Assert.Single(discardedEvents);
+    // Expect event2 to now be popped
+    Assert.Same(event2, discardedEvents[0]);
+    // Buffer should be back to length 0
+    Assert.Equal(0, cb.Length);
+    // Buffer should really really still have max size 1
+    Assert.Equal(1, cb.MaxSize);
   }
 
-  [Test]
+  [Fact]
   public void TestSize2()
   {
     CyclicBuffer cb = new(2);
 
-    Assert.That(cb.Length, Is.EqualTo(0), "Empty Buffer should have length 0");
-    Assert.That(cb.MaxSize, Is.EqualTo(2), "Buffer should have max size 2");
+    // Empty Buffer should have length 0
+    Assert.Equal(0, cb.Length);
+    // Buffer should have max size 2
+    Assert.Equal(2, cb.MaxSize);
 
     LoggingEvent event1 = new(null, null, null, null, null, null);
     LoggingEvent event2 = new(null, null, null, null, null, null);
@@ -82,21 +95,29 @@ public class CyclicBufferTest
     LoggingEvent? discardedEvent;
 
     discardedEvent = cb.Append(event1);
-    Assert.That(discardedEvent, Is.Null, "No event should be discarded after append 1");
+    // No event should be discarded after append 1
+    Assert.Null(discardedEvent);
     discardedEvent = cb.Append(event2);
-    Assert.That(discardedEvent, Is.Null, "No event should be discarded after append 2");
+    // No event should be discarded after append 2
+    Assert.Null(discardedEvent);
 
     discardedEvent = cb.Append(event3);
-    Assert.That(discardedEvent, Is.SameAs(event1), "Expect event1 to now be discarded");
+    // Expect event1 to now be discarded
+    Assert.Same(event1, discardedEvent);
 
     discardedEvent = cb.PopOldest();
-    Assert.That(discardedEvent, Is.SameAs(event2), "Expect event2 to now be discarded");
+    // Expect event2 to now be discarded
+    Assert.Same(event2, discardedEvent);
 
     LoggingEvent[] discardedEvents = cb.PopAll();
 
-    Assert.That(discardedEvents, Has.Length.EqualTo(1), "Popped events length should be 1");
-    Assert.That(discardedEvents[0], Is.SameAs(event3), "Expect event3 to now be popped");
-    Assert.That(cb.Length, Is.EqualTo(0), "Buffer should be back to length 0");
-    Assert.That(cb.MaxSize, Is.EqualTo(2), "Buffer should really really still have max size 2");
+    // Popped events length should be 1
+    Assert.Single(discardedEvents);
+    // Expect event3 to now be popped
+    Assert.Same(event3, discardedEvents[0]);
+    // Buffer should be back to length 0
+    Assert.Equal(0, cb.Length);
+    // Buffer should really really still have max size 2
+    Assert.Equal(2, cb.MaxSize);
   }
 }

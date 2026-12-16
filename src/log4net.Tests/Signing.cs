@@ -18,19 +18,18 @@
 #endregion
 
 using log4net.Repository;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests;
 
-[TestFixture]
 public class Signing
 {
-  [Test]
+  [Fact]
   public void AssemblyShouldBeSigned()
   {
     System.Reflection.Assembly assembly = typeof(LoggerRepositorySkeleton).Assembly;
     byte[]? result = assembly.GetName().GetPublicKey();
-    Assert.That(result, Is.Not.Null);
-    Assert.That(result, Is.Not.Empty);
+    Assert.NotNull(result);
+    Assert.NotEmpty(result);
   }
 }

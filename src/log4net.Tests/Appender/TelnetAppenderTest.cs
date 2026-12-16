@@ -36,7 +36,7 @@ using log4net.Layout;
 using log4net.Repository;
 using log4net.Tests.Appender.Internal;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 using ILogger = log4net.Core.ILogger;
 
 namespace log4net.Tests.Appender;
@@ -44,8 +44,7 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// Tests for <see cref="TelnetAppender"/>
 /// </summary>
-[TestFixture]
-public sealed class TelnetAppenderTest
+public sealed class TelnetAppenderTest(ITestOutputHelper output)
 {
   /// <summary>
   /// Simple Test for the <see cref="TelnetAppender"/>
@@ -58,28 +57,28 @@ public sealed class TelnetAppenderTest
   /// An unpaired surrogate used to throw while encoding, and Send reads any throw as a client
   /// that hung up, so one such event reached nobody and disconnected everybody.
   /// </summary>
-  [Test]
+  [Fact]
   public void ContentThatCannotBeEncodedDoesNotDisconnectTheClient()
-    => Assert.That(ReceiveLogged("poison\ud800event"), Does.Contain(@"poison\ud800event"));
+    => Assert.Contains(@"poison\ud800event", ReceiveLogged("poison\ud800event"), StringComparison.Ordinal);
 
   /// <summary>
   /// A NUL is sent as <c>\0</c>, since a Telnet client drops it.
   /// </summary>
-  [Test]
+  [Fact]
   public void ANulIsSentEscaped()
   {
     string received = ReceiveLogged("adm\0in");
 
-    Assert.That(received, Does.Contain(@"adm\0in"));
+    Assert.Contains(@"adm\0in", received, StringComparison.Ordinal);
     // Ordinal, since Does.Not.Contain finds a NUL that is not there.
-    Assert.That(received.IndexOf("\0", StringComparison.Ordinal), Is.Negative);
+    Assert.True(received.IndexOf("\0", StringComparison.Ordinal) < 0);
   }
 
   /// <summary>
   /// Logs <paramref name="content"/> and then a marker to a connected client, and returns what it received.
   /// </summary>
   /// <remarks>The marker only arrives if the client survived the content.</remarks>
-  private static string ReceiveLogged(string content)
+  private string ReceiveLogged(string content)
   {
     StringBuilder received = new();
     object receivedSyncRoot = new();
@@ -108,7 +107,7 @@ public sealed class TelnetAppenderTest
     {
       using (SimpleTelnetClient telnetClient = new(Received, port))
       {
-        telnetClient.Run(TestContext.Out.WriteLine);
+        telnetClient.Run(output.WriteLine);
         WaitFor("welcome message", WelcomeMessage);
 
         ILogger logger = repository.GetLogger("Telnet");
@@ -163,7 +162,7 @@ public sealed class TelnetAppenderTest
 
   private const string TooManyConnectionsMessage = "Sorry - Too many connections.";
 
-  [Test]
+  [Fact]
   public void TelnetTest()
   {
     // The received data is a TCP byte stream - the server writes are not necessarily
@@ -196,7 +195,7 @@ public sealed class TelnetAppenderTest
     {
       using (SimpleTelnetClient telnetClient = new(Received, port))
       {
-        telnetClient.Run(TestContext.Out.WriteLine);
+        telnetClient.Run(output.WriteLine);
         WaitForReceived("welcome message", WelcomeMessage);
         ILogger logger = repository.GetLogger("Telnet");
         logger.Log(typeof(TelnetAppenderTest), Level.Info, logId, null);
@@ -207,7 +206,9 @@ public sealed class TelnetAppenderTest
     {
       repository.Shutdown();
     }
-    Assert.That(ReceivedText(), Does.StartWith(WelcomeMessage).And.Contain(logId));
+    string allReceived = ReceivedText();
+    Assert.StartsWith(WelcomeMessage, allReceived, StringComparison.Ordinal);
+    Assert.Contains(logId, allReceived, StringComparison.Ordinal);
 
     void Received(string message)
     {
@@ -243,72 +244,73 @@ public sealed class TelnetAppenderTest
   /// Writes to a client block while the appender lock is held, so the send timeout has to be
   /// finite by default - otherwise a client that stops reading suspends all logging.
   /// </summary>
-  [Test]
+  [Fact]
   public void SendTimeoutMillisDefaultsToAFiniteValue()
-    => Assert.That(new TelnetAppender().SendTimeoutMillis, Is.EqualTo(5000));
+    => Assert.Equal(5000, new TelnetAppender().SendTimeoutMillis);
 
   /// <summary>
   /// 0 is the documented opt-out that restores blocking indefinitely; a negative timeout has no
   /// meaning for <see cref="Socket.SendTimeout"/> and is rejected instead of being silently
   /// reinterpreted.
   /// </summary>
-  [Test]
+  [Fact]
   public void SendTimeoutMillisRejectsNegativeValuesButAllowsZero()
   {
     TelnetAppender appender = new();
 
-    Assert.That(() => appender.SendTimeoutMillis = -1, Throws.TypeOf<ArgumentOutOfRangeException>());
+    Assert.Throws<ArgumentOutOfRangeException>(() => appender.SendTimeoutMillis = -1);
 
     appender.SendTimeoutMillis = 0;
-    Assert.That(appender.SendTimeoutMillis, Is.EqualTo(0));
+    Assert.Equal(0, appender.SendTimeoutMillis);
 
     appender.SendTimeoutMillis = 250;
-    Assert.That(appender.SendTimeoutMillis, Is.EqualTo(250));
+    Assert.Equal(250, appender.SendTimeoutMillis);
   }
 
   /// <summary>
   /// The stream is unauthenticated, so an appender nobody configured an address for must not be
   /// reachable from another machine.
   /// </summary>
-  [Test]
+  [Fact]
   public void ListenAddressDefaultsToLoopback()
-    => Assert.That(new TelnetAppender().ListenAddress, Is.EqualTo(IPAddress.Loopback));
+    => Assert.Equal(IPAddress.Loopback, new TelnetAppender().ListenAddress);
 
   /// <summary>
   /// Remote monitoring is still available, it just has to be asked for.
   /// </summary>
-  [TestCase("::", TestName = "EveryIPv6InterfaceCanBeAskedFor")]
-  [TestCase("0.0.0.0", TestName = "EveryIPv4InterfaceCanBeAskedFor")]
+  [Theory]
+  [InlineData("::")] // EveryIPv6InterfaceCanBeAskedFor
+  [InlineData("0.0.0.0")] // EveryIPv4InterfaceCanBeAskedFor
   public void EveryInterfaceCanBeAskedFor(string address)
-    => Assert.That(new TelnetAppender { ListenAddress = IPAddress.Parse(address) }.ListenAddress,
-      Is.EqualTo(IPAddress.Parse(address)));
+    => Assert.Equal(IPAddress.Parse(address),
+      new TelnetAppender { ListenAddress = IPAddress.Parse(address) }.ListenAddress);
 
   /// <summary>
   /// Clients are written to from a background thread, so the queue has to be bounded and the wait
   /// for room short: a full queue costs one such wait until a send succeeds.
   /// </summary>
-  [Test]
+  [Fact]
   public void SendQueueDefaults()
   {
     TelnetAppender appender = new();
 
-    Assert.That(appender.SendQueueSize, Is.EqualTo(500));
-    Assert.That(appender.EnqueueTimeoutMillis, Is.EqualTo(50));
+    Assert.Equal(500, appender.SendQueueSize);
+    Assert.Equal(50, appender.EnqueueTimeoutMillis);
   }
 
   /// <summary>
   /// A queue of no size cannot hold anything, and a negative wait has no meaning.
   /// </summary>
-  [Test]
+  [Fact]
   public void SendQueueSettingsRejectMeaninglessValues()
   {
     TelnetAppender appender = new();
 
-    Assert.That(() => appender.SendQueueSize = 0, Throws.TypeOf<ArgumentOutOfRangeException>());
-    Assert.That(() => appender.EnqueueTimeoutMillis = -1, Throws.TypeOf<ArgumentOutOfRangeException>());
+    Assert.Throws<ArgumentOutOfRangeException>(() => appender.SendQueueSize = 0);
+    Assert.Throws<ArgumentOutOfRangeException>(() => appender.EnqueueTimeoutMillis = -1);
 
     appender.EnqueueTimeoutMillis = 0;
-    Assert.That(appender.EnqueueTimeoutMillis, Is.EqualTo(0));
+    Assert.Equal(0, appender.EnqueueTimeoutMillis);
   }
 
   /// <summary>
@@ -316,8 +318,7 @@ public sealed class TelnetAppenderTest
   /// used to block the logging thread for the whole send timeout, once per client. Logging must
   /// now return promptly however badly the client behaves.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void SlowReadersDoNotDelayLogging()
   {
     const int deadReaderCount = 4;
@@ -360,9 +361,7 @@ public sealed class TelnetAppenderTest
       // Writing synchronously costs SendTimeoutMillis per stalled client before it is evicted,
       // serially and under the appender lock: 8s here, and 100s with the 20-client cap and the
       // default timeout. Queueing costs the enqueue wait at worst.
-      Assert.That(stopwatch.Elapsed,
-        Is.LessThan(TimeSpan.FromMilliseconds(deadReaderCount * sendTimeoutMillis / 2)),
-        "logging blocked behind clients that stopped reading");
+      Assert.True(stopwatch.Elapsed < TimeSpan.FromMilliseconds(deadReaderCount * sendTimeoutMillis / 2), "logging blocked behind clients that stopped reading");
     }
     finally
     {
@@ -380,8 +379,7 @@ public sealed class TelnetAppenderTest
   /// The loss costs the telnet stream only, so it is counted and reported once instead of per
   /// event, which would be a denial of service of its own.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFullQueueDropsAndReportsOnce()
   {
     int port = FindFreeTcpPort();
@@ -411,8 +409,8 @@ public sealed class TelnetAppenderTest
         appender.DoAppend(CreateEvent(new string('x', 65_536)));
       }
 
-      Assert.That(errorHandler.Messages.FindAll(m => m.IndexOf("was dropped", StringComparison.Ordinal) >= 0),
-        Has.Count.EqualTo(1), "the drop must be reported exactly once, however many events are lost");
+      // the drop must be reported exactly once, however many events are lost
+      Assert.Single(errorHandler.Messages.FindAll(m => m.IndexOf("was dropped", StringComparison.Ordinal) >= 0));
     }
     finally
     {
@@ -427,8 +425,7 @@ public sealed class TelnetAppenderTest
   /// Binding to the loopback address has to keep the port unreachable from other machines, which
   /// is what an operator asking for it wants. A peer other than the appender counts as unreachable.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ListenAddressBindsOnlyThatAddress()
   {
     int port = FindFreeTcpPort();
@@ -445,22 +442,22 @@ public sealed class TelnetAppenderTest
       using (Socket loopback = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
       {
         loopback.Connect(new IPEndPoint(IPAddress.Loopback, port));
-        Assert.That(loopback.Connected, Is.True);
+        Assert.True(loopback.Connected);
       }
 
       // and nothing is listening on the machine's other addresses
       IPAddress? routable = Array.Find(
         Dns.GetHostAddresses(Dns.GetHostName()),
         address => address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address));
-      if (routable is null)
-      {
-        Assert.Ignore("no non-loopback IPv4 address on this machine to test against");
-      }
+      Assert.SkipWhen(routable is null, "no non-loopback IPv4 address on this machine to test against");
 
       using Socket external = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
       string greeting = ReadGreeting(external, new IPEndPoint(routable!, port));
-      Assert.That(greeting, Does.Not.StartWith(WelcomeMessage).And.Not.StartWith(TooManyConnectionsMessage),
-        () => DescribeUnexpectedConnection(external, port, greeting));
+      if (greeting.StartsWith(WelcomeMessage, StringComparison.Ordinal)
+        || greeting.StartsWith(TooManyConnectionsMessage, StringComparison.Ordinal))
+      {
+        Assert.Fail(DescribeUnexpectedConnection(external, port, greeting));
+      }
     }
     finally
     {
@@ -471,7 +468,7 @@ public sealed class TelnetAppenderTest
   /// <summary>
   /// A write can fail for a reason that is not a dead client, which once cost every client at once.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnUnexpectedSendFailureKeepsTheClientConnected()
   {
     int port = FindFreeTcpPort();
@@ -493,10 +490,11 @@ public sealed class TelnetAppenderTest
     const string payload = "the second client must still get this";
     try
     {
-      Assert.That(() => handler.Invoke("Send", [payload]),
-        Throws.InnerException.TypeOf<NotSupportedException>());
-      Assert.That(ReadFrom(second), Does.Contain(payload), "the failing client stopped the send");
-      Assert.That(Clients(), Has.Count.EqualTo(2), "a client was dropped over our own bug");
+      Assert.IsType<NotSupportedException>(Assert.ThrowsAny<Exception>(() => handler.Invoke("Send", [payload])).InnerException);
+      // the failing client stopped the send
+      Assert.Contains(payload, ReadFrom(second), StringComparison.Ordinal);
+      // a client was dropped over our own bug
+      Assert.Equal(2, Clients().Count);
     }
     finally
     {
@@ -512,7 +510,7 @@ public sealed class TelnetAppenderTest
       client.ReceiveTimeout = (int)_receiveTimeout.TotalMilliseconds;
       byte[] buffer = new byte[512];
       Stopwatch stopwatch = Stopwatch.StartNew();
-      while (!text.ToString().Contains(payload, StringComparison.Ordinal) && stopwatch.Elapsed < _receiveTimeout)
+      while (text.ToString().IndexOf(payload, StringComparison.Ordinal) < 0 && stopwatch.Elapsed < _receiveTimeout)
       {
         int read;
         try
@@ -543,7 +541,8 @@ public sealed class TelnetAppenderTest
       {
         Thread.Sleep(10);
       }
-      Assert.That(Clients(), Has.Count.EqualTo(expected), "the clients did not connect");
+      // the clients did not connect
+      Assert.Equal(expected, Clients().Count);
     }
   }
 
@@ -622,8 +621,7 @@ public sealed class TelnetAppenderTest
   /// callback of the one before it, or clients that keep the backlog filled nest callbacks until the
   /// stack overflows.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AcceptCallbacksDoNotNest()
   {
     const int connections = 50;
@@ -672,7 +670,7 @@ public sealed class TelnetAppenderTest
       {
         appender.ActivateOptions();
         peers.Add(new TcpClient(IPAddress.Loopback.ToString(), port));
-        Assert.That(allAccepted.Wait(_receiveTimeout), Is.True, "not all connections were accepted");
+        Assert.True(allAccepted.Wait(_receiveTimeout), "not all connections were accepted");
       }
       finally
       {
@@ -683,13 +681,13 @@ public sealed class TelnetAppenderTest
       }
     });
 
-    Assert.That(deepest, Is.EqualTo(1));
+    Assert.Equal(1, deepest);
   }
 
   /// <summary>
   /// A connection accepted after <c>Dispose</c> has swept the clients is closed, not registered.
   /// </summary>
-  [Test]
+  [Fact]
   public void AConnectionAcceptedAfterDisposeIsClosed()
   {
     Type handlerType = typeof(TelnetAppender).NonPublicNestedType("SocketHandler");
@@ -703,12 +701,12 @@ public sealed class TelnetAppenderTest
 
     handler.Invoke("OnConnect", [Task.FromResult(accepted)]);
 
-    Assert.That(() => accepted.Available, Throws.TypeOf<ObjectDisposedException>());
-    Assert.That(handler.GetFieldValue<IList>("_clients"), Is.Empty);
+    Assert.Throws<ObjectDisposedException>(() => accepted.Available);
+    Assert.Empty(handler.GetFieldValue<IList>("_clients"));
   }
 
   /// <summary>A client registered after <c>Dispose</c> swept the list is closed instead.</summary>
-  [Test]
+  [Fact]
   public void AClientAddedAfterDisposeIsClosed()
   {
     Type handlerType = typeof(TelnetAppender).NonPublicNestedType("SocketHandler");
@@ -723,13 +721,12 @@ public sealed class TelnetAppenderTest
 
     handler.Invoke("AddClient", [client]);
 
-    Assert.That(() => accepted.Available, Throws.TypeOf<ObjectDisposedException>());
-    Assert.That(handler.GetFieldValue<IList>("_clients"), Is.Empty);
+    Assert.Throws<ObjectDisposedException>(() => accepted.Available);
+    Assert.Empty(handler.GetFieldValue<IList>("_clients"));
   }
 
   /// <summary>An accept that cannot start on a live handler is reported, not swallowed.</summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AnAcceptThatCannotStartIsReported()
   {
     Type handlerType = typeof(TelnetAppender).NonPublicNestedType("SocketHandler");
@@ -743,7 +740,7 @@ public sealed class TelnetAppenderTest
       handler.Invoke("AcceptConnection", []);
     });
 
-    Assert.That(messages.ConvertAll(message => message.Message), Does.Contain("Failed to accept further connections."));
+    Assert.Contains("Failed to accept further connections.", messages.ConvertAll(message => message.Message));
   }
 
   /// <summary>

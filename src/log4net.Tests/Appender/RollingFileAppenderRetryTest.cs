@@ -26,7 +26,7 @@ using log4net.Appender;
 using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
@@ -37,17 +37,16 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// A <see cref="RollingFileAppender"/> retrying a failed open adds the roll suffix once.
 /// </summary>
-[TestFixture]
 public sealed class RollingFileAppenderRetryTest
 {
   /// <summary>
   /// The retry reopened the suffixed name of the failed open and suffixed it again: one more empty
   /// file per dropped event. It appends to what the lock holder wrote meanwhile.
   /// </summary>
-  [TestCase(RollingFileAppender.RollingMode.Date)]
-  [TestCase(RollingFileAppender.RollingMode.Size)]
-  [TestCase(RollingFileAppender.RollingMode.Composite)]
-  [NonParallelizable]
+  [Theory]
+  [InlineData(RollingFileAppender.RollingMode.Date)]
+  [InlineData(RollingFileAppender.RollingMode.Size)]
+  [InlineData(RollingFileAppender.RollingMode.Composite)]
   public void ARetriedOpenAddsTheSuffixOnce(RollingFileAppender.RollingMode rollingStyle)
   {
     using AutoTempFolder folder = new();
@@ -75,8 +74,8 @@ public sealed class RollingFileAppenderRetryTest
     appender.Close();
 
     string[] files = Directory.GetFiles(folder.Path);
-    Assert.That(files, Has.Length.EqualTo(1), string.Join(", ", files.Select(Path.GetFileName)));
-    Assert.That(File.ReadAllText(files[0]),
-      Is.EqualTo("theirs" + Environment.NewLine + "written" + Environment.NewLine));
+    Assert.True(files.Length == 1, string.Join(", ", files.Select(Path.GetFileName)));
+    Assert.Equal("theirs" + Environment.NewLine + "written" + Environment.NewLine,
+      File.ReadAllText(files[0]));
   }
 }

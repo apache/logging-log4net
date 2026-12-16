@@ -35,7 +35,7 @@ using log4net.Repository;
 using log4net.Tests.Appender;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Layout.Pattern;
 
@@ -43,22 +43,19 @@ namespace log4net.Tests.Layout.Pattern;
 /// Tests that <c>%aspnet-request</c> survives content ASP.NET request validation rejects, and that it
 /// does not wait for the client to send the request body.
 /// </summary>
-[TestFixture]
-public sealed class AspNetRequestPatternConverterTest
+public sealed class AspNetRequestPatternConverterTest : IDisposable
 {
   private const string Payload = "<script>";
 
   /// <summary>
   /// Detaches the hand-built request from the thread again.
   /// </summary>
-  [TearDown]
-  public void TearDown() => HttpContext.Current = null;
+  public void Dispose() => HttpContext.Current = null;
 
   /// <summary>
   /// Guards the other tests: if request validation does not fire here, they pass vacuously.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void TheRequestUsedByTheseTestsDoesFailValidation()
   {
     HttpRequest request = CurrentRequest("q=%3Cscript%3E");
@@ -71,36 +68,33 @@ public sealed class AspNetRequestPatternConverterTest
   /// the appender discarded the whole event, letting a sender suppress the record of their own
   /// request.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ARejectedNamedFieldKeepsItsContent()
   {
     CurrentRequest("q=%3Cscript%3E");
 
     string rendered = Render("%aspnet-request{q}|%message");
 
-    Assert.That(rendered, Is.EqualTo(Payload + "|TestMessage"));
+    Assert.Equal(Payload + "|TestMessage", rendered);
   }
 
   /// <summary>
   /// The same for the whole collection, which has no unvalidated counterpart and is rebuilt.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ARejectedRequestStillWritesTheEvent()
   {
     CurrentRequest("q=%3Cscript%3E");
 
     string rendered = Render("%aspnet-request|%message");
 
-    Assert.That(rendered, Does.EndWith("|TestMessage"));
+    Assert.EndsWith("|TestMessage", rendered, StringComparison.Ordinal);
   }
 
   /// <summary>
   /// A culture comparer merged a name with a look-alike that differs by a soft hyphen, and the list showed one of them.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ALookAlikeNameDoesNotHideTheRealOne()
   {
     // The request decodes a percent-encoded soft hyphen byte by byte, so pass it decoded.
@@ -109,29 +103,27 @@ public sealed class AspNetRequestPatternConverterTest
 
     string rendered = Render("%aspnet-request|%message");
 
-    Assert.That(rendered, Contains.Substring(lookAlike).Using(StringComparison.Ordinal));
-    Assert.That(rendered, Contains.Substring("IsAdmin").Using(StringComparison.Ordinal));
+    Assert.Contains(lookAlike, rendered, StringComparison.Ordinal);
+    Assert.Contains("IsAdmin", rendered, StringComparison.Ordinal);
   }
 
   /// <summary>
   /// Names that differ only by case stay one entry, as in <see cref="HttpRequest.Params"/>.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void NamesThatDifferOnlyByCaseStayOneEntry()
   {
     HttpContext.Current = new(new FormPost(query: "request_method=fromquery"));
 
     string rendered = Render("%aspnet-request|%message");
 
-    Assert.That(Regex.Matches(rendered, "request_method", RegexOptions.IgnoreCase), Has.Count.EqualTo(1));
+    Assert.Single(Regex.Matches(rendered, "request_method", RegexOptions.IgnoreCase));
   }
 
   /// <summary>
   /// Guards the next tests: if reading the form does not ask the client for the body, they pass vacuously.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ReadingTheFormLoadsTheEntityBody()
   {
     FormPost workerRequest = new();
@@ -146,15 +138,14 @@ public sealed class AspNetRequestPatternConverterTest
       // The body never arrives.
     }
 
-    Assert.That(workerRequest.WasAskedForTheBody, Is.True);
+    Assert.True(workerRequest.WasAskedForTheBody);
   }
 
   /// <summary>
   /// The layout runs under the appender's lock, so waiting there for a client to send its body would let
   /// that client hold up every thread that logs.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void TheConverterDoesNotLoadTheEntityBody()
   {
     FormPost workerRequest = new();
@@ -162,74 +153,70 @@ public sealed class AspNetRequestPatternConverterTest
 
     string rendered = Render("%aspnet-request{name}|%aspnet-request|%message");
 
-    Assert.That(workerRequest.WasAskedForTheBody, Is.False);
-    Assert.That(HttpContext.Current.Request.ReadEntityBodyMode, Is.EqualTo(ReadEntityBodyMode.None));
-    Assert.That(rendered, Does.EndWith("|TestMessage"));
-    Assert.That(rendered, Does.Not.Contain(SystemInfo.NotAvailableText));
+    Assert.False(workerRequest.WasAskedForTheBody);
+    Assert.Equal(ReadEntityBodyMode.None, HttpContext.Current.Request.ReadEntityBodyMode);
+    Assert.EndsWith("|TestMessage", rendered, StringComparison.Ordinal);
+    Assert.DoesNotContain(SystemInfo.NotAvailableText, rendered, StringComparison.Ordinal);
   }
 
   /// <summary>
   /// A classic read does not prove that the body is loaded, so the form is left out; a name that is also a
   /// cookie or a server variable then shows that one.
   /// </summary>
-  [TestCase("name", "(null)")]
-  [TestCase("cookie", "fromcookie")]
-  [TestCase("REQUEST_METHOD", "POST")]
-  [NonParallelizable]
+  [Theory]
+  [InlineData("name", "(null)")]
+  [InlineData("cookie", "fromcookie")]
+  [InlineData("REQUEST_METHOD", "POST")]
   public void AClassicReadLeavesTheFormOut(string name, string expected)
   {
     HttpContext.Current = new(new FormPost("name=value&cookie=fromform&REQUEST_METHOD=fromform")
     {
       Cookie = "cookie=fromcookie",
     });
-    Assert.That(HttpContext.Current.Request.Form["name"], Is.EqualTo("value"));
+    Assert.Equal("value", HttpContext.Current.Request.Form["name"]);
 
     string rendered = Render($"%aspnet-request{{{name}}}|%message");
 
-    Assert.That(rendered, Is.EqualTo(expected + "|TestMessage"));
+    Assert.Equal(expected + "|TestMessage", rendered);
   }
 
   /// <summary>
   /// A classic read that failed leaves no body behind, and reading the form then asked the client for it again.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFailedClassicReadIsNotRepeated()
   {
     FormPost workerRequest = new() { FailsToReadTheBody = true };
     HttpContext.Current = new(workerRequest);
-    Assert.That(() => HttpContext.Current.Request.InputStream, Throws.TypeOf<HttpException>());
+    Assert.Throws<HttpException>(() => HttpContext.Current.Request.InputStream);
 
     string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
 
-    Assert.That(workerRequest.BodyReads, Is.EqualTo(1));
-    Assert.That(HttpContext.Current.Request.ReadEntityBodyMode, Is.EqualTo(ReadEntityBodyMode.Classic));
-    Assert.That(rendered, Is.EqualTo("POST|TestMessage"));
+    Assert.Equal(1, workerRequest.BodyReads);
+    Assert.Equal(ReadEntityBodyMode.Classic, HttpContext.Current.Request.ReadEntityBodyMode);
+    Assert.Equal("POST|TestMessage", rendered);
   }
 
   /// <summary>
   /// A buffered read that failed is not made again either: the form is left out.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFailedBufferedReadIsNotRepeated()
   {
     FormPost workerRequest = new() { FailsToReadTheBody = true };
     HttpContext.Current = new(workerRequest);
-    Assert.That(() => HttpContext.Current.Request.GetBufferedInputStream().CopyTo(Stream.Null),
-      Throws.TypeOf<HttpException>());
+    Assert.Throws<HttpException>(() => HttpContext.Current.Request.GetBufferedInputStream().CopyTo(Stream.Null));
 
     string rendered = Render("%aspnet-request{name}|%message");
 
-    Assert.That(workerRequest.BodyReads, Is.EqualTo(1));
-    Assert.That(rendered, Is.EqualTo(SystemInfo.NullText + "|TestMessage"));
+    Assert.Equal(1, workerRequest.BodyReads);
+    Assert.Equal(SystemInfo.NullText + "|TestMessage", rendered);
   }
 
   /// <summary>
   /// After a bufferless read the form throws when read; the rest of the request is still reported.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ABufferlessReadStillReportsTheRestOfTheRequest()
   {
     HttpContext.Current = new(new FormPost("name=value"));
@@ -237,14 +224,13 @@ public sealed class AspNetRequestPatternConverterTest
 
     string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
 
-    Assert.That(rendered, Is.EqualTo("POST|TestMessage"));
+    Assert.Equal("POST|TestMessage", rendered);
   }
 
   /// <summary>
   /// A buffered read the application has not finished leaves the form out, without failing the conversion.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AnUnfinishedBufferedReadLeavesTheFormOut()
   {
     // Nothing preloaded, so any read of the form would have to ask the client.
@@ -254,15 +240,14 @@ public sealed class AspNetRequestPatternConverterTest
 
     string rendered = Render("%aspnet-request{name}|%message");
 
-    Assert.That(workerRequest.WasAskedForTheBody, Is.False);
-    Assert.That(rendered, Is.EqualTo(SystemInfo.NullText + "|TestMessage"));
+    Assert.False(workerRequest.WasAskedForTheBody);
+    Assert.Equal(SystemInfo.NullText + "|TestMessage", rendered);
   }
 
   /// <summary>
   /// Once the application has read the buffered stream to its end, the form is shown.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFinishedBufferedReadShowsTheForm()
   {
     HttpContext.Current = new(new FormPost("name=value"));
@@ -270,14 +255,13 @@ public sealed class AspNetRequestPatternConverterTest
 
     string rendered = Render("%aspnet-request{name}|%message");
 
-    Assert.That(rendered, Is.EqualTo("value|TestMessage"));
+    Assert.Equal("value|TestMessage", rendered);
   }
 
   /// <summary>
   /// An event during a buffered read must not cost the application, or a later event, the form.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AnEventDuringABufferedReadKeepsTheForm()
   {
     HttpContext.Current = new(new FormPost("name=value"));
@@ -286,30 +270,28 @@ public sealed class AspNetRequestPatternConverterTest
 
     body.CopyTo(Stream.Null);
 
-    Assert.That(HttpContext.Current.Request.Form["name"], Is.EqualTo("value"));
-    Assert.That(Render("%aspnet-request{name}|%message"), Is.EqualTo("value|TestMessage"));
+    Assert.Equal("value", HttpContext.Current.Request.Form["name"]);
+    Assert.Equal("value|TestMessage", Render("%aspnet-request{name}|%message"));
   }
 
   /// <summary>
   /// The query string comes before the server variables, as in the indexer the lookup replaces.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void TheQueryStringComesBeforeTheServerVariables()
   {
     HttpContext.Current = new(new FormPost(query: "REQUEST_METHOD=fromquery"));
 
     string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
 
-    Assert.That(rendered, Is.EqualTo("fromquery|TestMessage"));
+    Assert.Equal("fromquery|TestMessage", rendered);
   }
 
   /// <summary>
   /// System.Web throws <see cref="InvalidOperationException"/> for more names than the key limit in App.config,
   /// which once cost the event.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void TooManyQueryStringNamesStillWriteTheEvent()
   {
     string query = string.Join("&", Enumerable.Range(0, 1001).Select(index => $"k{index}=v"));
@@ -317,14 +299,13 @@ public sealed class AspNetRequestPatternConverterTest
 
     string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
 
-    Assert.That(rendered, Is.EqualTo(SystemInfo.NotAvailableText + "|TestMessage"));
+    Assert.Equal(SystemInfo.NotAvailableText + "|TestMessage", rendered);
   }
 
   /// <summary>
   /// More form fields than the key limit in App.config: the form is left out, the rest of the request is reported.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void TooManyFormFieldsLeaveTheFormOut()
   {
     string form = string.Join("&", Enumerable.Range(0, 1001).Select(index => $"k{index}=v"));
@@ -333,49 +314,46 @@ public sealed class AspNetRequestPatternConverterTest
 
     string rendered = Render("%aspnet-request{REQUEST_METHOD}|%message");
 
-    Assert.That(rendered, Is.EqualTo("POST|TestMessage"));
+    Assert.Equal("POST|TestMessage", rendered);
   }
 
   /// <summary>
   /// A request that System.Web cannot read shows the marker, and the event is still written.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AnUnreadableRequestWritesTheNotAvailableMarker()
   {
     HttpContext.Current = new(new FormPost { FailsToReadTheCookies = true });
 
     string rendered = Render("%aspnet-request{name}|%message");
 
-    Assert.That(rendered, Is.EqualTo(SystemInfo.NotAvailableText + "|TestMessage"));
+    Assert.Equal(SystemInfo.NotAvailableText + "|TestMessage", rendered);
   }
 
   /// <summary>
   /// A benign request is unchanged, so the paths above are not hiding a broken happy path.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ABenignNamedFieldIsUnchanged()
   {
     CurrentRequest("name=value");
 
     string rendered = Render("%aspnet-request{name}|%message");
 
-    Assert.That(rendered, Is.EqualTo("value|TestMessage"));
+    Assert.Equal("value|TestMessage", rendered);
   }
 
   /// <summary>
   /// Without a request the converter writes the not-available marker rather than failing.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void NoHttpContextWritesTheNotAvailableMarker()
   {
     HttpContext.Current = null;
 
     string rendered = Render("%aspnet-request{q}|%message");
 
-    Assert.That(rendered, Is.EqualTo(SystemInfo.NotAvailableText + "|TestMessage"));
+    Assert.Equal(SystemInfo.NotAvailableText + "|TestMessage", rendered);
   }
 
   /// <summary>

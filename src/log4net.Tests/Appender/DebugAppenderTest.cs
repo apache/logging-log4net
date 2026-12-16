@@ -28,15 +28,13 @@ using log4net.Core;
 using log4net.Layout;
 using log4net.Repository;
 using log4net.Tests.Appender.Internal;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
-[TestFixture]
-[NonParallelizable]
 public class DebugAppenderTest
 {
-  [Test]
+  [Fact]
   public void NullCategoryTest()
   {
     CategoryTraceListener categoryTraceListener = new();
@@ -60,14 +58,14 @@ public class DebugAppenderTest
     ILog log = LogManager.GetLogger(rep.Name, GetType());
     log.Debug("Message");
 
-    Assert.That(categoryTraceListener.Category, Is.Null);
+    Assert.Null(categoryTraceListener.Category);
 
-    Assert.That(testErrHandler.ErrorOccured, Is.False);
+    Assert.False(testErrHandler.ErrorOccured);
 
     Debug.Listeners.Remove(categoryTraceListener);
   }
 
-  [Test]
+  [Fact]
   public void EmptyStringCategoryTest()
   {
     CategoryTraceListener categoryTraceListener = new();
@@ -88,12 +86,12 @@ public class DebugAppenderTest
     ILog log = LogManager.GetLogger(rep.Name, GetType());
     log.Debug("Message");
 
-    Assert.That(categoryTraceListener.Category, Is.Null);
+    Assert.Null(categoryTraceListener.Category);
 
     Debug.Listeners.Remove(categoryTraceListener);
   }
 
-  [Test]
+  [Fact]
   public void DefaultCategoryTest()
   {
     CategoryTraceListener categoryTraceListener = new();
@@ -112,14 +110,13 @@ public class DebugAppenderTest
     ILog log = LogManager.GetLogger(rep.Name, GetType());
     log.Debug("Message");
 
-    Assert.That(
-      categoryTraceListener.Category,
-      Is.EqualTo(GetType().ToString()));
+    Assert.Equal(GetType().ToString(),
+      categoryTraceListener.Category);
 
     Debug.Listeners.Remove(categoryTraceListener);
   }
 
-  [Test]
+  [Fact]
   public void MethodNameCategoryTest()
   {
     CategoryTraceListener categoryTraceListener = new();
@@ -139,9 +136,8 @@ public class DebugAppenderTest
     ILog log = LogManager.GetLogger(rep.Name, GetType());
     log.Debug("Message");
 
-    Assert.That(
-        categoryTraceListener.Category,
-        Is.EqualTo(MethodInfo.GetCurrentMethod().Name));
+    Assert.Equal(MethodInfo.GetCurrentMethod().Name,
+        categoryTraceListener.Category);
 
     Debug.Listeners.Remove(categoryTraceListener);
   }
@@ -150,7 +146,7 @@ public class DebugAppenderTest
   /// The default listener hands the text to a native API that stops at a NUL, which would drop
   /// whatever the layout rendered after it.
   /// </summary>
-  [Test]
+  [Fact]
   public void NulCharactersAreEscaped()
   {
     CategoryTraceListener categoryTraceListener = new();
@@ -165,15 +161,16 @@ public class DebugAppenderTest
 
     LogManager.GetLogger(rep.Name, GetType()).Debug("before\0after");
 
-    Assert.That(categoryTraceListener.Message, Is.EqualTo(@"before\0after tail"));
+    Assert.Equal(@"before\0after tail", categoryTraceListener.Message);
 
     Debug.Listeners.Remove(categoryTraceListener);
   }
 
   /// <summary>Without a category the appender takes a different <c>Debug.Write</c> overload.</summary>
   /// <param name="categoryPattern">The category pattern, <see langword="null"/> for no category.</param>
-  [TestCase(null, TestName = "NoCategory")]
-  [TestCase("", TestName = "EmptyCategory")]
+  [Theory]
+  [InlineData(null)] // NoCategory
+  [InlineData("")] // EmptyCategory
   public void NulCharactersAreEscapedWithoutACategory(string? categoryPattern)
   {
     CategoryTraceListener categoryTraceListener = new();
@@ -190,13 +187,13 @@ public class DebugAppenderTest
 
     LogManager.GetLogger(rep.Name, GetType()).Debug("before\0after");
 
-    Assert.That(categoryTraceListener.Message, Is.EqualTo(@"before\0after tail"));
+    Assert.Equal(@"before\0after tail", categoryTraceListener.Message);
 
     Debug.Listeners.Remove(categoryTraceListener);
   }
 
   /// <summary>A category that renders content reaches the same native call, ahead of the message.</summary>
-  [Test]
+  [Fact]
   public void NulCharactersInTheCategoryAreEscaped()
   {
     CategoryTraceListener categoryTraceListener = new();
@@ -215,13 +212,13 @@ public class DebugAppenderTest
     LogManager.GetLogger(rep.Name, GetType()).Debug("Message");
     ThreadContext.Properties.Remove("cat");
 
-    Assert.That(categoryTraceListener.Category, Is.EqualTo(@"a\0b"));
+    Assert.Equal(@"a\0b", categoryTraceListener.Category);
 
     Debug.Listeners.Remove(categoryTraceListener);
   }
 
   /// <summary>A listener that cannot be flushed must not reach the caller of <c>Flush</c>.</summary>
-  [Test]
+  [Fact]
   public void FlushReportsAFailingListener()
   {
     UnflushableTraceListener listener = new();
@@ -232,8 +229,8 @@ public class DebugAppenderTest
       DebugAppender debugAppender = new() { Layout = new SimpleLayout(), ImmediateFlush = false, ErrorHandler = errorHandler };
       debugAppender.ActivateOptions();
 
-      Assert.That(debugAppender.Flush(1000), Is.False);
-      Assert.That(errorHandler.Messages, Has.Count.EqualTo(1));
+      Assert.False(debugAppender.Flush(1000));
+      Assert.Single(errorHandler.Messages);
     }
     finally
     {

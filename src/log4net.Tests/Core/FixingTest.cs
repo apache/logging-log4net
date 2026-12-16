@@ -31,7 +31,7 @@ using log4net.Layout;
 using log4net.Tests.Appender;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using static log4net.Tests.TestThreads;
 
@@ -40,7 +40,6 @@ namespace log4net.Tests.Core;
 /// <summary>
 /// Tests for <see cref="LoggingEvent.Fix"/> and the fields it captures.
 /// </summary>
-[TestFixture]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2201:Do not raise reserved exception types")]
 public class FixingTest
 {
@@ -53,8 +52,7 @@ public class FixingTest
   /// Creates the repository the events under test belong to, and names the thread, so that
   /// <see cref="LoggingEvent.ThreadName"/> has something stable to capture.
   /// </summary>
-  [OneTimeSetUp]
-  public void CreateRepository()
+  public FixingTest()
   {
     bool exists = false;
     Repository.ILoggerRepository[] repositories = LogManager.GetAllRepositories();
@@ -85,7 +83,7 @@ public class FixingTest
   /// <see cref="FixFlags.All"/> has to contain every other flag, so that fixing everything does not
   /// quietly leave a field out when a new flag is added.
   /// </summary>
-  [Test]
+  [Fact]
   public void AllContainsEveryFlag()
   {
     // Arrange
@@ -96,14 +94,14 @@ public class FixingTest
     // Assert
     foreach (var flag in allFlags)
     {
-      Assert.That(FixFlags.All & flag, Is.EqualTo(flag), $"FixFlags.All does not contain {flag}");
+      Assert.True((FixFlags.All & flag) == flag, $"FixFlags.All does not contain {flag}");
     }
   }
 
   /// <summary>
   /// A newly created event has nothing fixed yet.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestUnfixedValues()
   {
     LoggingEventData loggingEventData = BuildStandardEventData();
@@ -119,13 +117,14 @@ public class FixingTest
 
     AssertExpectedLoggingEvent(loggingEvent, loggingEventData);
 
-    Assert.That(loggingEvent.Fix, Is.EqualTo(FixFlags.None), "Fixed Fields is incorrect");
+    // Fixed Fields is incorrect
+    Assert.Equal(FixFlags.None, loggingEvent.Fix);
   }
 
   /// <summary>
   /// Fixing with <see cref="FixFlags.All"/> reports every field as fixed.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestAllFixedValues()
   {
     LoggingEventData loggingEventData = BuildStandardEventData();
@@ -143,13 +142,14 @@ public class FixingTest
 
     loggingEvent.Fix = FixFlags.All;
 
-    Assert.That(loggingEvent.Fix, Is.EqualTo(FixFlags.LocationInfo | FixFlags.UserName | FixFlags.Identity | FixFlags.Partial | FixFlags.Message | FixFlags.ThreadName | FixFlags.Exception | FixFlags.Domain | FixFlags.Properties), "Fixed Fields is incorrect");
+    // Fixed Fields is incorrect
+    Assert.Equal(FixFlags.LocationInfo | FixFlags.UserName | FixFlags.Identity | FixFlags.Partial | FixFlags.Message | FixFlags.ThreadName | FixFlags.Exception | FixFlags.Domain | FixFlags.Properties, loggingEvent.Fix);
   }
 
   /// <summary>
   /// Fixing with <see cref="FixFlags.None"/> leaves the event unfixed.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestNoFixedValues()
   {
     LoggingEventData loggingEventData = BuildStandardEventData();
@@ -167,7 +167,8 @@ public class FixingTest
 
     loggingEvent.Fix = FixFlags.None;
 
-    Assert.That(loggingEvent.Fix, Is.EqualTo(FixFlags.None), "Fixed Fields is incorrect");
+    // Fixed Fields is incorrect
+    Assert.Equal(FixFlags.None, loggingEvent.Fix);
   }
 
   /// <summary>
@@ -175,7 +176,7 @@ public class FixingTest
   /// thread asks, so resolving it after the event has been fixed still gives the right answer. An
   /// event fixed without <see cref="FixFlags.UserName"/> must therefore keep reporting it.
   /// </summary>
-  [Test]
+  [Fact]
   public void UserNameIsStillResolvedAfterFixingWithoutImpersonation()
   {
     string expected = CreateEvent().UserName;
@@ -184,16 +185,16 @@ public class FixingTest
     // Partial deliberately leaves UserName out, being the documented setting for avoiding its cost.
     loggingEvent.Fix = FixFlags.Partial;
 
-    Assert.That(loggingEvent.Fix & FixFlags.UserName, Is.EqualTo(FixFlags.None));
-    Assert.That(loggingEvent.UserName, Is.EqualTo(expected));
-    Assert.That(loggingEvent.UserName, Is.Not.EqualTo(SystemInfo.NotAvailableText));
+    Assert.Equal(FixFlags.None, loggingEvent.Fix & FixFlags.UserName);
+    Assert.Equal(expected, loggingEvent.UserName);
+    Assert.NotEqual(SystemInfo.NotAvailableText, loggingEvent.UserName);
   }
 
   /// <summary>
   /// Fixing with <see cref="FixFlags.None"/> skips the whole of FixVolatileData but still locks the
   /// cache, so the user name has to survive that path too.
   /// </summary>
-  [Test]
+  [Fact]
   public void UserNameIsStillResolvedAfterFixingNothing()
   {
     string expected = CreateEvent().UserName;
@@ -201,13 +202,13 @@ public class FixingTest
 
     loggingEvent.Fix = FixFlags.None;
 
-    Assert.That(loggingEvent.UserName, Is.EqualTo(expected));
+    Assert.Equal(expected, loggingEvent.UserName);
   }
 
   /// <summary>
   /// Fixing an event with UserName still has to capture it, on the thread that logged the event.
   /// </summary>
-  [Test]
+  [Fact]
   public void UserNameIsCapturedWhenItIsFixed()
   {
     LoggingEvent loggingEvent = CreateEvent();
@@ -215,15 +216,15 @@ public class FixingTest
     string expected = loggingEvent.UserName;
     loggingEvent.Fix = FixFlags.All;
 
-    Assert.That(loggingEvent.UserName, Is.EqualTo(expected));
-    Assert.That(loggingEvent.UserName, Is.Not.EqualTo(SystemInfo.NotAvailableText));
+    Assert.Equal(expected, loggingEvent.UserName);
+    Assert.NotEqual(SystemInfo.NotAvailableText, loggingEvent.UserName);
   }
 
   /// <summary>
   /// A redundant Fix must not reopen the cache: a thread reading a field the event never captured
   /// would otherwise store its own principal in it. 500000 calls, the defect hit within 63000.
   /// </summary>
-  [Test]
+  [Fact]
   public void ARedundantFixDoesNotLetAnotherThreadCacheItsIdentity()
   {
     LoggingEvent loggingEvent = CreateEvent();
@@ -244,24 +245,24 @@ public class FixingTest
     })
     { IsBackground = true };
     reader.Start();
-    Assert.That(running.Task.Wait(TimeSpan.FromSeconds(10)), Is.True);
+    Assert.True(running.Task.Wait(TimeSpan.FromSeconds(10)));
 
     for (int i = 0; i < 500_000; i++)
     {
       loggingEvent.Fix = FixFlags.Partial;
     }
     Volatile.Write(ref stop, true);
-    Assert.That(reader.Join(TimeSpan.FromSeconds(10)), Is.True);
+    Assert.True(reader.Join(TimeSpan.FromSeconds(10)));
 
     // A reader that never got scheduled would pass the identity assertion for the wrong reason.
-    Assert.That(Interlocked.Read(ref spins), Is.GreaterThan(0));
-    Assert.That(loggingEvent.Identity, Is.Null);
+    Assert.True(Interlocked.Read(ref spins) > 0);
+    Assert.Null(loggingEvent.Identity);
   }
 
   /// <summary>
   /// A fix that has something to do must not reopen the cache either, or a reading thread caches its own principal.
   /// </summary>
-  [Test]
+  [Fact]
   public void AFixWithSomethingToDoDoesNotLetAnotherThreadCacheItsIdentity()
   {
     LoggingEvent? current = null;
@@ -281,7 +282,7 @@ public class FixingTest
     })
     { IsBackground = true };
     reader.Start();
-    Assert.That(running.Task.Wait(TimeSpan.FromSeconds(10)), Is.True);
+    Assert.True(running.Task.Wait(TimeSpan.FromSeconds(10)));
 
     for (int i = 0; i < 200_000 && Volatile.Read(ref leaked) is null; i++)
     {
@@ -291,18 +292,19 @@ public class FixingTest
       loggingEvent.Fix = FixFlags.Message;
     }
     Volatile.Write(ref stop, true);
-    Assert.That(reader.Join(TimeSpan.FromSeconds(10)), Is.True);
+    Assert.True(reader.Join(TimeSpan.FromSeconds(10)));
 
-    Assert.That(Interlocked.Read(ref spins), Is.GreaterThan(0));
-    Assert.That(leaked, Is.Null);
+    Assert.True(Interlocked.Read(ref spins) > 0);
+    Assert.Null(leaked);
   }
 
   /// <summary>
   /// A buffering appender's fix used to lock the event for every later appender of the same call.
   /// </summary>
-  [TestCase(FixFlags.None)]
-  [TestCase(FixFlags.Message)]
-  [TestCase(FixFlags.Partial)]
+  [Theory]
+  [InlineData(FixFlags.None)]
+  [InlineData(FixFlags.Message)]
+  [InlineData(FixFlags.Partial)]
   public void ALaterAppenderOfTheSameCallSeesEveryField(FixFlags bufferFix)
   {
     LoggingEvent? seen = null;
@@ -321,19 +323,20 @@ public class FixingTest
 
     RunAs("Alice", () => Log(logger));
 
-    Assert.That(seen, Is.Not.Null);
-    Assert.That(identity, Is.EqualTo("Alice"));
-    Assert.That(threadName, Is.EqualTo("Alice"));
-    Assert.That(domain, Is.Not.Null.And.Not.Empty);
-    Assert.That(message, Is.EqualTo("message"));
-    Assert.That(exception, Does.Contain("boom"));
-    Assert.That(location, Is.Not.Null);
+    Assert.NotNull(seen);
+    Assert.Equal("Alice", identity);
+    Assert.Equal("Alice", threadName);
+    Assert.NotNull(domain);
+    Assert.NotEmpty(domain);
+    Assert.Equal("message", message);
+    Assert.Contains("boom", exception, StringComparison.Ordinal);
+    Assert.NotNull(location);
   }
 
   /// <summary>
   /// A value a later appender read lands in the event, so another thread reads the logging thread's value.
   /// </summary>
-  [Test]
+  [Fact]
   public void AValueReadDuringDeliveryTravelsInTheEvent()
   {
     Probe probe = new(e => _ = e.Identity);
@@ -343,13 +346,13 @@ public class FixingTest
     string? identity = "unset";
     RunAs("Intruder", () => identity = probe.Events[0].Identity);
 
-    Assert.That(identity, Is.EqualTo("Alice"));
+    Assert.Equal("Alice", identity);
   }
 
   /// <summary>
   /// After the delivery the lock holds, on the logging thread under another principal and on any other thread.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheLockHoldsAfterTheDelivery()
   {
     Probe probe = new();
@@ -366,15 +369,15 @@ public class FixingTest
     string? otherThread = "unset";
     RunAs("Intruder", () => otherThread = probe.Events[0].Identity);
 
-    Assert.That(sameThread, Is.Null);
-    Assert.That(location, Is.Null);
-    Assert.That(otherThread, Is.Null);
+    Assert.Null(sameThread);
+    Assert.Null(location);
+    Assert.Null(otherThread);
   }
 
   /// <summary>
   /// Only the delivering thread may fill the cache while the event is delivered.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnotherThreadReadingDuringTheDeliveryGetsNull()
   {
     string? other = "unset", own = "unset";
@@ -386,14 +389,14 @@ public class FixingTest
 
     RunAs("Alice", () => Log(logger));
 
-    Assert.That(other, Is.Null);
-    Assert.That(own, Is.EqualTo("Alice"));
+    Assert.Null(other);
+    Assert.Equal("Alice", own);
   }
 
   /// <summary>
   /// A fixed event logged again on another thread does not reopen the cache for that thread.
   /// </summary>
-  [Test]
+  [Fact]
   public void AFixedEventLoggedAgainOnAnotherThreadStaysLocked()
   {
     Probe probe = new();
@@ -404,14 +407,15 @@ public class FixingTest
 
     RunAs("Bob", () => second.Log(probe.Events[0]));
 
-    Assert.That(identity, Is.Null);
+    Assert.Null(identity);
   }
 
   /// <summary>
   /// Logging from inside an appender, a new event or the same one again, does not end the outer delivery.
   /// </summary>
-  [TestCase(true)]
-  [TestCase(false)]
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
   public void NestedLoggingDoesNotEndTheOuterDelivery(bool sameEvent)
   {
     ILogger logger = null!;
@@ -444,13 +448,13 @@ public class FixingTest
 
     RunAs("Alice", () => Log(logger));
 
-    Assert.That(identity, Is.EqualTo("Alice"));
+    Assert.Equal("Alice", identity);
   }
 
   /// <summary>
   /// Thread B logs the event while thread A still delivers it and ends after A: the event stays locked.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnOverlappingDeliveryOnAnotherThreadLeavesTheEventLocked()
   {
     using ManualResetEventSlim inside = new();
@@ -465,7 +469,7 @@ public class FixingTest
     {
       other = new(() => second.Log(e)) { IsBackground = true };
       other.Start();
-      Assert.That(inside.Wait(TimeSpan.FromSeconds(10)), Is.True);
+      Assert.True(inside.Wait(TimeSpan.FromSeconds(10)));
     });
     ILogger logger = CreateLogger(CreateBuffer(FixFlags.Partial), probe);
     string? identity = "unset";
@@ -474,18 +478,18 @@ public class FixingTest
     {
       Log(logger);
       ended.Set();
-      Assert.That(other!.Join(TimeSpan.FromSeconds(10)), Is.True);
+      Assert.True(other!.Join(TimeSpan.FromSeconds(10)));
       Thread.CurrentPrincipal = new GenericPrincipal(new GenericIdentity("Intruder"), null);
       identity = probe.Events[0].Identity;
     });
 
-    Assert.That(identity, Is.Null);
+    Assert.Null(identity);
   }
 
   /// <summary>
   /// A full buffer flushes during the delivery of the newest event: only that one gets the identity.
   /// </summary>
-  [Test]
+  [Fact]
   public void AFlushAtAFullBufferGivesOnlyTheCurrentEventItsIdentity()
   {
     List<string?> identities = [];
@@ -498,13 +502,13 @@ public class FixingTest
       Log(logger, "3");
     });
 
-    Assert.That(identities, Is.EqualTo(new string?[] { null, null, "Alice" }));
+    Assert.Equal(new string?[] { null, null, "Alice" }, identities);
   }
 
   /// <summary>
   /// Another thread's fix that starts during the delivery and ends after it leaves the event locked.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnotherThreadFixingAcrossTheEndOfTheDeliveryLeavesTheEventLocked()
   {
     using ManualResetEventSlim inFix = new();
@@ -519,7 +523,7 @@ public class FixingTest
       })
       { IsBackground = true };
       other.Start();
-      Assert.That(inFix.Wait(TimeSpan.FromSeconds(10)), Is.True);
+      Assert.True(inFix.Wait(TimeSpan.FromSeconds(10)));
     });
     ILogger logger = CreateLogger(CreateBuffer(FixFlags.None), probe);
     string? identity = "unset";
@@ -529,18 +533,18 @@ public class FixingTest
       // The fix renders the message on the other thread and blocks there until the delivery ended.
       logger.Log(typeof(FixingTest), Level.Info, new BlockingMessage(inFix, ended), null);
       ended.Set();
-      Assert.That(other!.Join(TimeSpan.FromSeconds(10)), Is.True);
+      Assert.True(other!.Join(TimeSpan.FromSeconds(10)));
       Thread.CurrentPrincipal = new GenericPrincipal(new GenericIdentity("Intruder"), null);
       identity = probe.Events[0].Identity;
     });
 
-    Assert.That(identity, Is.Null);
+    Assert.Null(identity);
   }
 
   /// <summary>
   /// A fix after the delivery, on a flushing thread, captures the thread-independent fields only.
   /// </summary>
-  [Test]
+  [Fact]
   public void AFixOnAnotherThreadAfterTheDeliveryCapturesOnlyThreadIndependentFields()
   {
     Probe probe = new();
@@ -558,21 +562,22 @@ public class FixingTest
       ThreadContext.Properties.Remove("who");
     });
 
-    Assert.That(data.Message, Is.EqualTo("message"));
-    Assert.That(data.ExceptionString, Does.Contain("boom"));
-    Assert.That(data.Domain, Is.Not.Null.And.Not.Empty);
-    Assert.That(data.ThreadName, Is.Null);
-    Assert.That(data.Identity, Is.Null);
-    Assert.That(data.LocationInfo, Is.Null);
-    Assert.That(data.Properties, Is.Not.Null);
-    Assert.That(data.Properties!.Contains("who"), Is.False);
-    Assert.That(fixFlags, Is.EqualTo(FixFlags.Message | FixFlags.UserName | FixFlags.Domain | FixFlags.Exception | FixFlags.Properties));
+    Assert.Equal("message", data.Message);
+    Assert.Contains("boom", data.ExceptionString, StringComparison.Ordinal);
+    Assert.NotNull(data.Domain);
+    Assert.NotEmpty(data.Domain);
+    Assert.Null(data.ThreadName);
+    Assert.Null(data.Identity);
+    Assert.Null(data.LocationInfo);
+    Assert.NotNull(data.Properties);
+    Assert.False(data.Properties!.Contains("who"));
+    Assert.Equal(FixFlags.Message | FixFlags.UserName | FixFlags.Domain | FixFlags.Exception | FixFlags.Properties, fixFlags);
   }
 
   /// <summary>
   /// A fix during the delivery captures everything, the logging thread's properties included.
   /// </summary>
-  [Test]
+  [Fact]
   public void AFixDuringTheDeliveryCapturesEverything()
   {
     Probe probe = new(e => e.Fix = FixFlags.All);
@@ -587,16 +592,16 @@ public class FixingTest
 
     RunAs("Bob", () => data = probe.Events[0].GetLoggingEventData(FixFlags.None));
 
-    Assert.That(data.Identity, Is.EqualTo("Alice"));
-    Assert.That(data.ThreadName, Is.EqualTo("Alice"));
-    Assert.That(data.LocationInfo, Is.Not.Null);
-    Assert.That(data.Properties?["who"], Is.EqualTo("logger"));
+    Assert.Equal("Alice", data.Identity);
+    Assert.Equal("Alice", data.ThreadName);
+    Assert.NotNull(data.LocationInfo);
+    Assert.Equal("logger", data.Properties?["who"]);
   }
 
   /// <summary>
   /// Read late without impersonation, the user name is the process user, the same on every thread.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheUserNameFixedOnAnotherThreadIsTheProcessUser()
   {
     Probe probe = new();
@@ -610,14 +615,14 @@ public class FixingTest
       userName = probe.Events[0].UserName;
     });
 
-    Assert.That(userName, Is.EqualTo(CreateEvent().UserName));
+    Assert.Equal(CreateEvent().UserName, userName);
   }
 
   /// <summary>
   /// Three users log into a two-event buffer in front of an appender fixing everything: the flush
   /// on the third user's thread used to stamp its identity and call site on the older events.
   /// </summary>
-  [Test]
+  [Fact]
   public void AFlushDoesNotStampTheFlushingThreadOnOlderEvents()
   {
     MemoryAppender memory = new();
@@ -629,14 +634,14 @@ public class FixingTest
     }
 
     LoggingEvent[] events = memory.GetEvents();
-    Assert.That(events.Select(e => e.Identity), Is.EqualTo(new string?[] { null, null, "user3" }));
-    Assert.That(events.Select(e => e.LocationInformation is null), Is.EqualTo(new[] { true, true, false }));
+    Assert.Equal(new string?[] { null, null, "user3" }, events.Select(e => e.Identity));
+    Assert.Equal(new[] { true, true, false }, events.Select(e => e.LocationInformation is null));
   }
 
   /// <summary>
   /// A buffer without properties used to show the flushing thread's context to the target.
   /// </summary>
-  [Test]
+  [Fact]
   public void ATargetBehindABufferWithoutPropertiesDoesNotSeeTheFlushingThreadsContext()
   {
     List<object?> seen = [];
@@ -644,14 +649,15 @@ public class FixingTest
 
     LogAsUsers(logger);
 
-    Assert.That(seen, Is.EqualTo(new object?[] { null, null, "user3" }));
+    Assert.Equal(new object?[] { null, null, "user3" }, seen);
   }
 
   /// <summary>
   /// <see cref="FixFlags.Mdc"/> and <see cref="FixFlags.Ndc"/> fix the properties, so each event keeps its own value.
   /// </summary>
-  [TestCase(FixFlags.Mdc)]
-  [TestCase(FixFlags.Ndc)]
+  [Theory]
+  [InlineData(FixFlags.Mdc)]
+  [InlineData(FixFlags.Ndc)]
   public void MdcAndNdcFixTheProperties(FixFlags bufferFix)
   {
     List<object?> seen = [];
@@ -659,13 +665,13 @@ public class FixingTest
 
     LogAsUsers(logger);
 
-    Assert.That(seen, Is.EqualTo(new object?[] { "user1", "user2", "user3" }));
+    Assert.Equal(new object?[] { "user1", "user2", "user3" }, seen);
   }
 
   /// <summary>
   /// Off the delivering thread the event's own and the global properties stay visible.
   /// </summary>
-  [Test]
+  [Fact]
   public void EventAndGlobalPropertiesStayVisibleOffTheDeliveringThread()
   {
     Probe probe = new();
@@ -682,8 +688,8 @@ public class FixingTest
         global = probe.Events[0].LookupProperty("global");
       });
 
-      Assert.That(own, Is.EqualTo("mine"));
-      Assert.That(global, Is.EqualTo("everyone"));
+      Assert.Equal("mine", own);
+      Assert.Equal("everyone", global);
     }
     finally
     {
@@ -694,7 +700,7 @@ public class FixingTest
   /// <summary>
   /// A later appender on the delivering thread still sees the thread and logical-thread properties.
   /// </summary>
-  [Test]
+  [Fact]
   public void ALaterAppenderDuringTheDeliverySeesTheThreadProperties()
   {
     object? who = null, logicalWho = null;
@@ -711,14 +717,14 @@ public class FixingTest
       Log(logger);
     });
 
-    Assert.That(who, Is.EqualTo("alice"));
-    Assert.That(logicalWho, Is.EqualTo("alice"));
+    Assert.Equal("alice", who);
+    Assert.Equal("alice", logicalWho);
   }
 
   /// <summary>
   /// A key written through <see cref="LoggingEvent.GetProperties"/> off the delivering thread reads back.
   /// </summary>
-  [Test]
+  [Fact]
   public void AKeyWrittenThroughGetPropertiesOffTheDeliveringThreadReadsBack()
   {
     StringAppender xml = new() { Layout = new XmlLayoutSchemaLog4J() };
@@ -733,14 +739,14 @@ public class FixingTest
       value = probe.Events[0].GetProperties()["written"];
     });
 
-    Assert.That(value, Is.EqualTo("back"));
-    Assert.That(xml.GetString().Split(["log4jmachinename"], StringSplitOptions.None), Has.Length.EqualTo(4));
+    Assert.Equal("back", value);
+    Assert.Equal(4, xml.GetString().Split(["log4jmachinename"], StringSplitOptions.None).Length);
   }
 
   /// <summary>
   /// Off the delivering thread the properties still hold the fixed identity and user name keys.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheIdentityAndUserNameKeysStayVisibleOffTheDeliveringThread()
   {
     Probe probe = new();
@@ -750,15 +756,16 @@ public class FixingTest
 
     RunAs("Bob", () => properties = probe.Events[0].GetProperties());
 
-    Assert.That(properties![LoggingEvent.IdentityProperty], Is.EqualTo("Alice"));
-    Assert.That(properties.Contains(LoggingEvent.UserNameProperty), Is.True);
+    Assert.Equal("Alice", properties![LoggingEvent.IdentityProperty]);
+    Assert.True(properties.Contains(LoggingEvent.UserNameProperty));
   }
 
   /// <summary>
   /// A later fix off the delivering thread keeps the event's own and the global properties, not its own context.
   /// </summary>
-  [TestCase(FixFlags.Mdc)]
-  [TestCase(FixFlags.All)]
+  [Theory]
+  [InlineData(FixFlags.Mdc)]
+  [InlineData(FixFlags.All)]
   public void ALaterFixOffTheDeliveringThreadKeepsEventAndGlobalProperties(FixFlags flags)
   {
     Probe probe = new();
@@ -778,10 +785,10 @@ public class FixingTest
         fixFlags = probe.Events[0].Fix;
       });
 
-      Assert.That(fixFlags & FixFlags.Properties, Is.EqualTo(FixFlags.Properties));
-      Assert.That(data.Properties?["own"], Is.EqualTo("mine"));
-      Assert.That(data.Properties?["global"], Is.EqualTo("everyone"));
-      Assert.That(data.Properties?.Contains("who"), Is.False);
+      Assert.Equal(FixFlags.Properties, fixFlags & FixFlags.Properties);
+      Assert.Equal("mine", data.Properties?["own"]);
+      Assert.Equal("everyone", data.Properties?["global"]);
+      Assert.False(data.Properties?.Contains("who"));
     }
     finally
     {
@@ -792,7 +799,7 @@ public class FixingTest
   /// <summary>
   /// A property filter on the target used to match the flushing thread's value for every buffered event.
   /// </summary>
-  [Test]
+  [Fact]
   public void APropertyFilterBehindABufferDoesNotMatchTheFlushingThreadsValue()
   {
     List<string?> accepted = [];
@@ -803,13 +810,13 @@ public class FixingTest
 
     LogAsUsers(logger);
 
-    Assert.That(accepted, Is.EqualTo(new[] { "user3" }));
+    Assert.Equal(new[] { "user3" }, accepted);
   }
 
   /// <summary>
   /// Another thread's fix during the delivery must not take the properties away from the delivering thread.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnotherThreadsFixDuringTheDeliveryLeavesThePropertiesToTheDeliveringThread()
   {
     object? who = null;
@@ -823,7 +830,7 @@ public class FixingTest
       })
       { IsBackground = true };
       other.Start();
-      Assert.That(other.Join(TimeSpan.FromSeconds(10)), Is.True);
+      Assert.True(other.Join(TimeSpan.FromSeconds(10)));
     }), new Probe(e =>
     {
       who = e.LookupProperty("who");
@@ -837,14 +844,14 @@ public class FixingTest
       Log(logger);
     });
 
-    Assert.That(who, Is.EqualTo("alice"));
-    Assert.That(data.Properties?["who"], Is.EqualTo("alice"));
+    Assert.Equal("alice", who);
+    Assert.Equal("alice", data.Properties?["who"]);
   }
 
   /// <summary>
   /// The off-thread snapshot resolves an <see cref="IFixingRequired"/> value and takes no stack of the fixing thread.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheOffThreadSnapshotResolvesFixingRequiredValuesAndTakesNoThreadStack()
   {
     Probe probe = new();
@@ -861,14 +868,14 @@ public class FixingTest
       data = probe.Events[0].GetLoggingEventData(FixFlags.None);
     });
 
-    Assert.That(data.Properties?["own"], Is.EqualTo("fixed"));
-    Assert.That(data.Properties?.Contains("NDC"), Is.False);
+    Assert.Equal("fixed", data.Properties?["own"]);
+    Assert.False(data.Properties?.Contains("NDC"));
   }
 
   /// <summary>
   /// A key written through <see cref="LoggingEvent.GetProperties"/> before an off-thread fix lands in the snapshot.
   /// </summary>
-  [Test]
+  [Fact]
   public void AKeyWrittenThroughGetPropertiesBeforeAnOffThreadFixIsKept()
   {
     Probe probe = new();
@@ -883,13 +890,13 @@ public class FixingTest
       data = probe.Events[0].GetLoggingEventData(FixFlags.None);
     });
 
-    Assert.That(data.Properties?["written"], Is.EqualTo("before"));
+    Assert.Equal("before", data.Properties?["written"]);
   }
 
   /// <summary>
   /// Once the logging call returned, an event fixed without properties no longer shows the logging thread's context.
   /// </summary>
-  [Test]
+  [Fact]
   public void AfterTheLoggingCallTheLoggingThreadNoLongerSeesItsContextInAnEventFixedWithoutProperties()
   {
     MemoryAppender memory = new() { Fix = FixFlags.None };
@@ -903,7 +910,7 @@ public class FixingTest
       who = memory.GetEvents()[0].LookupProperty("who");
     });
 
-    Assert.That(who, Is.Null);
+    Assert.Null(who);
   }
 
   /// <summary>
@@ -1028,16 +1035,26 @@ public class FixingTest
   /// <param name="loggingEventData">The expected values.</param>
   private static void AssertExpectedLoggingEvent(LoggingEvent loggingEvent, LoggingEventData loggingEventData)
   {
-    Assert.That(loggingEventData.Domain, Is.EqualTo("ReallySimpleApp"), "Domain is incorrect");
-    Assert.That(loggingEvent.GetExceptionString(), Is.EqualTo("System.Exception: This is the exception"), "Exception is incorrect");
-    Assert.That(loggingEventData.Identity, Is.Null, "Identity is incorrect");
-    Assert.That(loggingEventData.Level, Is.EqualTo(Level.Warn), "Level is incorrect");
-    Assert.That(loggingEvent.LocationInformation, Is.Not.Null);
-    Assert.That(loggingEvent.LocationInformation.MethodName, Is.EqualTo("get_LocationInformation"), "Location Info is incorrect");
-    Assert.That(loggingEventData.LoggerName, Is.EqualTo("log4net.Tests.Core.FixingTest"), "LoggerName is incorrect");
-    Assert.That(loggingEvent.Repository, Is.EqualTo(LogManager.GetRepository(TestRepository)), "Repository is incorrect");
-    Assert.That(loggingEventData.ThreadName, Is.EqualTo(Thread.CurrentThread.Name), "ThreadName is incorrect");
-    Assert.That(loggingEventData.UserName, Is.EqualTo("TestUser"), "UserName is incorrect");
-    Assert.That(loggingEvent.RenderedMessage, Is.EqualTo("Logging event works"), "Message is incorrect");
+    // Domain is incorrect
+    Assert.Equal("ReallySimpleApp", loggingEventData.Domain);
+    // Exception is incorrect
+    Assert.Equal("System.Exception: This is the exception", loggingEvent.GetExceptionString());
+    // Identity is incorrect
+    Assert.Null(loggingEventData.Identity);
+    // Level is incorrect
+    Assert.Equal(Level.Warn, loggingEventData.Level);
+    Assert.NotNull(loggingEvent.LocationInformation);
+    // Location Info is incorrect
+    Assert.Equal("get_LocationInformation", loggingEvent.LocationInformation.MethodName);
+    // LoggerName is incorrect
+    Assert.Equal("log4net.Tests.Core.FixingTest", loggingEventData.LoggerName);
+    // Repository is incorrect
+    Assert.Equal(LogManager.GetRepository(TestRepository), loggingEvent.Repository);
+    // ThreadName is incorrect
+    Assert.Equal(Thread.CurrentThread.Name, loggingEventData.ThreadName);
+    // UserName is incorrect
+    Assert.Equal("TestUser", loggingEventData.UserName);
+    // Message is incorrect
+    Assert.Equal("Logging event works", loggingEvent.RenderedMessage);
   }
 }

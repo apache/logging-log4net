@@ -21,7 +21,7 @@ using System;
 
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
@@ -35,7 +35,6 @@ namespace log4net.Tests.Util;
 /// <summary>
 /// Used for internal unit testing the <see cref="SystemInfo"/> class.
 /// </summary>
-[TestFixture]
 public class SystemInfoTest
 {
 
@@ -49,12 +48,12 @@ public class SystemInfoTest
   /// Therefore simple check against dynamic assembly
   /// in <see cref="SystemInfo.AssemblyLocationInfo"/> to avoid <see cref="NotSupportedException"/> 'Debug' release.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestAssemblyLocationInfoDoesNotThrowNotSupportedExceptionForDynamicAssembly()
   {
     var systemInfoAssemblyLocationMethod = GetAssemblyLocationInfoMethodCall();
 
-    Assert.DoesNotThrow(() => systemInfoAssemblyLocationMethod());
+    Assert.Null(Record.Exception(() => systemInfoAssemblyLocationMethod()));
   }
 
   private static Func<string> GetAssemblyLocationInfoMethodCall()
@@ -64,81 +63,89 @@ public class SystemInfoTest
     return Expression.Lambda<Func<string>>(methodCall, []).Compile();
   }
 
-  [System.Diagnostics.CodeAnalysis.SuppressMessage("Structure", "NUnit1028:The non-test method is public",
+  [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "xUnit1013:Public method should be marked as test",
     Justification = "Reflection")]
   public static string TestAssemblyLocationInfoMethod()
     => SystemInfo.AssemblyLocationInfo(Assembly.GetCallingAssembly());
 
-  [Test]
+  [Fact]
   public void TestGetTypeFromStringFullyQualified()
   {
     Type? t = GetTypeFromString("log4net.Tests.Util.SystemInfoTest,log4net.Tests", false, false);
-    Assert.That(t, Is.SameAs(typeof(SystemInfoTest)), "Test explicit case sensitive type load");
+    // Test explicit case sensitive type load
+    Assert.Same(typeof(SystemInfoTest), t);
 
     t = GetTypeFromString("LOG4NET.TESTS.UTIL.SYSTEMINFOTEST,log4net.Tests", false, true);
-    Assert.That(t, Is.SameAs(typeof(SystemInfoTest)), "Test explicit case in-sensitive type load caps");
+    // Test explicit case in-sensitive type load caps
+    Assert.Same(typeof(SystemInfoTest), t);
 
     t = GetTypeFromString("log4net.tests.util.systeminfotest,log4net.Tests", false, true);
-    Assert.That(t, Is.SameAs(typeof(SystemInfoTest)), "Test explicit case in-sensitive type load lower");
+    // Test explicit case in-sensitive type load lower
+    Assert.Same(typeof(SystemInfoTest), t);
   }
 
-  [Test]
-  [Platform(Include = "Win")]
+  [PlatformFact(TestPlatforms.Windows)]
   public void TestGetTypeFromStringCaseInsensitiveOnAssemblyName()
   {
     Type? t = GetTypeFromString("LOG4NET.TESTS.UTIL.SYSTEMINFOTEST,LOG4NET.TESTS", false, true);
-    Assert.That(t, Is.SameAs(typeof(SystemInfoTest)), "Test explicit case in-sensitive type load caps");
+    // Test explicit case in-sensitive type load caps
+    Assert.Same(typeof(SystemInfoTest), t);
 
     t = GetTypeFromString("log4net.tests.util.systeminfotest,log4net.tests", false, true);
-    Assert.That(t, Is.SameAs(typeof(SystemInfoTest)), "Test explicit case in-sensitive type load lower");
+    // Test explicit case in-sensitive type load lower
+    Assert.Same(typeof(SystemInfoTest), t);
   }
 
-  [Test]
+  [Fact]
   public void TestGetTypeFromStringRelative()
   {
     Type? t = GetTypeFromString("log4net.Tests.Util.SystemInfoTest", false, false);
-    Assert.That(t, Is.SameAs(typeof(SystemInfoTest)), "Test explicit case sensitive type load");
+    // Test explicit case sensitive type load
+    Assert.Same(typeof(SystemInfoTest), t);
 
     t = GetTypeFromString("LOG4NET.TESTS.UTIL.SYSTEMINFOTEST", false, true);
-    Assert.That(t, Is.SameAs(typeof(SystemInfoTest)), "Test explicit case in-sensitive type load caps");
+    // Test explicit case in-sensitive type load caps
+    Assert.Same(typeof(SystemInfoTest), t);
 
     t = GetTypeFromString("log4net.tests.util.systeminfotest", false, true);
-    Assert.That(t, Is.SameAs(typeof(SystemInfoTest)), "Test explicit case in-sensitive type load lower");
+    // Test explicit case in-sensitive type load lower
+    Assert.Same(typeof(SystemInfoTest), t);
   }
 
-  [Test]
+  [Fact]
   public void TestGetTypeFromStringSearch()
   {
     Type? t = GetTypeFromString("log4net.Util.SystemInfo", false, false);
-    Assert.That(t, Is.SameAs(typeof(SystemInfo)),
-                                     string.Format("Test explicit case sensitive type load found {0} rather than {1}",
-                                                   t?.AssemblyQualifiedName, typeof(SystemInfo).AssemblyQualifiedName));
+    // Test explicit case sensitive type load
+    Assert.Same(typeof(SystemInfo), t);
 
     t = GetTypeFromString("LOG4NET.UTIL.SYSTEMINFO", false, true);
-    Assert.That(t, Is.SameAs(typeof(SystemInfo)), "Test explicit case in-sensitive type load caps");
+    // Test explicit case in-sensitive type load caps
+    Assert.Same(typeof(SystemInfo), t);
 
     t = GetTypeFromString("log4net.util.systeminfo", false, true);
-    Assert.That(t, Is.SameAs(typeof(SystemInfo)), "Test explicit case in-sensitive type load lower");
+    // Test explicit case in-sensitive type load lower
+    Assert.Same(typeof(SystemInfo), t);
   }
 
-  [Test]
+  [Fact]
   public void TestGetTypeFromStringFails1()
   {
     Type? t = GetTypeFromString("LOG4NET.TESTS.UTIL.SYSTEMINFOTEST,LOG4NET.TESTS", false, false);
-    Assert.That(t, Is.Null, "Test explicit case sensitive fails type load");
+    // Test explicit case sensitive fails type load
+    Assert.Null(t);
 
-    Assert.That(() => GetTypeFromString("LOG4NET.TESTS.UTIL.SYSTEMINFOTEST,LOG4NET.TESTS", true, false),
-      Throws.TypeOf<TypeLoadException>());
+    Assert.Throws<TypeLoadException>(() => GetTypeFromString("LOG4NET.TESTS.UTIL.SYSTEMINFOTEST,LOG4NET.TESTS", true, false));
   }
 
-  [Test]
+  [Fact]
   public void TestGetTypeFromStringFails2()
   {
     Type? t = GetTypeFromString("LOG4NET.TESTS.UTIL.SYSTEMINFOTEST", false, false);
-    Assert.That(t, Is.Null, "Test explicit case sensitive fails type load");
+    // Test explicit case sensitive fails type load
+    Assert.Null(t);
 
-    Assert.That(() => GetTypeFromString("LOG4NET.TESTS.UTIL.SYSTEMINFOTEST", true, false),
-      Throws.TypeOf<TypeLoadException>());
+    Assert.Throws<TypeLoadException>(() => GetTypeFromString("LOG4NET.TESTS.UTIL.SYSTEMINFOTEST", true, false));
   }
 
   // Wraps SystemInfo.GetTypeFromString because the method relies on GetCallingAssembly, which is
@@ -147,34 +154,33 @@ public class SystemInfoTest
   private static Type? GetTypeFromString(string typeName, bool throwOnError, bool ignoreCase)
     => SystemInfo.GetTypeFromString(typeName, throwOnError, ignoreCase);
 
-  [Test]
+  [Fact]
   public void EqualsIgnoringCase_BothNull_true()
-    => Assert.That(SystemInfo.EqualsIgnoringCase(null, null), Is.True);
+    => Assert.True(SystemInfo.EqualsIgnoringCase(null, null));
 
-  [Test]
+  [Fact]
   public void EqualsIgnoringCase_LeftNull_false()
-    => Assert.That(SystemInfo.EqualsIgnoringCase(null, "foo"), Is.False);
+    => Assert.False(SystemInfo.EqualsIgnoringCase(null, "foo"));
 
-  [Test]
+  [Fact]
   public void EqualsIgnoringCase_RightNull_false()
-    => Assert.That(SystemInfo.EqualsIgnoringCase("foo", null), Is.False);
+    => Assert.False(SystemInfo.EqualsIgnoringCase("foo", null));
 
-  [Test]
+  [Fact]
   public void EqualsIgnoringCase_SameStringsSameCase_true()
-    => Assert.That(SystemInfo.EqualsIgnoringCase("foo", "foo"), Is.True);
+    => Assert.True(SystemInfo.EqualsIgnoringCase("foo", "foo"));
 
-  [Test]
+  [Fact]
   public void EqualsIgnoringCase_SameStringsDifferentCase_true()
-    => Assert.That(SystemInfo.EqualsIgnoringCase("foo", "FOO"), Is.True);
+    => Assert.True(SystemInfo.EqualsIgnoringCase("foo", "FOO"));
 
-  [Test]
+  [Fact]
   public void EqualsIgnoringCase_DifferentStrings_false()
-    => Assert.That(SystemInfo.EqualsIgnoringCase("foo", "foobar"), Is.False);
+    => Assert.False(SystemInfo.EqualsIgnoringCase("foo", "foobar"));
 
-  [Test]
-  [Platform(Include = "Win,Linux,MacOsX")]
+  [PlatformFact(TestPlatforms.Windows | TestPlatforms.Linux | TestPlatforms.MacOS)]
   public void IsAndroid()
-    => Assert.That(typeof(SystemInfo).GetPropertyValue<bool>("IsAndroid"), Is.False);
+    => Assert.False(typeof(SystemInfo).GetPropertyValue<bool>("IsAndroid"));
 
   /// <summary>
   /// <see cref="SystemInfo.GetAppSetting"/> falls back to environment variables once the
@@ -189,8 +195,7 @@ public class SystemInfoTest
   /// <c>app.config</c> would silently change where every setting comes from.
   /// </para>
   /// </remarks>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void GetAppSettingFallsBackToTheEnvironmentOnceConfigurationIsUnavailable()
   {
     const string Key = "log4net.Tests.AppSettingFallback";
@@ -201,10 +206,10 @@ public class SystemInfoTest
     try
     {
       AppSettingsUnavailable = false;
-      Assert.That(SystemInfo.GetAppSetting(Key), Is.Null);
+      Assert.Null(SystemInfo.GetAppSetting(Key));
 
       AppSettingsUnavailable = true;
-      Assert.That(SystemInfo.GetAppSetting(Key), Is.EqualTo(Value));
+      Assert.Equal(Value, SystemInfo.GetAppSetting(Key));
     }
     finally
     {
@@ -217,15 +222,14 @@ public class SystemInfoTest
   /// fallback leaves callers with the same "no such setting" answer they get from a working
   /// configuration system.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void GetAppSettingReturnsNullForAnUnsetEnvironmentVariable()
   {
     bool original = AppSettingsUnavailable;
     try
     {
       AppSettingsUnavailable = true;
-      Assert.That(SystemInfo.GetAppSetting("log4net.Tests.NoSuchSettingAnywhere"), Is.Null);
+      Assert.Null(SystemInfo.GetAppSetting("log4net.Tests.NoSuchSettingAnywhere"));
     }
     finally
     {
@@ -237,41 +241,40 @@ public class SystemInfoTest
   /// A configuration file that does not parse is reported, not routed to the environment - the
   /// behaviour on every runtime that has a working configuration system is unchanged.
   /// </summary>
-  [Test]
+  [Fact]
   public void MalformedConfigurationIsNotTreatedAsAMissingConfigurationSystem()
-    => Assert.That(IsMissingConfigurationSystem(new ConfigurationErrorsException("malformed")), Is.False);
+    => Assert.False(IsMissingConfigurationSystem(new ConfigurationErrorsException("malformed")));
 
   /// <summary>
   /// Native AOT surfaces a trimmed configuration system as a <see cref="ConfigurationErrorsException"/>,
   /// the same type a malformed file produces. The two are not told apart by guessing at the inner
   /// exception: on a runtime that has a configuration system at all, this is reported as an error.
   /// </summary>
-  [Test]
+  [Fact]
   public void TrimmedHostExceptionIsNotGuessedAtOnAJitRuntime()
-    => Assert.That(IsMissingConfigurationSystem(
+    => Assert.False(IsMissingConfigurationSystem(
         new ConfigurationErrorsException("Configuration system failed to initialize",
-          new MissingMethodException("No parameterless constructor defined for type 'System.Configuration.ClientConfigurationHost'."))),
-      Is.False);
+          new MissingMethodException("No parameterless constructor defined for type 'System.Configuration.ClientConfigurationHost'."))));
 
   /// <summary>
   /// A deployment without the System.Configuration.ConfigurationManager assembly is recognised by
   /// the name of the assembly that could not be loaded.
   /// </summary>
-  [Test]
+  [Fact]
   public void MissingConfigurationAssemblyIsRecognised()
-    => Assert.That(IsMissingConfigurationSystem(
-      new FileNotFoundException("Could not load file or assembly", "System.Configuration.ConfigurationManager")), Is.True);
+    => Assert.True(IsMissingConfigurationSystem(
+      new FileNotFoundException("Could not load file or assembly", "System.Configuration.ConfigurationManager")));
 
   /// <summary>
   /// The application's own missing assembly is its problem, not evidence that the configuration
   /// system is gone, so it must keep being reported rather than silently redirecting every setting
   /// to the environment.
   /// </summary>
-  [Test]
+  [Fact]
   public void MissingApplicationAssemblyIsNotTreatedAsAMissingConfigurationSystem()
-    => Assert.That(IsMissingConfigurationSystem(
+    => Assert.False(IsMissingConfigurationSystem(
       new ConfigurationErrorsException("An error occurred creating the configuration section handler",
-        new FileNotFoundException("Could not load file or assembly", "Contoso.SectionHandlers"))), Is.False);
+        new FileNotFoundException("Could not load file or assembly", "Contoso.SectionHandlers"))));
 
   /// <summary>
   /// A process that hosts the runtime natively has no entry assembly for the configuration system
@@ -279,21 +282,18 @@ public class SystemInfoTest
   /// is in. That is recognised and the environment stands in, rather than being reported as a
   /// malformed file on every setting log4net reads.
   /// </summary>
-  [Test]
+  [Fact]
   public void NativeHostExceptionIsRecognised()
-    => Assert.That(IsMissingConfigurationSystem(
+    => Assert.True(IsMissingConfigurationSystem(
         new ConfigurationErrorsException("Configuration system failed to initialize",
-          new PlatformNotSupportedException("Operation is not supported on this platform."))),
-      Is.True);
+          new PlatformNotSupportedException("Operation is not supported on this platform."))));
 
   /// <summary>
   /// Android is detected from the file system, not by starting <c>getprop</c> from <c>PATH</c>:
   /// that spawned a process at type initialisation on every Unix host, and let the first match on
   /// the path decide the answer.
   /// </summary>
-  [Test]
-  [Platform("Linux,MacOsX")]
-  [NonParallelizable]
+  [PlatformFact(TestPlatforms.Linux | TestPlatforms.MacOS)]
   public void AndroidDetectionDoesNotRunGetpropFromThePath()
   {
     using AutoTempFolder folder = new();
@@ -309,8 +309,8 @@ public class SystemInfoTest
     using AutoTempEnvironmentVariable path = new("PATH",
       folder.Path + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"));
 
-    Assert.That(IsAndroidCore(), Is.False);
-    Assert.That(File.Exists(marker), Is.False, "getprop was started from PATH");
+    Assert.False(IsAndroidCore());
+    Assert.False(File.Exists(marker), "getprop was started from PATH");
   }
 
   private static bool IsAndroidCore()
@@ -332,22 +332,20 @@ public class SystemInfoTest
   private const string FlagField = "_configurationSystemUnavailable";
 
   /// <summary>The compiler names the parameter after the expression passed as the value.</summary>
-  [Test]
+  [Fact]
   public void TheParameterIsNamedAfterTheExpression()
   {
     int maxSize = -1;
 
     ArgumentOutOfRangeException exception = SystemInfo.CreateArgumentOutOfRangeException(maxSize, "message");
 
-    Assert.That(exception.ParamName, Is.EqualTo("maxSize"));
-    Assert.That(exception.ActualValue, Is.EqualTo(-1));
-    Assert.That(exception.Message, Does.StartWith("message"));
+    Assert.Equal("maxSize", exception.ParamName);
+    Assert.Equal(-1, exception.ActualValue);
+    Assert.StartsWith("message", exception.Message, StringComparison.Ordinal);
   }
 
   /// <summary>A setter passes <c>value</c>, the name the runtime gives a setter's parameter.</summary>
-  [Test]
+  [Fact]
   public void ASetterNamesTheParameterValue()
-    => Assert.That(() => new log4net.Appender.TelnetAppender().SendQueueSize = 0,
-      Throws.TypeOf<ArgumentOutOfRangeException>()
-        .With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("value"));
+    => Assert.Throws<ArgumentOutOfRangeException>("value", () => new log4net.Appender.TelnetAppender().SendQueueSize = 0);
 }

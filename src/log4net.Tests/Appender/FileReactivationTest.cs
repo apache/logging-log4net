@@ -28,7 +28,7 @@ using log4net.Appender;
 using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
@@ -39,21 +39,18 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// A file name with an environment variable, and a second <c>ActivateOptions</c> (#379).
 /// </summary>
-[TestFixture]
-[NonParallelizable]
-public sealed class FileReactivationTest
+public sealed class FileReactivationTest : IDisposable
 {
   private const string Variable = "LOG4NET_TEST_379";
 
   /// <summary>Clears the variable the tests set.</summary>
-  [TearDown]
-  public void ClearVariable() => Environment.SetEnvironmentVariable(Variable, null);
+  public void Dispose() => Environment.SetEnvironmentVariable(Variable, null);
 
   /// <summary>
   /// The roll used to look for the unexpanded name, found nothing and reopened the live file
   /// truncated, so every roll lost the log.
   /// </summary>
-  [Test]
+  [Fact]
   public void RollingKeepsEveryEventWithAVariableInTheFileName()
   {
     using AutoTempFolder folder = new();
@@ -77,17 +74,18 @@ public sealed class FileReactivationTest
 
     string[] names = [.. Directory.GetFiles(folder.Path).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal)!];
     string all = string.Concat(Directory.GetFiles(folder.Path).Select(File.ReadAllText));
-    Assert.That(names, Does.Contain("audit-web01.log").And.Contain("audit-web01.log.1"));
-    Assert.That(names, Has.None.Contains("%"));
+    Assert.Contains("audit-web01.log", names);
+    Assert.Contains("audit-web01.log.1", names);
+    Assert.DoesNotContain(names, m => m.IndexOf("%", StringComparison.Ordinal) >= 0);
     for (int i = 0; i < 10; i++)
     {
-      Assert.That(all, Does.Contain($"event {i} of the audit log"));
+      Assert.Contains($"event {i} of the audit log", all, StringComparison.Ordinal);
     }
-    Assert.That(errors.Messages, Is.Empty);
+    Assert.Empty(errors.Messages);
   }
 
   /// <summary>A variable whose value holds another one names the same file for rolling and writing.</summary>
-  [Test]
+  [Fact]
   public void RollingKeepsEveryEventWithANestedVariable()
   {
     using AutoTempFolder folder = new();
@@ -118,12 +116,12 @@ public sealed class FileReactivationTest
     string all = string.Concat(Directory.GetFiles(folder.Path).Select(File.ReadAllText));
     for (int i = 0; i < 8; i++)
     {
-      Assert.That(all, Does.Contain($"nested event {i}"));
+      Assert.Contains($"nested event {i}", all, StringComparison.Ordinal);
     }
   }
 
   /// <summary>A variable that expands to a rooted path stays rooted.</summary>
-  [Test]
+  [Fact]
   public void VariableExpandingToARootedPathIsNotPutUnderTheBaseDirectory()
   {
     using AutoTempFolder folder = new();
@@ -135,12 +133,12 @@ public sealed class FileReactivationTest
     appender.DoAppend(CreateEvent("rooted"));
     appender.Close();
 
-    Assert.That(file, Is.EqualTo(Path.Combine(folder.Path, "app.log")));
-    Assert.That(File.ReadAllText(Path.Combine(folder.Path, "app.log")), Does.Contain("rooted"));
+    Assert.Equal(Path.Combine(folder.Path, "app.log"), file);
+    Assert.Contains("rooted", File.ReadAllText(Path.Combine(folder.Path, "app.log")), StringComparison.Ordinal);
   }
 
   /// <summary>Each activation used to take the opened name as the base and add the suffix again.</summary>
-  [Test]
+  [Fact]
   public void SecondActivationKeepsTheRollingFileName()
   {
     using AutoTempFolder folder = new();
@@ -160,9 +158,10 @@ public sealed class FileReactivationTest
     appender.Close();
 
     string[] names = [.. Directory.GetFiles(folder.Path).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal)!];
-    Assert.That(names, Is.EqualTo(new[] { "r.log.0" }));
-    Assert.That(File.ReadAllText(Path.Combine(folder.Path, "r.log.0")),
-      Does.Contain("activation 0").And.Contain("activation 2"));
+    Assert.Equal(new[] { "r.log.0" }, names);
+    string content = File.ReadAllText(Path.Combine(folder.Path, "r.log.0"));
+    Assert.Contains("activation 0", content, StringComparison.Ordinal);
+    Assert.Contains("activation 2", content, StringComparison.Ordinal);
   }
 
   /// <summary>
@@ -170,14 +169,13 @@ public sealed class FileReactivationTest
   /// new file was not kept out; InterProcessLock also reported a programming error.
   /// </summary>
   /// <param name="lockingModel">The locking model, by name.</param>
-  [TestCase("MinimalLock")]
-  [TestCase("InterProcessLock")]
+  [Theory]
+  [InlineData("MinimalLock")]
+  [InlineData("InterProcessLock")]
   public void SecondActivationMovesTheLockMutexToTheNewFile(string lockingModel)
   {
-    if (lockingModel == "MinimalLock" && RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-    {
-      Assert.Ignore("MinimalLock takes no mutex on Windows");
-    }
+    Assert.SkipWhen(lockingModel == "MinimalLock" && RuntimeInformation.IsOSPlatform(OSPlatform.Windows),
+      "MinimalLock takes no mutex on Windows");
     using AutoTempFolder folder = new();
     string first = Path.Combine(folder.Path, "a.log");
     string second = Path.Combine(folder.Path, "b.log");
@@ -195,18 +193,18 @@ public sealed class FileReactivationTest
       appender.Close();
     });
 
-    Assert.That(created.Select(m => m.Name).ToArray(), Is.EqualTo(new[]
+    Assert.Equal(new[]
     {
       MutexName(first, string.Empty),
       MutexName(second, string.Empty)
-    }));
-    Assert.That(created[0].Mutex.SafeWaitHandle.IsClosed, Is.True, "the old file's mutex is released");
-    Assert.That(((RecordingErrorHandler)appender.ErrorHandler).Messages, Is.Empty);
-    Assert.That(File.ReadAllText(second), Does.Contain("second file"));
+    }, created.Select(m => m.Name).ToArray());
+    Assert.True(created[0].Mutex.SafeWaitHandle.IsClosed, "the old file's mutex is released");
+    Assert.Empty(((RecordingErrorHandler)appender.ErrorHandler).Messages);
+    Assert.Contains("second file", File.ReadAllText(second), StringComparison.Ordinal);
   }
 
   /// <summary>Each activation created a new rolling mutex and left the old one open.</summary>
-  [Test]
+  [Fact]
   public void SecondActivationReusesOrReplacesTheRollingMutex()
   {
     using AutoTempFolder folder = new();
@@ -229,16 +227,16 @@ public sealed class FileReactivationTest
     });
 
     string[] rolling = [.. created.Select(m => m.Name).Where(n => n.EndsWith("_rolling", StringComparison.Ordinal))];
-    Assert.That(rolling, Is.EqualTo(new[]
+    Assert.Equal(new[]
     {
       MutexName(first, "_rolling"),
       MutexName(second, "_rolling")
-    }));
-    Assert.That(created.First(m => m.Name == rolling[0]).Mutex.SafeWaitHandle.IsClosed, Is.True);
+    }, rolling);
+    Assert.True(created.First(m => m.Name == rolling[0]).Mutex.SafeWaitHandle.IsClosed);
   }
 
   /// <summary>A date roll after an activation with another file renames that file, not the old one.</summary>
-  [Test]
+  [Fact]
   public void DateRollAfterSecondActivationNamesTheNewFile()
   {
     using AutoTempFolder folder = new();
@@ -261,16 +259,15 @@ public sealed class FileReactivationTest
     appender.Close();
 
     string[] names = [.. Directory.GetFiles(folder.Path).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal)!];
-    Assert.That(names, Is.EqualTo(new[] { "r.log", "s.log", "s.log.2026-10-04" }));
-    Assert.That(File.ReadAllText(Path.Combine(folder.Path, "s.log.2026-10-04")), Does.Contain("s first day"));
+    Assert.Equal(new[] { "r.log", "s.log", "s.log.2026-10-04" }, names);
+    Assert.Contains("s first day", File.ReadAllText(Path.Combine(folder.Path, "s.log.2026-10-04")), StringComparison.Ordinal);
   }
 
   /// <summary>
   /// The roll of a second activation used to meet the file of the first still open, which Windows
   /// refuses to rename.
   /// </summary>
-  [Test]
-  [Platform("Win")]
+  [PlatformFact(TestPlatforms.Windows)]
   public void SecondActivationRollsTheFileOfTheFirst()
   {
     using AutoTempFolder folder = new();
@@ -288,8 +285,10 @@ public sealed class FileReactivationTest
     appender.DoAppend(CreateEvent("second activation"));
     appender.Close();
 
-    Assert.That(File.ReadAllText(file + ".1"), Does.Contain("first activation"));
-    Assert.That(File.ReadAllText(file), Does.Contain("second activation").And.Not.Contain("first activation"));
+    Assert.Contains("first activation", File.ReadAllText(file + ".1"), StringComparison.Ordinal);
+    string content = File.ReadAllText(file);
+    Assert.Contains("second activation", content, StringComparison.Ordinal);
+    Assert.DoesNotContain("first activation", content, StringComparison.Ordinal);
   }
 
   private static string MutexName(string path, string suffix)

@@ -1,20 +1,22 @@
 <Project>
-  <!-- Shared by log4net.Tests.Net40 and log4net.Tests.Net45: the tests of log4net.Tests, run on net462
+  <!-- Shared by log4net.Tests.Net40, .Net45 and .Net462: the tests of log4net.Tests, run on net472
        against the log4net assembly compiled for $(Log4NetTargetFramework). The solution builds log4net first. -->
   <PropertyGroup>
-    <TargetFramework>net462</TargetFramework>
-    <!-- net462 test assemblies can only be executed on Windows, see log4net.Tests.csproj -->
+    <TargetFramework>net472</TargetFramework>
+    <!-- .NET Framework test assemblies can only be executed on Windows, see log4net.Tests.csproj -->
     <IsTestProject Condition="'$(OS)' == 'Windows_NT'">true</IsTestProject>
     <!-- The configurations in the tests name their types with this assembly name. -->
     <AssemblyName>log4net.Tests</AssemblyName>
     <RootNamespace>log4net.Tests</RootNamespace>
-    <OutputType>Library</OutputType>
+    <OutputType>Exe</OutputType>
     <OutputPath>bin\$(Configuration)</OutputPath>
     <Configurations>Debug;Release</Configurations>
     <Platforms>AnyCPU</Platforms>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <DefineConstants>TRACE;DEBUG;$(DefineConstants)</DefineConstants>
     <NoWarn>$(NoWarn);CS1701;CS8032</NoWarn>
+    <!-- The tests block on purpose to control the order of threads, and never run in parallel. -->
+    <NoWarn>$(NoWarn);xUnit1030;xUnit1031;xUnit1051</NoWarn>
     <VSTestLogger>quackers</VSTestLogger>
     <AppConfig>$(MSBuildThisFileDirectory)App.config</AppConfig>
     <Log4NetOutputPath>$(MSBuildThisFileDirectory)..\..\build\$(Configuration)\$(Log4NetTargetFramework)\</Log4NetOutputPath>
@@ -38,10 +40,11 @@
     <Reference Include="System.Web" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="NUnit" Version="$(NUnitPackageVersion)" />
-    <PackageReference Include="NUnit.Analyzers" Version="$(NUnitAnalyzersPackageVersion)" />
-    <PackageReference Include="NUnit3TestAdapter" Version="$(NUnit3TestAdapterPackageVersion)" />
+    <PackageReference Include="xunit.v3.mtp-off" Version="$(XunitPackageVersion)" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="$(XunitRunnerVisualStudioPackageVersion)" />
     <PackageReference Include="PeanutButter.Utils" Version="$(PeanutButterUtilsPackageVersion)" />
     <PackageReference Include="Quackers.TestLogger" Version="$(QuackersTestLoggerPackageVersion)" />
+    <PackageReference Include="System.Memory" Version="$(SystemMemoryPackageVersion)" />
+    <PackageReference Include="System.ValueTuple" Version="$(SystemValueTuplePackageVersion)" />
   </ItemGroup>
 </Project>

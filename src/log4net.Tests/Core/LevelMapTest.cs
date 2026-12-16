@@ -21,58 +21,55 @@ using System;
 
 using log4net.Core;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Core;
 
 /// <summary>
 /// Used for internal unit testing the <see cref="LevelMap"/> class.
 /// </summary>
-[TestFixture]
 public sealed class LevelMapTest
 {
   /// <summary>
   /// Tests the creation of a <see cref="LevelMap"/> and calling its <see cref="LevelMap.Clear"/> method
   /// </summary>
-  [Test]
+  [Fact]
   public void LevelMapCreateClear()
   {
     LevelMap map = new();
     LevelCollection allLevels = map.AllLevels;
-    Assert.That(allLevels, Is.Empty);
-    Assert.That(map["nonexistent"], Is.Null);
+    Assert.Empty(allLevels);
+    Assert.Null(map["nonexistent"]);
 
     map.Add("level1234", 1234, "displayName");
     allLevels = map.AllLevels;
-    Assert.That(allLevels, Has.Count.EqualTo(1));
-    Assert.That(allLevels[0].Name, Is.EqualTo("level1234"));
-    Assert.That(allLevels[0].DisplayName, Is.EqualTo("displayName"));
-    Assert.That(allLevels[0].Value, Is.EqualTo(1234));
+    Assert.Single(allLevels);
+    Assert.Equal("level1234", allLevels[0].Name);
+    Assert.Equal("displayName", allLevels[0].DisplayName);
+    Assert.Equal(1234, allLevels[0].Value);
     Level? level1234 = map["level1234"];
-    Assert.That(level1234, Is.Not.Null);
-    Assert.That(allLevels[0], Is.SameAs(level1234));
+    Assert.NotNull(level1234);
+    Assert.Same(level1234, allLevels[0]);
 
     Level lookupLevel = map.LookupWithDefault(level1234!);
-    Assert.That(lookupLevel, Is.SameAs(level1234));
+    Assert.Same(level1234, lookupLevel);
 
     Level otherLevel = new(5678, "level5678", "display");
     lookupLevel = map.LookupWithDefault(otherLevel);
-    Assert.That(lookupLevel, Is.SameAs(otherLevel));
-    Assert.That(map["LEVEL5678"], Is.SameAs(otherLevel));
+    Assert.Same(otherLevel, lookupLevel);
+    Assert.Same(otherLevel, map["LEVEL5678"]);
 
     map.Clear();
     allLevels = map.AllLevels;
-    Assert.That(allLevels, Is.Empty);
-    Assert.That(map["level1234"], Is.Null);
-    Assert.That(map["LEVEL5678"], Is.Null);
+    Assert.Empty(allLevels);
+    Assert.Null(map["level1234"]);
+    Assert.Null(map["LEVEL5678"]);
   }
 
   /// <summary>
   /// The name is a string, so a call that still passes it twice would compile with the arguments shifted.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnEmptyLevelNameNamesItsParameter()
-    => Assert.That(() => new LevelMap().Add(string.Empty, 1, null),
-      Throws.TypeOf<ArgumentOutOfRangeException>()
-        .With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("name"));
+    => Assert.Throws<ArgumentOutOfRangeException>("name", () => new LevelMap().Add(string.Empty, 1, null));
 }

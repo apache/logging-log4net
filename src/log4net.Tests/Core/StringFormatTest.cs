@@ -27,19 +27,18 @@ using log4net.Repository;
 using log4net.Util;
 using log4net.Tests.Appender;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Core;
 
-[TestFixture]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2201:Do not raise reserved exception types")]
-public class StringFormatTest
+public sealed class StringFormatTest : IDisposable
 {
   private CultureInfo? _currentCulture;
   private CultureInfo? _currentUiCulture;
 
-  [SetUp]
-  public void SetUp()
+  /// <summary>Prepares each test.</summary>
+  public StringFormatTest()
   {
     // set correct thread culture
     _currentCulture = System.Threading.Thread.CurrentThread.CurrentCulture;
@@ -47,15 +46,15 @@ public class StringFormatTest
     System.Threading.Thread.CurrentThread.CurrentCulture = System.Threading.Thread.CurrentThread.CurrentUICulture = CultureInfo.InvariantCulture;
   }
 
-  [TearDown]
-  public void TearDown()
+  /// <summary>Cleans up after each test.</summary>
+  public void Dispose()
   {
     // restore previous culture
     System.Threading.Thread.CurrentThread.CurrentCulture = _currentCulture!;
     System.Threading.Thread.CurrentThread.CurrentUICulture = _currentUiCulture!;
   }
 
-  [Test]
+  [Fact]
   public void TestFormatString()
   {
     var stringAppender = new StringAppender
@@ -70,87 +69,95 @@ public class StringFormatTest
 
     // ***
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("TestMessage"), "Test simple INFO event");
+    // Test simple INFO event
+    Assert.Equal("TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.DebugFormat("Before {0} After", "Middle");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Before Middle After"), "Test simple formatted DEBUG event");
+    // Test simple formatted DEBUG event
+    Assert.Equal("Before Middle After", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat("Before {0} After", "Middle");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Before Middle After"), "Test simple formatted INFO event");
+    // Test simple formatted INFO event
+    Assert.Equal("Before Middle After", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat("Before {0} After", "Middle");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Before Middle After"), "Test simple formatted WARN event");
+    // Test simple formatted WARN event
+    Assert.Equal("Before Middle After", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat("Before {0} After", "Middle");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Before Middle After"), "Test simple formatted ERROR event");
+    // Test simple formatted ERROR event
+    Assert.Equal("Before Middle After", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat("Before {0} After", "Middle");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Before Middle After"), "Test simple formatted FATAL event");
+    // Test simple formatted FATAL event
+    Assert.Equal("Before Middle After", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.InfoFormat("Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Before Middle After End"), "Test simple formatted INFO event 2");
+    // Test simple formatted INFO event 2
+    Assert.Equal("Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     // Provoked on purpose, so keep it off the console.
     LogLog.ExecuteWithoutEmittingInternalMessages(() =>
       log1.InfoFormat("IGNORE THIS WARNING - EXCEPTION EXPECTED Before {0} After {1} {2}", "Middle", "End"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(StringFormatError), "Test formatting error");
+    // Test formatting error
+    Assert.Equal(StringFormatError, stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Debug(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Debug(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("System.Exception: Exception message" + Environment.NewLine));
+    Assert.Equal("System.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("One null"));
+    Assert.Equal("One null", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Two nulls"));
+    Assert.Equal("Two nulls", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Three nulls here"));
+    Assert.Equal("Three nulls here", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Four nulls this time"));
+    Assert.Equal("Four nulls this time", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.InfoFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Null param array"));
+    Assert.Equal("Null param array", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.InfoFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Null param array with "));
+    Assert.Equal("Null param array with ", stringAppender.GetString());
     stringAppender.Reset();
   }
 
   private const string StringFormatError = "<log4net.Error>Exception during StringFormat: Index (zero based) must be greater than or equal to zero and less than the size of the argument list. <format>IGNORE THIS WARNING - EXCEPTION EXPECTED Before {0} After {1} {2}</format><args>{Middle, End}</args></log4net.Error>";
 
-  [Test]
+  [Fact]
   public void TestLogFormatApi_Debug()
   {
     var stringAppender = new StringAppender
@@ -165,87 +172,96 @@ public class StringFormatTest
 
     // ***
     log1.Debug("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:TestMessage"), "Test simple DEBUG event 1");
+    // Test simple DEBUG event 1
+    Assert.Equal("DEBUG:TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Debug("TestMessage", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:TestMessage"), "Test simple DEBUG event 2");
+    // Test simple DEBUG event 2
+    Assert.Equal("DEBUG:TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Debug("TestMessage", new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:TestMessageSystem.Exception: Exception message" + Environment.NewLine), "Test simple DEBUG event 3");
+    // Test simple DEBUG event 3
+    Assert.Equal("DEBUG:TestMessageSystem.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.DebugFormat("a{0}", "1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:a1"), "Test formatted DEBUG event with 1 parm");
+    // Test formatted DEBUG event with 1 parm
+    Assert.Equal("DEBUG:a1", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.DebugFormat("a{0}b{1}", "1", "2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:a1b2"), "Test formatted DEBUG event with 2 parm");
+    // Test formatted DEBUG event with 2 parm
+    Assert.Equal("DEBUG:a1b2", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.DebugFormat("a{0}b{1}c{2}", "1", "2", "3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:a1b2c3"), "Test formatted DEBUG event with 3 parm");
+    // Test formatted DEBUG event with 3 parm
+    Assert.Equal("DEBUG:a1b2c3", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.DebugFormat("a{0}b{1}c{2}d{3}e{4}f", "Q", "W", "E", "R", "T", "Y");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:aQbWcEdReTf"), "Test formatted DEBUG event with 5 parms (only 4 used)");
+    // Test formatted DEBUG event with 5 parms (only 4 used)
+    Assert.Equal("DEBUG:aQbWcEdReTf", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.DebugFormat(null, "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:Before Middle After End"), "Test formatting with null provider");
+    // Test formatting with null provider
+    Assert.Equal("DEBUG:Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.DebugFormat(new CultureInfo("en"), "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:Before Middle After End"), "Test formatting with 'en' provider");
+    // Test formatting with 'en' provider
+    Assert.Equal("DEBUG:Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Debug(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:"));
+    Assert.Equal("DEBUG:", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Debug(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:System.Exception: Exception message" + Environment.NewLine));
+    Assert.Equal("DEBUG:System.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     log1.DebugFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:One null"));
+    Assert.Equal("DEBUG:One null", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.DebugFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:Two nulls"));
+    Assert.Equal("DEBUG:Two nulls", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.DebugFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:Three nulls here"));
+    Assert.Equal("DEBUG:Three nulls here", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.DebugFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:Four nulls this time"));
+    Assert.Equal("DEBUG:Four nulls this time", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.DebugFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:Null param array"));
+    Assert.Equal("DEBUG:Null param array", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.DebugFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("DEBUG:Null param array with "));
+    Assert.Equal("DEBUG:Null param array with ", stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogFormatApi_NoDebug()
   {
     var stringAppender = new StringAppender
@@ -261,87 +277,96 @@ public class StringFormatTest
 
     // ***
     log1.Debug("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple DEBUG event 1");
+    // Test simple DEBUG event 1
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Debug("TestMessage", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple DEBUG event 2");
+    // Test simple DEBUG event 2
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Debug("TestMessage", new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple DEBUG event 3");
+    // Test simple DEBUG event 3
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.DebugFormat("a{0}", "1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted DEBUG event with 1 parm");
+    // Test formatted DEBUG event with 1 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.DebugFormat("a{0}b{1}", "1", "2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted DEBUG event with 2 parm");
+    // Test formatted DEBUG event with 2 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.DebugFormat("a{0}b{1}c{2}", "1", "2", "3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted DEBUG event with 3 parm");
+    // Test formatted DEBUG event with 3 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.DebugFormat("a{0}b{1}c{2}d{3}e{4}f", "Q", "W", "E", "R", "T", "Y");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted DEBUG event with 5 parms (only 4 used)");
+    // Test formatted DEBUG event with 5 parms (only 4 used)
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.DebugFormat(null, "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatting with null provider");
+    // Test formatting with null provider
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.DebugFormat(new CultureInfo("en"), "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatting with 'en' provider");
+    // Test formatting with 'en' provider
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Debug(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Debug(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.DebugFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.DebugFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.DebugFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.DebugFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.DebugFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.DebugFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogFormatApi_Info()
   {
     var stringAppender = new StringAppender
@@ -356,87 +381,96 @@ public class StringFormatTest
 
     // ***
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:TestMessage"), "Test simple INFO event 1");
+    // Test simple INFO event 1
+    Assert.Equal("INFO:TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Info("TestMessage", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:TestMessage"), "Test simple INFO event 2");
+    // Test simple INFO event 2
+    Assert.Equal("INFO:TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Info("TestMessage", new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:TestMessageSystem.Exception: Exception message" + Environment.NewLine), "Test simple INFO event 3");
+    // Test simple INFO event 3
+    Assert.Equal("INFO:TestMessageSystem.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat("a{0}", "1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:a1"), "Test formatted INFO event with 1 parm");
+    // Test formatted INFO event with 1 parm
+    Assert.Equal("INFO:a1", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat("a{0}b{1}", "1", "2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:a1b2"), "Test formatted INFO event with 2 parm");
+    // Test formatted INFO event with 2 parm
+    Assert.Equal("INFO:a1b2", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat("a{0}b{1}c{2}", "1", "2", "3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:a1b2c3"), "Test formatted INFO event with 3 parm");
+    // Test formatted INFO event with 3 parm
+    Assert.Equal("INFO:a1b2c3", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.InfoFormat("a{0}b{1}c{2}d{3}e{4}f", "Q", "W", "E", "R", "T", "Y");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:aQbWcEdReTf"), "Test formatted INFO event with 5 parms (only 4 used)");
+    // Test formatted INFO event with 5 parms (only 4 used)
+    Assert.Equal("INFO:aQbWcEdReTf", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat(null, "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:Before Middle After End"), "Test formatting with null provider");
+    // Test formatting with null provider
+    Assert.Equal("INFO:Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat(new CultureInfo("en"), "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:Before Middle After End"), "Test formatting with 'en' provider");
+    // Test formatting with 'en' provider
+    Assert.Equal("INFO:Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Info(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:"));
+    Assert.Equal("INFO:", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:System.Exception: Exception message" + Environment.NewLine));
+    Assert.Equal("INFO:System.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:One null"));
+    Assert.Equal("INFO:One null", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:Two nulls"));
+    Assert.Equal("INFO:Two nulls", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:Three nulls here"));
+    Assert.Equal("INFO:Three nulls here", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:Four nulls this time"));
+    Assert.Equal("INFO:Four nulls this time", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.InfoFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:Null param array"));
+    Assert.Equal("INFO:Null param array", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.InfoFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("INFO:Null param array with "));
+    Assert.Equal("INFO:Null param array with ", stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogFormatApi_NoInfo()
   {
     var stringAppender = new StringAppender
@@ -452,87 +486,96 @@ public class StringFormatTest
 
     // ***
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple INFO event 1");
+    // Test simple INFO event 1
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Info("TestMessage", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple INFO event 2");
+    // Test simple INFO event 2
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Info("TestMessage", new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple INFO event 3");
+    // Test simple INFO event 3
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat("a{0}", "1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted INFO event with 1 parm");
+    // Test formatted INFO event with 1 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat("a{0}b{1}", "1", "2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted INFO event with 2 parm");
+    // Test formatted INFO event with 2 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat("a{0}b{1}c{2}", "1", "2", "3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted INFO event with 3 parm");
+    // Test formatted INFO event with 3 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.InfoFormat("a{0}b{1}c{2}d{3}e{4}f", "Q", "W", "E", "R", "T", "Y");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted INFO event with 5 parms (only 4 used)");
+    // Test formatted INFO event with 5 parms (only 4 used)
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat(null, "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatting with null provider");
+    // Test formatting with null provider
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.InfoFormat(new CultureInfo("en"), "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatting with 'en' provider");
+    // Test formatting with 'en' provider
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Info(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.InfoFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.InfoFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.InfoFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogFormatApi_Warn()
   {
     var stringAppender = new StringAppender
@@ -547,87 +590,96 @@ public class StringFormatTest
 
     // ***
     log1.Warn("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:TestMessage"), "Test simple WARN event 1");
+    // Test simple WARN event 1
+    Assert.Equal("WARN:TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Warn("TestMessage", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:TestMessage"), "Test simple WARN event 2");
+    // Test simple WARN event 2
+    Assert.Equal("WARN:TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Warn("TestMessage", new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:TestMessageSystem.Exception: Exception message" + Environment.NewLine), "Test simple WARN event 3");
+    // Test simple WARN event 3
+    Assert.Equal("WARN:TestMessageSystem.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat("a{0}", "1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:a1"), "Test formatted WARN event with 1 parm");
+    // Test formatted WARN event with 1 parm
+    Assert.Equal("WARN:a1", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat("a{0}b{1}", "1", "2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:a1b2"), "Test formatted WARN event with 2 parm");
+    // Test formatted WARN event with 2 parm
+    Assert.Equal("WARN:a1b2", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat("a{0}b{1}c{2}", "1", "2", "3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:a1b2c3"), "Test formatted WARN event with 3 parm");
+    // Test formatted WARN event with 3 parm
+    Assert.Equal("WARN:a1b2c3", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.WarnFormat("a{0}b{1}c{2}d{3}e{4}f", "Q", "W", "E", "R", "T", "Y");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:aQbWcEdReTf"), "Test formatted WARN event with 5 parms (only 4 used)");
+    // Test formatted WARN event with 5 parms (only 4 used)
+    Assert.Equal("WARN:aQbWcEdReTf", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat(null, "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:Before Middle After End"), "Test formatting with null provider");
+    // Test formatting with null provider
+    Assert.Equal("WARN:Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat(new CultureInfo("en"), "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:Before Middle After End"), "Test formatting with 'en' provider");
+    // Test formatting with 'en' provider
+    Assert.Equal("WARN:Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Warn(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:"));
+    Assert.Equal("WARN:", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Warn(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:System.Exception: Exception message" + Environment.NewLine));
+    Assert.Equal("WARN:System.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     log1.WarnFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:One null"));
+    Assert.Equal("WARN:One null", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.WarnFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:Two nulls"));
+    Assert.Equal("WARN:Two nulls", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.WarnFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:Three nulls here"));
+    Assert.Equal("WARN:Three nulls here", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.WarnFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:Four nulls this time"));
+    Assert.Equal("WARN:Four nulls this time", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.WarnFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:Null param array"));
+    Assert.Equal("WARN:Null param array", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.WarnFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("WARN:Null param array with "));
+    Assert.Equal("WARN:Null param array with ", stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogFormatApi_NoWarn()
   {
     var stringAppender = new StringAppender
@@ -643,87 +695,96 @@ public class StringFormatTest
 
     // ***
     log1.Warn("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple WARN event 1");
+    // Test simple WARN event 1
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Warn("TestMessage", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple WARN event 2");
+    // Test simple WARN event 2
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Warn("TestMessage", new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple WARN event 3");
+    // Test simple WARN event 3
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat("a{0}", "1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted WARN event with 1 parm");
+    // Test formatted WARN event with 1 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat("a{0}b{1}", "1", "2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted WARN event with 2 parm");
+    // Test formatted WARN event with 2 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat("a{0}b{1}c{2}", "1", "2", "3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted WARN event with 3 parm");
+    // Test formatted WARN event with 3 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.WarnFormat("a{0}b{1}c{2}d{3}e{4}f", "Q", "W", "E", "R", "T", "Y");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted WARN event with 5 parms (only 4 used)");
+    // Test formatted WARN event with 5 parms (only 4 used)
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat(null, "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatting with null provider");
+    // Test formatting with null provider
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.WarnFormat(new CultureInfo("en"), "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatting with 'en' provider");
+    // Test formatting with 'en' provider
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Warn(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Warn(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.WarnFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.WarnFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.WarnFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.WarnFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.WarnFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.WarnFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogFormatApi_Error()
   {
     var stringAppender = new StringAppender
@@ -738,87 +799,96 @@ public class StringFormatTest
 
     // ***
     log1.Error("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:TestMessage"), "Test simple ERROR event 1");
+    // Test simple ERROR event 1
+    Assert.Equal("ERROR:TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Error("TestMessage", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:TestMessage"), "Test simple ERROR event 2");
+    // Test simple ERROR event 2
+    Assert.Equal("ERROR:TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Error("TestMessage", new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:TestMessageSystem.Exception: Exception message" + Environment.NewLine), "Test simple ERROR event 3");
+    // Test simple ERROR event 3
+    Assert.Equal("ERROR:TestMessageSystem.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat("a{0}", "1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:a1"), "Test formatted ERROR event with 1 parm");
+    // Test formatted ERROR event with 1 parm
+    Assert.Equal("ERROR:a1", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat("a{0}b{1}", "1", "2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:a1b2"), "Test formatted ERROR event with 2 parm");
+    // Test formatted ERROR event with 2 parm
+    Assert.Equal("ERROR:a1b2", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat("a{0}b{1}c{2}", "1", "2", "3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:a1b2c3"), "Test formatted ERROR event with 3 parm");
+    // Test formatted ERROR event with 3 parm
+    Assert.Equal("ERROR:a1b2c3", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.ErrorFormat("a{0}b{1}c{2}d{3}e{4}f", "Q", "W", "E", "R", "T", "Y");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:aQbWcEdReTf"), "Test formatted ERROR event with 5 parms (only 4 used)");
+    // Test formatted ERROR event with 5 parms (only 4 used)
+    Assert.Equal("ERROR:aQbWcEdReTf", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat(null, "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:Before Middle After End"), "Test formatting with null provider");
+    // Test formatting with null provider
+    Assert.Equal("ERROR:Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat(new CultureInfo("en"), "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:Before Middle After End"), "Test formatting with 'en' provider");
+    // Test formatting with 'en' provider
+    Assert.Equal("ERROR:Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Error(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:"));
+    Assert.Equal("ERROR:", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Error(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:System.Exception: Exception message" + Environment.NewLine));
+    Assert.Equal("ERROR:System.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     log1.ErrorFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:One null"));
+    Assert.Equal("ERROR:One null", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.ErrorFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:Two nulls"));
+    Assert.Equal("ERROR:Two nulls", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.ErrorFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:Three nulls here"));
+    Assert.Equal("ERROR:Three nulls here", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.ErrorFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:Four nulls this time"));
+    Assert.Equal("ERROR:Four nulls this time", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.ErrorFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:Null param array"));
+    Assert.Equal("ERROR:Null param array", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.ErrorFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("ERROR:Null param array with "));
+    Assert.Equal("ERROR:Null param array with ", stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogFormatApi_NoError()
   {
     var stringAppender = new StringAppender
@@ -834,87 +904,96 @@ public class StringFormatTest
 
     // ***
     log1.Error("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple ERROR event 1");
+    // Test simple ERROR event 1
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Error("TestMessage", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple ERROR event 2");
+    // Test simple ERROR event 2
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Error("TestMessage", new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple ERROR event 3");
+    // Test simple ERROR event 3
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat("a{0}", "1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted ERROR event with 1 parm");
+    // Test formatted ERROR event with 1 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat("a{0}b{1}", "1", "2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted ERROR event with 2 parm");
+    // Test formatted ERROR event with 2 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat("a{0}b{1}c{2}", "1", "2", "3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted ERROR event with 3 parm");
+    // Test formatted ERROR event with 3 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.ErrorFormat("a{0}b{1}c{2}d{3}e{4}f", "Q", "W", "E", "R", "T", "Y");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted ERROR event with 5 parms (only 4 used)");
+    // Test formatted ERROR event with 5 parms (only 4 used)
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat(null, "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatting with null provider");
+    // Test formatting with null provider
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.ErrorFormat(new CultureInfo("en"), "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatting with 'en' provider");
+    // Test formatting with 'en' provider
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Error(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Error(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.ErrorFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.ErrorFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.ErrorFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.ErrorFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.ErrorFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.ErrorFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogFormatApi_Fatal()
   {
     var stringAppender = new StringAppender
@@ -929,87 +1008,96 @@ public class StringFormatTest
 
     // ***
     log1.Fatal("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:TestMessage"), "Test simple FATAL event 1");
+    // Test simple FATAL event 1
+    Assert.Equal("FATAL:TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Fatal("TestMessage", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:TestMessage"), "Test simple FATAL event 2");
+    // Test simple FATAL event 2
+    Assert.Equal("FATAL:TestMessage", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Fatal("TestMessage", new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:TestMessageSystem.Exception: Exception message" + Environment.NewLine), "Test simple FATAL event 3");
+    // Test simple FATAL event 3
+    Assert.Equal("FATAL:TestMessageSystem.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat("a{0}", "1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:a1"), "Test formatted FATAL event with 1 parm");
+    // Test formatted FATAL event with 1 parm
+    Assert.Equal("FATAL:a1", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat("a{0}b{1}", "1", "2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:a1b2"), "Test formatted FATAL event with 2 parm");
+    // Test formatted FATAL event with 2 parm
+    Assert.Equal("FATAL:a1b2", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat("a{0}b{1}c{2}", "1", "2", "3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:a1b2c3"), "Test formatted FATAL event with 3 parm");
+    // Test formatted FATAL event with 3 parm
+    Assert.Equal("FATAL:a1b2c3", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.FatalFormat("a{0}b{1}c{2}d{3}e{4}f", "Q", "W", "E", "R", "T", "Y");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:aQbWcEdReTf"), "Test formatted FATAL event with 5 parms (only 4 used)");
+    // Test formatted FATAL event with 5 parms (only 4 used)
+    Assert.Equal("FATAL:aQbWcEdReTf", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat(null, "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:Before Middle After End"), "Test formatting with null provider");
+    // Test formatting with null provider
+    Assert.Equal("FATAL:Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat(new CultureInfo("en"), "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:Before Middle After End"), "Test formatting with 'en' provider");
+    // Test formatting with 'en' provider
+    Assert.Equal("FATAL:Before Middle After End", stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Fatal(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:"));
+    Assert.Equal("FATAL:", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Fatal(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:System.Exception: Exception message" + Environment.NewLine));
+    Assert.Equal("FATAL:System.Exception: Exception message" + Environment.NewLine, stringAppender.GetString());
     stringAppender.Reset();
 
     log1.FatalFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:One null"));
+    Assert.Equal("FATAL:One null", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.FatalFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:Two nulls"));
+    Assert.Equal("FATAL:Two nulls", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.FatalFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:Three nulls here"));
+    Assert.Equal("FATAL:Three nulls here", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.FatalFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:Four nulls this time"));
+    Assert.Equal("FATAL:Four nulls this time", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.FatalFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:Null param array"));
+    Assert.Equal("FATAL:Null param array", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.FatalFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo("FATAL:Null param array with "));
+    Assert.Equal("FATAL:Null param array with ", stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogFormatApi_NoFatal()
   {
     var stringAppender = new StringAppender
@@ -1025,83 +1113,92 @@ public class StringFormatTest
 
     // ***
     log1.Fatal("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple FATAL event 1");
+    // Test simple FATAL event 1
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Fatal("TestMessage", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple FATAL event 2");
+    // Test simple FATAL event 2
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.Fatal("TestMessage", new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test simple FATAL event 3");
+    // Test simple FATAL event 3
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat("a{0}", "1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted FATAL event with 1 parm");
+    // Test formatted FATAL event with 1 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat("a{0}b{1}", "1", "2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted FATAL event with 2 parm");
+    // Test formatted FATAL event with 2 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat("a{0}b{1}c{2}", "1", "2", "3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted FATAL event with 3 parm");
+    // Test formatted FATAL event with 3 parm
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
 
     // ***
     log1.FatalFormat("a{0}b{1}c{2}d{3}e{4}f", "Q", "W", "E", "R", "T", "Y");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatted FATAL event with 5 parms (only 4 used)");
+    // Test formatted FATAL event with 5 parms (only 4 used)
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat(null, "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatting with null provider");
+    // Test formatting with null provider
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // ***
     log1.FatalFormat(new CultureInfo("en"), "Before {0} After {1}", "Middle", "End");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test formatting with 'en' provider");
+    // Test formatting with 'en' provider
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // *** Nulls
     log1.Fatal(null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Fatal(null, new Exception("Exception message"));
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.FatalFormat("One{0} null", null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.FatalFormat("Two{0} nulls{1}", null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.FatalFormat("Three{0} nulls{1} here{2}", null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.FatalFormat("Four{0} nulls{1} this{2} time{3}", null, null, null, null);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     object[]? args = null;
     log1.FatalFormat("Null param array", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // Degenerate case - null param array internally converts to an array of one null.
     log1.FatalFormat("Null param array with {0}", args);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""));
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
   }
 }

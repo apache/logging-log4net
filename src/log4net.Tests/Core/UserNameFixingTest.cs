@@ -21,7 +21,7 @@ using System.Security.Principal;
 
 using log4net.Core;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Core;
 
@@ -29,9 +29,6 @@ namespace log4net.Tests.Core;
 /// Tests for <see cref="LoggingEvent.UserName"/>, whose name is resolved once for the process
 /// identity and once per impersonated user rather than once per logging event.
 /// </summary>
-[TestFixture]
-[Platform("Win")]
-[NonParallelizable]
 #if NET8_0_OR_GREATER
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 #endif
@@ -41,7 +38,7 @@ public class UserNameFixingTest
   /// The assumption the impersonation tests below rest on: running under a token - even the
   /// process's own - is observable as impersonation.
   /// </summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void RunImpersonatedIsObservableAsImpersonation()
   {
     using WindowsIdentity identity = WindowsIdentity.GetCurrent();
@@ -52,35 +49,35 @@ public class UserNameFixingTest
       return current is not null;
     });
 
-    Assert.That(impersonating, Is.True);
+    Assert.True(impersonating);
   }
 
   /// <summary>
   /// The UserName property matches the current Windows identity.
   /// </summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void UserNameMatchesTheCurrentWindowsIdentity()
   {
     using WindowsIdentity identity = WindowsIdentity.GetCurrent();
 
-    Assert.That(CreateEvent().UserName, Is.EqualTo(identity.Name));
+    Assert.Equal(identity.Name, CreateEvent().UserName);
   }
 
   /// <summary>
   /// The UserName is stable across multiple events (cached, not resolved each time).
   /// </summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void UserNameIsStableAcrossEvents()
   {
     string first = CreateEvent().UserName;
 
-    Assert.That(CreateEvent().UserName, Is.EqualTo(first));
+    Assert.Equal(first, CreateEvent().UserName);
   }
 
   /// <summary>
   /// While impersonating, the UserName is correctly resolved to the impersonated user's identity.
   /// </summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void UserNameIsResolvedWhileImpersonating()
   {
     using WindowsIdentity identity = WindowsIdentity.GetCurrent();
@@ -90,7 +87,7 @@ public class UserNameFixingTest
       identity.AccessToken,
       () => CreateEvent().UserName);
 
-    Assert.That(actual, Is.EqualTo(expected));
+    Assert.Equal(expected, actual);
   }
 
   /// <summary>
@@ -99,7 +96,7 @@ public class UserNameFixingTest
   /// identity that logged the event is known: a buffering appender reads the property later, from
   /// the thread flushing the buffer.
   /// </summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void UserNameIsCapturedWhenFixingAnImpersonatedEvent()
   {
     using WindowsIdentity identity = WindowsIdentity.GetCurrent();
@@ -113,14 +110,14 @@ public class UserNameFixingTest
     });
 
     // Read outside the impersonation, as a buffering appender would.
-    Assert.That(loggingEvent.UserName, Is.EqualTo(expected));
+    Assert.Equal(expected, loggingEvent.UserName);
   }
 
   /// <summary>
   /// The same holds when nothing at all is fixed, which skips most of FixVolatileData but still
   /// locks the cache.
   /// </summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void UserNameIsCapturedWhenFixingNothingOnAnImpersonatedEvent()
   {
     using WindowsIdentity identity = WindowsIdentity.GetCurrent();
@@ -133,7 +130,7 @@ public class UserNameFixingTest
       return impersonatedEvent;
     });
 
-    Assert.That(loggingEvent.UserName, Is.EqualTo(expected));
+    Assert.Equal(expected, loggingEvent.UserName);
   }
 
   /// <summary>
@@ -141,7 +138,7 @@ public class UserNameFixingTest
   /// Seeding it from an impersonating thread would report that user for every later event in
   /// the process, including events raised on threads that impersonate nobody.
   /// </summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void ImpersonationDoesNotSeedTheProcessUserName()
   {
     string? saved = typeof(LoggingEvent).GetFieldValue<string?>("_processUserName");
@@ -152,7 +149,7 @@ public class UserNameFixingTest
 
       WindowsIdentity.RunImpersonated(identity.AccessToken, () => CreateEvent().UserName);
 
-      Assert.That(typeof(LoggingEvent).GetFieldValue<string?>("_processUserName"), Is.Null);
+      Assert.Null(typeof(LoggingEvent).GetFieldValue<string?>("_processUserName"));
     }
     finally
     {

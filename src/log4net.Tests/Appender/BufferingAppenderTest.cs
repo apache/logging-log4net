@@ -26,7 +26,7 @@ using log4net.Config;
 using log4net.Core;
 using log4net.Tests.Appender.Internal;
 
-using NUnit.Framework;
+using Xunit;
 
 using static log4net.Tests.TestThreads;
 
@@ -35,7 +35,6 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// Used for internal unit testing the <see cref="BufferingAppenderSkeleton"/> class.
 /// </summary>
-[TestFixture]
 public class BufferingAppenderTest
 {
   private BufferingForwardingAppender _bufferingForwardingAppender = new();
@@ -65,20 +64,22 @@ public class BufferingAppenderTest
     BasicConfigurator.Configure(_hierarchy, _bufferingForwardingAppender);
   }
 
-  [Test]
+  [Fact]
   public void TestSetupAppender()
   {
     SetupRepository();
 
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test empty appender");
+    // Test empty appender
+    Assert.Equal(0, _countingAppender.Counter);
 
     ILogger logger = _hierarchy.GetLogger("test");
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message logged", null);
 
-    Assert.That(_countingAppender.Counter, Is.EqualTo(1), "Test 1 event logged");
+    // Test 1 event logged
+    Assert.Equal(1, _countingAppender.Counter);
   }
 
-  [Test]
+  [Fact]
   public void TestBufferSize5()
   {
     SetupRepository();
@@ -86,30 +87,38 @@ public class BufferingAppenderTest
     _bufferingForwardingAppender.BufferSize = 5;
     _bufferingForwardingAppender.ActivateOptions();
 
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0));
+    Assert.Equal(0, _countingAppender.Counter);
 
     ILogger logger = _hierarchy.GetLogger("test");
 
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message 1", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 1 event in buffer");
+    // Test 1 event in buffer
+    Assert.Equal(0, _countingAppender.Counter);
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message 2", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 2 event in buffer");
+    // Test 2 event in buffer
+    Assert.Equal(0, _countingAppender.Counter);
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message 3", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 3 event in buffer");
+    // Test 3 event in buffer
+    Assert.Equal(0, _countingAppender.Counter);
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message 4", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 4 event in buffer");
+    // Test 4 event in buffer
+    Assert.Equal(0, _countingAppender.Counter);
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message 5", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 5 event in buffer");
+    // Test 5 event in buffer
+    Assert.Equal(0, _countingAppender.Counter);
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message 6", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(6), "Test 0 event in buffer. 6 event sent");
+    // Test 0 event in buffer. 6 event sent
+    Assert.Equal(6, _countingAppender.Counter);
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message 7", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(6), "Test 1 event in buffer. 6 event sent");
+    // Test 1 event in buffer. 6 event sent
+    Assert.Equal(6, _countingAppender.Counter);
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message 8", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(6), "Test 2 event in buffer. 6 event sent");
+    // Test 2 event in buffer. 6 event sent
+    Assert.Equal(6, _countingAppender.Counter);
   }
 
   /// <summary>The buffer is emptied, so the answer is yes.</summary>
-  [Test]
+  [Fact]
   public void FlushReportsSuccessWhenTheBufferIsEmptied()
   {
     SetupRepository();
@@ -119,15 +128,15 @@ public class BufferingAppenderTest
     ILogger logger = _hierarchy.GetLogger("test");
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message", null);
 
-    Assert.That(_bufferingForwardingAppender.Flush(0), Is.True);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(1));
+    Assert.True(_bufferingForwardingAppender.Flush(0));
+    Assert.Equal(1, _countingAppender.Counter);
   }
 
   /// <summary>
   /// A lossy appender keeps its events until something triggers them, so reporting that they
   /// were flushed would be untrue.
   /// </summary>
-  [Test]
+  [Fact]
   public void FlushReportsFailureWhileALossyBufferKeepsItsEvents()
   {
     SetupRepository();
@@ -139,30 +148,30 @@ public class BufferingAppenderTest
     ILogger logger = _hierarchy.GetLogger("test");
     logger.Log(typeof(BufferingAppenderTest), Level.Warn, "Message", null);
 
-    Assert.That(_bufferingForwardingAppender.Flush(0), Is.False);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0));
+    Assert.False(_bufferingForwardingAppender.Flush(0));
+    Assert.Equal(0, _countingAppender.Counter);
   }
 
   /// <summary>
   /// A second <see cref="BufferingAppenderSkeleton.ActivateOptions"/> used to drop the buffered events.
   /// With the same size the buffer is kept until the next flush.
   /// </summary>
-  [Test]
+  [Fact]
   public void AReactivationWithTheSameSizeKeepsTheBuffer()
   {
     BatchRecordingAppender appender = CreateBufferWithThreeEvents();
 
     appender.ActivateOptions();
 
-    Assert.That(appender.Batches, Is.Empty);
+    Assert.Empty(appender.Batches);
     appender.Flush();
-    Assert.That(appender.Batches, Is.EqualTo(new[] { new[] { "1", "2", "3" } }));
+    Assert.Equal(new[] { new[] { "1", "2", "3" } }, appender.Batches);
   }
 
   /// <summary>
   /// The first activation, or one without a buffer, has nothing to send, so it does not flush.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnActivationWithoutAnOldBufferDoesNotFlush()
   {
     BatchRecordingAppender appender = new() { BufferSize = 5 };
@@ -171,17 +180,18 @@ public class BufferingAppenderTest
     unbuffered.ActivateOptions();
     unbuffered.ActivateOptions();
 
-    Assert.That(appender.FlushCalls, Is.Zero);
-    Assert.That(unbuffered.FlushCalls, Is.Zero);
+    Assert.Equal(0, appender.FlushCalls);
+    Assert.Equal(0, unbuffered.FlushCalls);
   }
 
   /// <summary>
   /// Any other size sends the old buffer as one batch before the new one takes over, as a close would.
   /// </summary>
-  [TestCase(1)]
-  [TestCase(2)]
-  [TestCase(3)]
-  [TestCase(10)]
+  [Theory]
+  [InlineData(1)]
+  [InlineData(2)]
+  [InlineData(3)]
+  [InlineData(10)]
   public void AReactivationWithANewSizeSendsTheOldBufferFirst(int newSize)
   {
     BatchRecordingAppender appender = CreateBufferWithThreeEvents();
@@ -191,13 +201,13 @@ public class BufferingAppenderTest
     appender.DoAppend(CreateEvent("4"));
     appender.Flush();
 
-    Assert.That(appender.Batches, Is.EqualTo(new[] { new[] { "1", "2", "3" }, new[] { "4" } }));
+    Assert.Equal(new[] { new[] { "1", "2", "3" }, new[] { "4" } }, appender.Batches);
   }
 
   /// <summary>
   /// A lossy buffer sends only what its <see cref="BufferingAppenderSkeleton.LossyEvaluator"/> accepts.
   /// </summary>
-  [Test]
+  [Fact]
   public void ALossyReactivationSendsOnlyTheLossyEvaluatorHits()
   {
     BatchRecordingAppender appender = new()
@@ -215,14 +225,14 @@ public class BufferingAppenderTest
     appender.BufferSize = 2;
     appender.ActivateOptions();
 
-    Assert.That(appender.Batches, Is.EqualTo(new[] { new[] { "2" } }));
+    Assert.Equal(new[] { new[] { "2" } }, appender.Batches);
   }
 
   /// <summary>
   /// A <c>Fix</c> widened with the resize does not touch the old events: they keep their fix, and
   /// so get no identity from the activating thread.
   /// </summary>
-  [Test]
+  [Fact]
   public void AReactivationLeavesTheOldEventsAsTheyWereFixed()
   {
     BatchRecordingAppender appender = new() { BufferSize = 5, Fix = FixFlags.Partial };
@@ -242,15 +252,15 @@ public class BufferingAppenderTest
       appender.ActivateOptions();
     });
 
-    Assert.That(appender.SentEvents, Has.Count.EqualTo(3));
-    Assert.That(appender.SentEvents.Select(e => e.Fix), Is.All.EqualTo(FixFlags.Partial));
-    Assert.That(appender.SentEvents.Select(e => e.Identity), Is.All.Null);
+    Assert.Equal(3, appender.SentEvents.Count);
+    Assert.All(appender.SentEvents.Select(e => e.Fix), m => Assert.Equal(FixFlags.Partial, m));
+    Assert.All(appender.SentEvents.Select(e => e.Identity), Assert.Null);
   }
 
   /// <summary>
   /// A send that throws during the reactivation is reported and does not keep the new buffer out.
   /// </summary>
-  [Test]
+  [Fact]
   public void AReactivationSendThatThrowsIsReportedAndTheNewBufferWorks()
   {
     RecordingErrorHandler errorHandler = new();
@@ -258,12 +268,12 @@ public class BufferingAppenderTest
     appender.ErrorHandler = errorHandler;
 
     appender.BufferSize = 2;
-    Assert.That(appender.ActivateOptions, Throws.Nothing);
+    Assert.Null(Record.Exception(appender.ActivateOptions));
     appender.DoAppend(CreateEvent("4"));
     appender.Flush();
 
-    Assert.That(errorHandler.Messages, Has.Some.Contains("ActivateOptions"));
-    Assert.That(appender.Batches, Is.EqualTo(new[] { new[] { "4" } }));
+    Assert.Contains(errorHandler.Messages, m => m.IndexOf("ActivateOptions", StringComparison.Ordinal) >= 0);
+    Assert.Equal(new[] { new[] { "4" } }, appender.Batches);
   }
 
   /// <summary>

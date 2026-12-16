@@ -32,15 +32,14 @@ using log4net.Layout.Pattern;
 using log4net.Repository;
 using log4net.Tests.Appender;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Layout;
 
 /// <summary>
 /// Used for internal unit testing the <see cref="PatternLayout"/> class.
 /// </summary>
-[TestFixture]
-public class PatternLayoutTest
+public class PatternLayoutTest : IDisposable
 {
   private CultureInfo? _currentCulture;
   private CultureInfo? _currentUiCulture;
@@ -49,8 +48,7 @@ public class PatternLayoutTest
   /// Renders in the invariant culture, so that the dates and numbers the tests assert on do not
   /// depend on the machine's locale.
   /// </summary>
-  [SetUp]
-  public void SetUp()
+  public PatternLayoutTest()
   {
     // set correct thread culture
     _currentCulture = Thread.CurrentThread.CurrentCulture;
@@ -59,10 +57,16 @@ public class PatternLayoutTest
   }
 
   /// <summary>
-  /// Removes the context property the tests set and restores the culture <see cref="SetUp"/> replaced.
+  /// Removes the context property the tests set and restores the culture <see cref="PatternLayoutTest()"/> replaced.
   /// </summary>
-  [TearDown]
-  public void TearDown()
+  public void Dispose()
+  {
+    Dispose(true);
+    GC.SuppressFinalize(this);
+  }
+
+  /// <inheritdoc cref="Dispose()"/>
+  protected virtual void Dispose(bool disposing)
   {
     TestUtils.RemovePropertyFromAllContexts();
     // restore previous culture
@@ -87,7 +91,7 @@ public class PatternLayoutTest
   /// %property{key} renders a value taken from <see cref="ThreadContext"/>, and the null text while
   /// the property is unset or has been removed again.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestThreadPropertiesPattern()
   {
     StringAppender stringAppender = new()
@@ -101,26 +105,29 @@ public class PatternLayoutTest
     ILog log1 = LogManager.GetLogger(rep.Name, nameof(TestThreadPropertiesPattern));
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no thread properties value set");
+    // Test no thread properties value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     ThreadContext.Properties[TestUtils.PropertyKey] = "val1";
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("val1"), "Test thread properties value set");
+    // Test thread properties value set
+    Assert.Equal("val1", stringAppender.GetString());
     stringAppender.Reset();
 
     ThreadContext.Properties.Remove(TestUtils.PropertyKey);
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test thread properties value removed");
+    // Test thread properties value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
   /// <summary>
   /// %stacktrace{2} names the method that logged the event.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestStackTracePattern()
   {
     StringAppender stringAppender = new()
@@ -134,7 +141,8 @@ public class PatternLayoutTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestStackTracePattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Does.EndWith("PatternLayoutTest.TestStackTracePattern"), "stack trace value set");
+    // stack trace value set
+    Assert.EndsWith("PatternLayoutTest.TestStackTracePattern", stringAppender.GetString(), StringComparison.Ordinal);
     stringAppender.Reset();
   }
 
@@ -142,7 +150,7 @@ public class PatternLayoutTest
   /// %property{key} renders a value taken from <see cref="GlobalContext"/>, and the null text while
   /// the property is unset or has been removed again.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestGlobalPropertiesPattern()
   {
     StringAppender stringAppender = new()
@@ -156,19 +164,22 @@ public class PatternLayoutTest
     ILog log1 = LogManager.GetLogger(rep.Name, nameof(TestGlobalPropertiesPattern));
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no global properties value set");
+    // Test no global properties value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     GlobalContext.Properties[TestUtils.PropertyKey] = "val1";
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("val1"), "Test global properties value set");
+    // Test global properties value set
+    Assert.Equal("val1", stringAppender.GetString());
     stringAppender.Reset();
 
     GlobalContext.Properties.Remove(TestUtils.PropertyKey);
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test global properties value removed");
+    // Test global properties value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
@@ -176,7 +187,7 @@ public class PatternLayoutTest
   /// A converter registered with <c>AddConverter</c> is picked up by its name in the conversion
   /// pattern.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestAddingCustomPattern()
   {
     StringAppender stringAppender = new();
@@ -194,7 +205,8 @@ public class PatternLayoutTest
     ILog log1 = LogManager.GetLogger(rep.Name, nameof(TestAddingCustomPattern));
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("TestMessage"), "%TestAddingCustomPattern not registered");
+    // %TestAddingCustomPattern not registered
+    Assert.Equal("TestMessage", stringAppender.GetString());
     stringAppender.Reset();
   }
 
@@ -203,7 +215,7 @@ public class PatternLayoutTest
   /// The empty string, a bare dot and a leading or trailing dot are covered, because those are where
   /// an off by one in the index arithmetic would show.
   /// </summary>
-  [Test]
+  [Fact]
   public void NamedPatternConverterWithoutPrecisionShouldReturnFullName()
   {
     StringAppender stringAppender = new();
@@ -217,36 +229,44 @@ public class PatternLayoutTest
     ILog log1 = LogManager.GetLogger(rep.Name, nameof(NamedPatternConverterWithoutPrecisionShouldReturnFullName));
 
     log1.Info("NoDots");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("NoDots"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("NoDots", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("One.Dot");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("One.Dot"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("One.Dot", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("Tw.o.Dots");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Tw.o.Dots"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("Tw.o.Dots", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("TrailingDot.");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("TrailingDot."), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("TrailingDot.", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info(".LeadingDot");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(".LeadingDot"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal(".LeadingDot", stringAppender.GetString());
     stringAppender.Reset();
 
     // empty string and other evil combinations as tests for of-by-one mistakes in index calculations
     log1.Info(string.Empty);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(string.Empty), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal(string.Empty, stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info(".");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("."), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal(".", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("x");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("x"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("x", stringAppender.GetString());
     stringAppender.Reset();
   }
 
@@ -254,7 +274,7 @@ public class PatternLayoutTest
   /// A precision of 1 keeps the last dot separated component, and leaves a name that ends in a dot,
   /// or has no dot at all, as it is.
   /// </summary>
-  [Test]
+  [Fact]
   public void NamedPatternConverterWithPrecision1ShouldStripLeadingStuffIfPresent()
   {
     StringAppender stringAppender = new();
@@ -268,43 +288,51 @@ public class PatternLayoutTest
     ILog log1 = LogManager.GetLogger(rep.Name, nameof(NamedPatternConverterWithPrecision1ShouldStripLeadingStuffIfPresent));
 
     log1.Info("NoDots");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("NoDots"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("NoDots", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("One.Dot");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Dot"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("Dot", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("Tw.o.Dots");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("Dots"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("Dots", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("TrailingDot.");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("TrailingDot."), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("TrailingDot.", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info(".LeadingDot");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("LeadingDot"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("LeadingDot", stringAppender.GetString());
     stringAppender.Reset();
 
     // empty string and other evil combinations as tests for of-by-one mistakes in index calculations
     log1.Info(string.Empty);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(string.Empty), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal(string.Empty, stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("x");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("x"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("x", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info(".");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("."), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal(".", stringAppender.GetString());
     stringAppender.Reset();
   }
 
   /// <summary>
   /// A precision of 2 keeps the last two dot separated components.
   /// </summary>
-  [Test]
+  [Fact]
   public void NamedPatternConverterWithPrecision2ShouldStripLessLeadingStuffIfPresent()
   {
     StringAppender stringAppender = new();
@@ -318,36 +346,44 @@ public class PatternLayoutTest
     ILog log1 = LogManager.GetLogger(rep.Name, nameof(NamedPatternConverterWithPrecision2ShouldStripLessLeadingStuffIfPresent));
 
     log1.Info("NoDots");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("NoDots"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("NoDots", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("One.Dot");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("One.Dot"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("One.Dot", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("Tw.o.Dots");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("o.Dots"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("o.Dots", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("TrailingDot.");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("TrailingDot."), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("TrailingDot.", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info(".LeadingDot");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("LeadingDot"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("LeadingDot", stringAppender.GetString());
     stringAppender.Reset();
 
     // empty string and other evil combinations as tests for of-by-one mistakes in index calculations
     log1.Info(string.Empty);
-    Assert.That(stringAppender.GetString(), Is.EqualTo(string.Empty), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal(string.Empty, stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info("x");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("x"), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal("x", stringAppender.GetString());
     stringAppender.Reset();
 
     log1.Info(".");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("."), "%message-as-name not registered");
+    // %message-as-name not registered
+    Assert.Equal(".", stringAppender.GetString());
     stringAppender.Reset();
   }
 
@@ -369,7 +405,7 @@ public class PatternLayoutTest
   /// <summary>
   /// %exception{stacktrace} renders the null text rather than the stack trace of the logged exception.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestExceptionPattern()
   {
     StringAppender stringAppender = new();
@@ -384,7 +420,7 @@ public class PatternLayoutTest
     InvalidOperationException exception = new("Oh no!");
     log1.Info("TestMessage", exception);
 
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText));
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
 
     stringAppender.Reset();
   }
@@ -393,7 +429,7 @@ public class PatternLayoutTest
   /// Two %utcdate converters in one pattern each render in their own format, and both follow the
   /// timestamp of the event rather than reusing what they rendered for the previous one.
   /// </summary>
-  [Test]
+  [Fact]
   public void ConvertMultipleDatePatternsTest()
   {
     StringAppender stringAppender = new()
@@ -407,17 +443,17 @@ public class PatternLayoutTest
     ILog logger = LogManager.GetLogger(rep.Name, nameof(ConvertMultipleDatePatternsTest));
 
     logger.Logger.Log(new(new() { TimeStampUtc = new(2025, 02, 10, 13, 01, 02, 123, DateTimeKind.Utc), Message = "test", Level = Level.Info }));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("13:01:02,123 - 2025-02-10 13:01:02,123"));
+    Assert.Equal("13:01:02,123 - 2025-02-10 13:01:02,123", stringAppender.GetString());
     stringAppender.Reset();
     logger.Logger.Log(new(new() { TimeStampUtc = new(2025, 02, 10, 13, 01, 03, 123, DateTimeKind.Utc), Message = "test", Level = Level.Info }));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("13:01:03,123 - 2025-02-10 13:01:03,123"));
+    Assert.Equal("13:01:03,123 - 2025-02-10 13:01:03,123", stringAppender.GetString());
   }
 
 #if NET8_0_OR_GREATER
   /// <summary>
   /// A date format with microsecond precision renders all six fractional digits.
   /// </summary>
-  [Test]
+  [Fact]
   public void ConvertMicrosecondsPatternTest()
   {
     StringAppender stringAppender = new()
@@ -431,14 +467,14 @@ public class PatternLayoutTest
     ILog logger = LogManager.GetLogger(rep.Name, nameof(ConvertMicrosecondsPatternTest));
 
     logger.Logger.Log(new(new() { TimeStampUtc = new(2025, 02, 10, 13, 01, 02, 123, 456, DateTimeKind.Utc), Message = "test", Level = Level.Info }));
-    Assert.That(stringAppender.GetString(), Is.EqualTo("20250210 13:01:02.123456"));
+    Assert.Equal("20250210 13:01:02.123456", stringAppender.GetString());
   }
 
   /// <summary>
   /// Microsecond timestamps stay distinct across events logged in a tight loop, so no part of the
   /// rendered date is cached between events.
   /// </summary>
-  [Test]
+  [Fact]
   public void ConvertMultipleMicrosecondsPatternTest()
   {
     StringAppender stringAppender = new()
@@ -457,17 +493,19 @@ public class PatternLayoutTest
       Thread.Sleep(1);
     }
     string[] lines = stringAppender.GetString().Split('\n');
-    Assert.That(lines, Has.Length.EqualTo(lines.Distinct().Count()), "no duplicate timestamps allowed");
+    // no duplicate timestamps allowed
+    Assert.Equal(lines.Distinct().Count(), lines.Length);
   }
 #endif
 
   /// <summary>
   /// An exception member that throws is written as an error text, and the rest of the record follows.
   /// </summary>
-  [TestCase("source")]
-  [TestCase("message")]
-  [TestCase("helplink")]
-  [TestCase("stacktrace")]
+  [Theory]
+  [InlineData("source")]
+  [InlineData("message")]
+  [InlineData("helplink")]
+  [InlineData("stacktrace")]
   public void ExceptionMemberThatThrowsIsWrittenAsAnErrorText(string option)
   {
     PatternLayout layout = NewPatternLayout("%exception{" + option + "}|end");
@@ -476,9 +514,9 @@ public class PatternLayoutTest
 
     // The failure is reported through the internal log.
     LogLog.ExecuteWithoutEmittingInternalMessages(
-      () => Assert.That(() => layout.Format(writer, loggingEvent), Throws.Nothing));
+      () => Assert.Null(Record.Exception(() => layout.Format(writer, loggingEvent))));
 
-    Assert.That(writer.ToString(), Is.EqualTo($"<log4net.Error>Exception reading {option}</log4net.Error>|end"));
+    Assert.Equal($"<log4net.Error>Exception reading {option}</log4net.Error>|end", writer.ToString());
   }
 
   /// <summary>

@@ -27,7 +27,7 @@ using log4net.Repository;
 using log4net.Tests.Appender;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Context;
 
@@ -37,13 +37,12 @@ namespace log4net.Tests.Context;
 /// <remarks>
 /// Used for internal unit testing the <see cref="LogicalThreadContext"/> class.
 /// </remarks>
-[TestFixture]
-public class LogicalThreadContextTest
+public sealed class LogicalThreadContextTest : IDisposable
 {
-  [TearDown]
-  public void TearDown() => TestUtils.RemovePropertyFromAllContexts();
+  /// <summary>Cleans up after each test.</summary>
+  public void Dispose() => TestUtils.RemovePropertyFromAllContexts();
 
-  [Test]
+  [Fact]
   public void TestLogicalThreadPropertiesPatternBasicGetSet()
   {
     StringAppender stringAppender = new()
@@ -57,23 +56,26 @@ public class LogicalThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestLogicalThreadPropertiesPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no logical thread properties value set");
+    // Test no logical thread properties value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     LogicalThreadContext.Properties[TestUtils.PropertyKey] = "val1";
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("val1"), "Test logical thread properties value set");
+    // Test logical thread properties value set
+    Assert.Equal("val1", stringAppender.GetString());
     stringAppender.Reset();
 
     LogicalThreadContext.Properties.Remove(TestUtils.PropertyKey);
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test logical thread properties value removed");
+    // Test logical thread properties value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public async Task TestLogicalThreadPropertiesPatternAsyncAwait()
   {
     StringAppender stringAppender = new()
@@ -87,14 +89,16 @@ public class LogicalThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestLogicalThreadPropertiesPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no logical thread stack value set");
+    // Test no logical thread stack value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     string testValueForCurrentContext = "Outer";
     LogicalThreadContext.Properties[TestUtils.PropertyKey] = testValueForCurrentContext;
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(testValueForCurrentContext), "Test logical thread properties value set");
+    // Test logical thread properties value set
+    Assert.Equal(testValueForCurrentContext, stringAppender.GetString());
     stringAppender.Reset();
 
     string[] strings = await Task.WhenAll(Enumerable.Range(0, 10).Select(x => SomeWorkProperties(x.ToString()))).ConfigureAwait(false);
@@ -102,21 +106,24 @@ public class LogicalThreadContextTest
     // strings should be ["00AA0BB0", "01AA1BB1", "02AA2BB2", ...]
     for (int i = 0; i < strings.Length; i++)
     {
-      Assert.That(strings[i], Is.EqualTo(string.Format("{0}{1}AA{1}BB{1}", testValueForCurrentContext, i)), "Test logical thread properties expected sequence");
+      // Test logical thread properties expected sequence
+      Assert.Equal(string.Format("{0}{1}AA{1}BB{1}", testValueForCurrentContext, i), strings[i]);
     }
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(testValueForCurrentContext), "Test logical thread properties value set");
+    // Test logical thread properties value set
+    Assert.Equal(testValueForCurrentContext, stringAppender.GetString());
     stringAppender.Reset();
 
     LogicalThreadContext.Properties.Remove(TestUtils.PropertyKey);
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test logical thread properties value removed");
+    // Test logical thread properties value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogicalThreadStackPattern()
   {
     StringAppender stringAppender = new()
@@ -130,22 +137,25 @@ public class LogicalThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestThreadStackPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no logical thread stack value set");
+    // Test no logical thread stack value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     using (LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("val1"))
     {
       log1.Info("TestMessage");
-      Assert.That(stringAppender.GetString(), Is.EqualTo("val1"), "Test logical thread stack value set");
+      // Test logical thread stack value set
+      Assert.Equal("val1", stringAppender.GetString());
       stringAppender.Reset();
     }
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test logical thread stack value removed");
+    // Test logical thread stack value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogicalThreadStackPattern2()
   {
     StringAppender stringAppender = new()
@@ -159,29 +169,33 @@ public class LogicalThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestThreadStackPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no logical thread stack value set");
+    // Test no logical thread stack value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     using (LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("val1"))
     {
       log1.Info("TestMessage");
-      Assert.That(stringAppender.GetString(), Is.EqualTo("val1"), "Test logical thread stack value set");
+      // Test logical thread stack value set
+      Assert.Equal("val1", stringAppender.GetString());
       stringAppender.Reset();
 
       using (LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("val2"))
       {
         log1.Info("TestMessage");
-        Assert.That(stringAppender.GetString(), Is.EqualTo("val1 val2"), "Test logical thread stack value pushed 2nd val");
+        // Test logical thread stack value pushed 2nd val
+        Assert.Equal("val1 val2", stringAppender.GetString());
         stringAppender.Reset();
       }
     }
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test logical thread stack value removed");
+    // Test logical thread stack value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogicalThreadStackPatternNullVal()
   {
     StringAppender stringAppender = new()
@@ -195,22 +209,25 @@ public class LogicalThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestThreadStackPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no logical thread stack value set");
+    // Test no logical thread stack value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     using (LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push(null))
     {
       log1.Info("TestMessage");
-      Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test logical thread stack value set");
+      // Test logical thread stack value set
+      Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
       stringAppender.Reset();
     }
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test logical thread stack value removed");
+    // Test logical thread stack value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestLogicalThreadStackPatternNullVal2()
   {
     StringAppender stringAppender = new()
@@ -224,29 +241,33 @@ public class LogicalThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestThreadStackPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no logical thread stack value set");
+    // Test no logical thread stack value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     using (LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("val1"))
     {
       log1.Info("TestMessage");
-      Assert.That(stringAppender.GetString(), Is.EqualTo("val1"), "Test logical thread stack value set");
+      // Test logical thread stack value set
+      Assert.Equal("val1", stringAppender.GetString());
       stringAppender.Reset();
 
       using (LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push(null))
       {
         log1.Info("TestMessage");
-        Assert.That(stringAppender.GetString(), Is.EqualTo("val1 "), "Test logical thread stack value pushed null");
+        // Test logical thread stack value pushed null
+        Assert.Equal("val1 ", stringAppender.GetString());
         stringAppender.Reset();
       }
     }
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test logical thread stack value removed");
+    // Test logical thread stack value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public async Task TestLogicalThreadStackPatternAsyncAwait()
   {
     StringAppender stringAppender = new()
@@ -260,7 +281,8 @@ public class LogicalThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestLogicalThreadStackPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no logical thread stack value set");
+    // Test no logical thread stack value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     string testValueForCurrentContext = "Outer";
@@ -268,7 +290,8 @@ public class LogicalThreadContextTest
     using (LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push(testValueForCurrentContext))
     {
       log1.Info("TestMessage");
-      Assert.That(stringAppender.GetString(), Is.EqualTo(testValueForCurrentContext), "Test logical thread stack value set");
+      // Test logical thread stack value set
+      Assert.Equal(testValueForCurrentContext, stringAppender.GetString());
       stringAppender.Reset();
 
       strings = await Task.WhenAll(Enumerable.Range(0, 10).Select(x => SomeWorkStack(x.ToString()))).ConfigureAwait(false);
@@ -277,11 +300,13 @@ public class LogicalThreadContextTest
     // strings should be ["Outer 0 AOuter 0 AOuter 0Outer 0 BOuter 0 B Outer 0", ...]
     for (int i = 0; i < strings.Length; i++)
     {
-      Assert.That(strings[i], Is.EqualTo(string.Format("{0} {1} A{0} {1} A{0} {1}{0} {1} B{0} {1} B{0} {1}", testValueForCurrentContext, i)), "Test logical thread properties expected sequence");
+      // Test logical thread properties expected sequence
+      Assert.Equal(string.Format("{0} {1} A{0} {1} A{0} {1}{0} {1} B{0} {1} B{0} {1}", testValueForCurrentContext, i), strings[i]);
     }
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test logical thread properties value removed");
+    // Test logical thread properties value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
@@ -332,7 +357,8 @@ public class LogicalThreadContextTest
     using (LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push(stackName))
     {
       log.Info("TestMessage");
-      Assert.That(stringAppender.GetString(), Is.EqualTo($"Outer {stackName}"), "Test logical thread stack value set");
+      // Test logical thread stack value set
+      Assert.Equal($"Outer {stackName}", stringAppender.GetString());
       stringAppender.Reset();
 
       await MoreWorkStack(log, "A").ConfigureAwait(false);
@@ -348,7 +374,7 @@ public class LogicalThreadContextTest
   /// A frame disposed after <see cref="LogicalThreadContextStack.Clear"/> must not bring the
   /// cleared frames back.
   /// </summary>
-  [Test]
+  [Fact]
   public void DisposingAFrameAfterClearKeepsTheStackEmpty()
   {
     LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("val1");
@@ -357,13 +383,13 @@ public class LogicalThreadContextTest
 
     inner.Dispose();
 
-    Assert.That(LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count, Is.EqualTo(0));
+    Assert.Equal(0, LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count);
   }
 
   /// <summary>
   /// A frame disposed after the stack was popped below its depth must not bring the popped frames back.
   /// </summary>
-  [Test]
+  [Fact]
   public void DisposingAFrameAfterPoppingBelowItKeepsTheStackEmpty()
   {
     LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("val1");
@@ -373,13 +399,13 @@ public class LogicalThreadContextTest
 
     inner.Dispose();
 
-    Assert.That(LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count, Is.EqualTo(0));
+    Assert.Equal(0, LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count);
   }
 
   /// <summary>
   /// Disposing a frame trims the stack to the depth of that frame, including frames pushed after it.
   /// </summary>
-  [Test]
+  [Fact]
   public void DisposingAFrameTrimsTheStackToItsDepth()
   {
     using (LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("val1"))
@@ -389,16 +415,16 @@ public class LogicalThreadContextTest
 
       inner.Dispose();
 
-      Assert.That(LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count, Is.EqualTo(1));
+      Assert.Equal(1, LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count);
     }
 
-    Assert.That(LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count, Is.EqualTo(0));
+    Assert.Equal(0, LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count);
   }
 
   /// <summary>
   /// A frame disposed in another flow trims that flow only, and does not resurrect its own frames.
   /// </summary>
-  [Test]
+  [Fact]
   public async Task DisposingAFrameInAnotherFlowDoesNotResurrectIt()
   {
     LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("val1");
@@ -411,9 +437,9 @@ public class LogicalThreadContextTest
       return LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count;
     }).ConfigureAwait(false);
 
-    Assert.That(countInOtherFlow, Is.EqualTo(0));
-    Assert.That(LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count, Is.EqualTo(2),
-      "the other flow must not change this one");
+    Assert.Equal(0, countInOtherFlow);
+    // the other flow must not change this one
+    Assert.Equal(2, LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count);
   }
 
   static async Task MoreWorkStack(ILog log, string stackName)

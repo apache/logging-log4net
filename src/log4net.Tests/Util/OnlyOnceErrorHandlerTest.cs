@@ -17,18 +17,18 @@
 //
 #endregion
 
+using System;
 using System.Collections.Generic;
 
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
 /// <summary>
 /// Used for internal unit testing the <see cref="OnlyOnceErrorHandler"/> class.
 /// </summary>
-[TestFixture]
 public class OnlyOnceErrorHandlerTest
 {
   /// <summary>
@@ -36,8 +36,7 @@ public class OnlyOnceErrorHandlerTest
   /// <see cref="LogLog.InternalDebugging"/> is off, which is the default. An appender that
   /// stops delivering events would otherwise leave no trace at all.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void FirstErrorIsEmittedWithoutInternalDebugging()
   {
     bool internalDebugging = LogLog.InternalDebugging;
@@ -51,8 +50,8 @@ public class OnlyOnceErrorHandlerTest
         new OnlyOnceErrorHandler("TestAppender").Error("Something went wrong");
       });
 
-      Assert.That(messages, Has.Count.EqualTo(1));
-      Assert.That(messages[0].Message, Does.Contain("Something went wrong"));
+      Assert.Single(messages);
+      Assert.Contains("Something went wrong", messages[0].Message, StringComparison.Ordinal);
     }
     finally
     {
@@ -64,8 +63,7 @@ public class OnlyOnceErrorHandlerTest
   /// Only the first error is reported: the handler disables itself afterwards so that a
   /// repeatedly failing appender cannot flood the internal log.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void OnlyTheFirstErrorIsEmitted()
   {
     bool internalDebugging = LogLog.InternalDebugging;
@@ -82,9 +80,9 @@ public class OnlyOnceErrorHandlerTest
         handler.Error("Third failure");
       });
 
-      Assert.That(messages, Has.Count.EqualTo(1));
-      Assert.That(messages[0].Message, Does.Contain("First failure"));
-      Assert.That(handler.IsEnabled, Is.False);
+      Assert.Single(messages);
+      Assert.Contains("First failure", messages[0].Message, StringComparison.Ordinal);
+      Assert.False(handler.IsEnabled);
     }
     finally
     {
@@ -96,8 +94,7 @@ public class OnlyOnceErrorHandlerTest
   /// <see cref="LogLog.QuietMode"/> (the <c>log4net.Internal.Quiet</c> setting) remains the
   /// documented way to silence internal messages, including appender errors.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void QuietModeSuppressesTheError()
   {
     bool quietMode = LogLog.QuietMode;
@@ -111,7 +108,7 @@ public class OnlyOnceErrorHandlerTest
         new OnlyOnceErrorHandler("TestAppender").Error("Something went wrong");
       });
 
-      Assert.That(messages, Is.Empty);
+      Assert.Empty(messages);
     }
     finally
     {

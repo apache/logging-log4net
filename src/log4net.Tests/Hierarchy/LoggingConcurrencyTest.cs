@@ -24,7 +24,7 @@ using log4net.Appender;
 using log4net.Core;
 using log4net.Repository;
 using log4net.Repository.Hierarchy;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Hierarchy;
 
@@ -32,14 +32,13 @@ namespace log4net.Tests.Hierarchy;
 /// Concurrency tests for <see cref="LogManager.GetLogger(string, string)"/>.
 /// Regression test for LOG4NET-292.
 /// </summary>
-[TestFixture]
-public class LoggingConcurrencyTest
+public sealed class LoggingConcurrencyTest : IDisposable
 {
   private MemoryAppender _memoryAppender = null!;
   private ILoggerRepository _repository = null!;
 
-  [SetUp]
-  public void SetUp()
+  /// <summary>Prepares each test.</summary>
+  public LoggingConcurrencyTest()
   {
     _repository = LogManager.CreateRepository(Guid.NewGuid().ToString());
 
@@ -52,8 +51,8 @@ public class LoggingConcurrencyTest
     hierarchy.Configured = true;
   }
 
-  [TearDown]
-  public void TearDown()
+  /// <summary>Cleans up after each test.</summary>
+  public void Dispose()
   {
     _memoryAppender.Clear();
     _repository.Shutdown();
@@ -64,7 +63,7 @@ public class LoggingConcurrencyTest
   /// <see cref="LogManager.GetLogger(string, string)"/> with the same logger
   /// name concurrently (LOG4NET-292).
   /// </summary>
-  [Test]
+  [Fact]
   public void GetLogger_UnderHighConcurrency_ShouldNotLoseMessages()
   {
     const int messageCount = 400;
@@ -82,18 +81,18 @@ public class LoggingConcurrencyTest
       });
 
       var events = _memoryAppender.GetEvents();
-      Assert.That(events, Has.Length.EqualTo(messageCount), $"Run {run}: expected {messageCount} messages");
+      Assert.True(events.Length == messageCount, $"Run {run}: expected {messageCount} messages");
 
       for (var i = 0; i < messageCount; i++)
       {
         var expectedMessage = "High concurrency message " + i;
-        Assert.That(events, Has.Some.Matches<LoggingEvent>(e => e.RenderedMessage == expectedMessage),
+        Assert.True(Array.Exists(events, e => e.RenderedMessage == expectedMessage),
           $"Run {run}: Missing message: {expectedMessage}");
       }
     }
   }
 
-  [Test]
+  [Fact]
   public void GetLogger_WithDottedNamesUnderHighConcurrency_ShouldNotLoseMessages()
   {
     const int messageCount = 400;
@@ -112,18 +111,18 @@ public class LoggingConcurrencyTest
       });
 
       var events = _memoryAppender.GetEvents();
-      Assert.That(events, Has.Length.EqualTo(messageCount), $"Run {run}: expected {messageCount} messages");
+      Assert.True(events.Length == messageCount, $"Run {run}: expected {messageCount} messages");
 
       for (var i = 0; i < messageCount; i++)
       {
         var expectedMessage = "Dotted concurrency message " + i;
-        Assert.That(events, Has.Some.Matches<LoggingEvent>(e => e.RenderedMessage == expectedMessage),
+        Assert.True(Array.Exists(events, e => e.RenderedMessage == expectedMessage),
           $"Run {run}: Missing message: {expectedMessage}");
       }
     }
   }
 
-  [Test]
+  [Fact]
   public void GetLogger_WhenCreationEventThrows_ShouldNotBlockSubsequentCalls()
   {
     var hierarchy = (log4net.Repository.Hierarchy.Hierarchy)_repository;
@@ -136,7 +135,7 @@ public class LoggingConcurrencyTest
     try
     {
       var actualException = Assert.Throws<InvalidOperationException>(() => hierarchy.GetLogger(loggerName));
-      Assert.That(actualException, Is.SameAs(expectedException));
+      Assert.Same(expectedException, actualException);
     }
     finally
     {
@@ -144,17 +143,16 @@ public class LoggingConcurrencyTest
     }
 
     Task<Logger> getLoggerTask = Task.Run(() => (Logger)hierarchy.GetLogger(loggerName));
-    Assert.That(getLoggerTask.Wait(TimeSpan.FromSeconds(5)), Is.True,
+    Assert.True(getLoggerTask.Wait(TimeSpan.FromSeconds(5)),
       "A failed logger creation event left the logger permanently not ready.");
 
     Logger logger = getLoggerTask.GetAwaiter().GetResult();
     logger.Log(Level.Info, "Message after failed creation event", null);
 
-    Assert.That(_memoryAppender.GetEvents(), Has.Some.Matches<LoggingEvent>(
-      e => e.RenderedMessage == "Message after failed creation event"));
+    Assert.Contains(_memoryAppender.GetEvents(), e => e.RenderedMessage == "Message after failed creation event");
   }
 
-  [Test]
+  [Fact]
   public void GetLogger_WhenParentLoggerIsStillRegistering_ShouldWaitBeforeReturningChild()
   {
     string testId = Guid.NewGuid().ToString("N");
@@ -179,7 +177,7 @@ public class LoggingConcurrencyTest
       hierarchy.GetLogger(firstChildName);
 
       Task<Logger> parentTask = Task.Run(() => (Logger)hierarchy.GetLogger(parentName));
-      Assert.That(parentAssignmentStarted.Wait(TimeSpan.FromSeconds(5)), Is.True,
+      Assert.True(parentAssignmentStarted.Wait(TimeSpan.FromSeconds(5)),
         "The parent logger did not reach child relinking.");
 
       Task childLogTask = Task.Run(() =>
@@ -188,20 +186,19 @@ public class LoggingConcurrencyTest
         childLogger.Log(Level.Info, "Message from child while parent registers", null);
       });
 
-      Assert.That(childLogTask.Wait(TimeSpan.FromMilliseconds(100)), Is.False,
+      Assert.False(childLogTask.Wait(TimeSpan.FromMilliseconds(100)),
         "The child logger was returned before its parent logger was ready.");
 
       allowParentAssignment.Set();
 
-      Assert.That(parentTask.Wait(TimeSpan.FromSeconds(5)), Is.True);
-      Assert.That(factory.SecondChildCreated.Wait(TimeSpan.FromSeconds(5)), Is.True,
+      Assert.True(parentTask.Wait(TimeSpan.FromSeconds(5)));
+      Assert.True(factory.SecondChildCreated.Wait(TimeSpan.FromSeconds(5)),
         "The second child logger was not created.");
-      Assert.That(childLogTask.Wait(TimeSpan.FromSeconds(5)), Is.True);
+      Assert.True(childLogTask.Wait(TimeSpan.FromSeconds(5)));
       parentTask.GetAwaiter().GetResult();
       childLogTask.GetAwaiter().GetResult();
 
-      Assert.That(memoryAppender.GetEvents(), Has.Some.Matches<LoggingEvent>(
-        e => e.RenderedMessage == "Message from child while parent registers"));
+      Assert.Contains(memoryAppender.GetEvents(), e => e.RenderedMessage == "Message from child while parent registers");
     }
     finally
     {

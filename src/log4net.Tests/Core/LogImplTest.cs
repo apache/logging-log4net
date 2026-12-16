@@ -21,20 +21,19 @@ using System.Linq;
 using System.Reflection;
 using log4net.Core;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Core;
 
 /// <summary>
 /// Tests for <see cref="LogImpl"/>.
 /// </summary>
-[TestFixture]
 public sealed class LogImplTest
 {
   /// <summary>
   /// An inlined or tail-calling logging method leaves no <see cref="LogImpl"/> frame, so location information is lost.
   /// </summary>
-  [Test]
+  [Fact]
   public void LoggingMethodsKeepTheirFrame()
   {
     string[] levels = ["Debug", "Info", "Warn", "Error", "Fatal"];
@@ -42,9 +41,8 @@ public sealed class LogImplTest
       .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
       .Where(method => levels.Any(method.Name.StartsWith))];
 
-    Assert.That(methods, Has.Length.EqualTo(35));
-    Assert.That(methods.Where(method => !method.MethodImplementationFlags.HasFlag(MethodImplAttributes.NoInlining)
-      || !method.MethodImplementationFlags.HasFlag(MethodImplAttributes.NoOptimization)).Select(method => method.ToString()),
-      Is.Empty);
+    Assert.Equal(35, methods.Length);
+    Assert.Empty(methods.Where(method => !method.MethodImplementationFlags.HasFlag(MethodImplAttributes.NoInlining)
+      || !method.MethodImplementationFlags.HasFlag(MethodImplAttributes.NoOptimization)).Select(method => method.ToString()));
   }
 }

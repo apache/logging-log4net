@@ -23,7 +23,7 @@ using System.Threading;
 
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using Log4NetReaderWriterLock = log4net.Util.ReaderWriterLock;
 
@@ -32,20 +32,19 @@ namespace log4net.Tests.Util;
 /// <summary>
 /// Tests that <see cref="Log4NetReaderWriterLock"/> releases its lock despite a thread interrupt.
 /// </summary>
-[TestFixture]
 public class ReaderWriterLockTest
 {
   /// <summary>
   /// An interrupt during <see cref="Log4NetReaderWriterLock.ReleaseReaderLock"/> leaves the read lock released.
   /// </summary>
-  [Test]
+  [Fact]
   public void ReleaseReaderLockSurvivesAnInterrupt()
     => AssertReleasedDespiteInterrupt(l => l.AcquireReaderLock(), l => l.ReleaseReaderLock(), s => s.IsReadLockHeld);
 
   /// <summary>
   /// An interrupt during <see cref="Log4NetReaderWriterLock.ReleaseWriterLock"/> leaves the write lock released.
   /// </summary>
-  [Test]
+  [Fact]
   public void ReleaseWriterLockSurvivesAnInterrupt()
     => AssertReleasedDespiteInterrupt(l => l.AcquireWriterLock(), l => l.ReleaseWriterLock(), s => s.IsWriteLockHeld);
 
@@ -91,16 +90,16 @@ public class ReaderWriterLockTest
     })
     { IsBackground = true };
     worker.Start();
-    Assert.That(acquired.Wait(TimeSpan.FromSeconds(10)), Is.True);
+    Assert.True(acquired.Wait(TimeSpan.FromSeconds(10)));
     SetSpinLockHeld(slim, true);
     go.Set();
     // the exit spins on the held spin lock; an unfixed release throws and ends the worker here
     worker.Join(TimeSpan.FromMilliseconds(500));
     SetSpinLockHeld(slim, false);
-    Assert.That(worker.Join(TimeSpan.FromSeconds(10)), Is.True);
-    Assert.That(failure, Is.Null);
-    Assert.That(heldAfterRelease, Is.False);
-    Assert.That(interruptKept, Is.True);
+    Assert.True(worker.Join(TimeSpan.FromSeconds(10)));
+    Assert.Null(failure);
+    Assert.False(heldAfterRelease);
+    Assert.True(interruptKept);
   }
 
   /// <summary>

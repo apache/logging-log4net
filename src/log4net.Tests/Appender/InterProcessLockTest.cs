@@ -23,7 +23,7 @@ using System.Threading.Tasks;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Tests.Appender.Internal;
-using NUnit.Framework;
+using Xunit;
 using PeanutButter.Utils;
 
 namespace log4net.Tests.Appender;
@@ -31,14 +31,12 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// Tests of <see cref="FileAppender.InterProcessLock"/> that do not fit into <see cref="FileAppenderTest"/>.
 /// </summary>
-[TestFixture]
 public sealed class InterProcessLockTest
 {
   /// <summary>
   /// The mutex is released before the failed seek is reported, so an error handler that throws cannot keep it.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AnErrorHandlerThatThrowsDoesNotKeepTheMutex()
   {
     using AutoTempFolder folder = new();
@@ -70,7 +68,7 @@ public sealed class InterProcessLockTest
     appender.ErrorHandler = new RecordingErrorHandler();
     appender.Close();
 
-    Assert.That(TestFileAppenders.ReadWhileOpen(file), Is.EqualTo("written" + Environment.NewLine));
+    Assert.Equal("written" + Environment.NewLine, TestFileAppenders.ReadWhileOpen(file));
   }
 
   /// <summary>An error handler that throws what it is given.</summary>

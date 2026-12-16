@@ -30,15 +30,13 @@ using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 using TraceListener = System.Diagnostics.TraceListener;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
 /// <summary>
 /// A lone surrogate must not stop an appender, whatever writer the application gave it.
 /// </summary>
-[TestFixture]
-[NonParallelizable]
 public class LoneSurrogateTest
 {
   /// <summary>Stands in for an appender outside this repository, on either overload.</summary>
@@ -104,8 +102,10 @@ public class LoneSurrogateTest
 
   /// <summary>The report's fixture: the event and every later one used to be lost.</summary>
   /// <param name="immediateFlush">Whether the appender flushes after each event.</param>
-  [Test]
-  public void TextWriterAppenderKeepsWriting([Values] bool immediateFlush)
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void TextWriterAppenderKeepsWriting(bool immediateFlush)
   {
     MemoryStream sink = new();
     TextWriterAppender appender = new()
@@ -115,31 +115,31 @@ public class LoneSurrogateTest
       ImmediateFlush = immediateFlush
     };
 
-    Assert.That(SinkOf(appender, sink, "before", "a\ud83db", "after"), Is.EqualTo(@"[before][a\ud83db][after]"));
+    Assert.Equal(@"[before][a\ud83db][after]", SinkOf(appender, sink, "before", "a\ud83db", "after"));
   }
 
   /// <summary>A surrogate last in one event must not pair with the first of the next.</summary>
-  [Test]
+  [Fact]
   public void EventsDoNotShareAPair()
   {
     MemoryStream sink = new();
     TextWriterAppender appender = new() { Layout = NewLayout("%message"), Writer = new StreamWriter(sink) };
 
-    Assert.That(SinkOf(appender, sink, "a\ud83d", "\ude00b"), Is.EqualTo(@"a\ud83d" + @"\ude00b"));
+    Assert.Equal(@"a\ud83d" + @"\ude00b", SinkOf(appender, sink, "a\ud83d", "\ude00b"));
   }
 
   /// <summary>Whole pairs reach the sink as they are, however the layout writes them.</summary>
-  [Test]
+  [Fact]
   public void PairsWrittenApartStayPairs()
   {
     MemoryStream sink = new();
     TextWriterAppender appender = new() { Layout = new SplittingLayout(), Writer = new StreamWriter(sink) };
 
-    Assert.That(SinkOf(appender, sink, "ignored"), Is.EqualTo("\U0001F600\U0001F600"));
+    Assert.Equal("\U0001F600\U0001F600", SinkOf(appender, sink, "ignored"));
   }
 
   /// <summary>Exception text goes through its own write, with a layout that leaves it to the appender.</summary>
-  [Test]
+  [Fact]
   public void ExceptionTextIsEscaped()
   {
     MemoryStream sink = new();
@@ -151,12 +151,12 @@ public class LoneSurrogateTest
     appender.Close();
 
     string written = Encoding.UTF8.GetString(sink.ToArray());
-    Assert.That(written, Contains.Substring(@"a\ud83db").Using(StringComparison.Ordinal));
-    Assert.That(written.EndsWith("second ", StringComparison.Ordinal), Is.True);
+    Assert.Contains(@"a\ud83db", written, StringComparison.Ordinal);
+    Assert.EndsWith("second ", written, StringComparison.Ordinal);
   }
 
   /// <summary>A maximum width cuts by UTF-16 unit, so well-formed content can be the trigger.</summary>
-  [Test]
+  [Fact]
   public void WidthCuttingAPairDoesNotStopTheAppender()
   {
     MemoryStream sink = new();
@@ -164,20 +164,21 @@ public class LoneSurrogateTest
 
     string written = SinkOf(appender, sink, "\U0001F600abcd", "next");
 
-    Assert.That(written.EndsWith("[next]", StringComparison.Ordinal), Is.True);
-    Assert.That(written.Any(char.IsSurrogate), Is.False);
+    Assert.EndsWith("[next]", written, StringComparison.Ordinal);
+    Assert.DoesNotContain(written, char.IsSurrogate);
   }
 
   /// <summary>The cut drops a pair it would split, and the shorter text is padded as usual.</summary>
   /// <param name="pattern">The conversion pattern.</param>
   /// <param name="message">The logged message.</param>
   /// <param name="expected">The rendered text.</param>
-  [TestCase("%.0message", "\U0001F600", "", TestName = "WidthZero")]
-  [TestCase("%.4message", "\U0001F600abcd", "abcd", TestName = "CutAfterAPair")]
-  [TestCase("%.5message", "\U0001F600abcd", "abcd", TestName = "CutInsideAPair")]
-  [TestCase("%.6message", "\U0001F600abcd", "\U0001F600abcd", TestName = "NoCut")]
-  [TestCase("%6.5message", "\U0001F600abcd", "  abcd", TestName = "PaddedAfterTheCut")]
-  [TestCase("%.5message", "x\U0001F600abc", "\U0001F600abc", TestName = "CutBeforeAPair")]
+  [Theory]
+  [InlineData("%.0message", "\U0001F600", "")] // WidthZero
+  [InlineData("%.4message", "\U0001F600abcd", "abcd")] // CutAfterAPair
+  [InlineData("%.5message", "\U0001F600abcd", "abcd")] // CutInsideAPair
+  [InlineData("%.6message", "\U0001F600abcd", "\U0001F600abcd")] // NoCut
+  [InlineData("%6.5message", "\U0001F600abcd", "  abcd")] // PaddedAfterTheCut
+  [InlineData("%.5message", "x\U0001F600abc", "\U0001F600abc")] // CutBeforeAPair
   public void WidthKeepsPairsWhole(string pattern, string message, string expected)
   {
     RecordingErrorHandler errorHandler = new();
@@ -186,12 +187,12 @@ public class LoneSurrogateTest
 
     appender.DoAppend(NewEvent(message));
 
-    Assert.That(errorHandler.Messages, Is.Empty);
-    Assert.That(appender.Output.ToString(), Is.EqualTo(expected));
+    Assert.Empty(errorHandler.Messages);
+    Assert.Equal(expected, appender.Output.ToString());
   }
 
   /// <summary>A low surrogate that was alone already has no pair to protect, so it stays and gets escaped.</summary>
-  [Test]
+  [Fact]
   public void WidthKeepsALoneLowSurrogate()
   {
     ThirdPartyAppender appender = new(streaming: true) { Layout = NewLayout("%.4message") };
@@ -199,14 +200,15 @@ public class LoneSurrogateTest
 
     appender.DoAppend(NewEvent("x\ude00abc"));
 
-    Assert.That(appender.Output.ToString(), Is.EqualTo(@"\ude00abc"));
+    Assert.Equal(@"\ude00abc", appender.Output.ToString());
   }
 
   /// <summary>Console.SetOut with a stream writer used to stop all three, and the application's own writes.</summary>
   /// <param name="appenderType">The console appender.</param>
-  [TestCase(typeof(ConsoleAppender))]
-  [TestCase(typeof(AnsiColorTerminalAppender))]
-  [TestCase(typeof(ManagedColoredConsoleAppender))]
+  [Theory]
+  [InlineData(typeof(ConsoleAppender))]
+  [InlineData(typeof(AnsiColorTerminalAppender))]
+  [InlineData(typeof(ManagedColoredConsoleAppender))]
   public void ConsoleAppendersKeepWriting(Type appenderType)
   {
     MemoryStream sink = new();
@@ -229,11 +231,11 @@ public class LoneSurrogateTest
 
     // The ANSI appender closes each event with a reset sequence.
     string written = Regex.Replace(Encoding.UTF8.GetString(sink.ToArray()), @"\x1b\[0m", string.Empty);
-    Assert.That(written, Is.EqualTo(@"[a\ud83db][after]"));
+    Assert.Equal(@"[a\ud83db][after]", written);
   }
 
   /// <summary>A listener over a stream writes message and category to the same writer.</summary>
-  [Test]
+  [Fact]
   public void TraceAppenderKeepsWriting()
   {
     MemoryStream sink = new();
@@ -256,26 +258,28 @@ public class LoneSurrogateTest
       Trace.Listeners.AddRange(previous);
     }
 
-    Assert.That(Encoding.UTF8.GetString(sink.ToArray()), Is.EqualTo(@"a\ud83db: [a\ud83db]after: [after]"));
+    Assert.Equal(@"a\ud83db: [a\ud83db]after: [after]", Encoding.UTF8.GetString(sink.ToArray()));
   }
 
   /// <summary>Escaping sits in the base class, so an appender outside this repository gets it unasked.</summary>
   /// <param name="streaming">Which overload of <c>RenderLoggingEvent</c> the appender calls.</param>
-  [Test]
-  public void ThirdPartyAppendersGetTheEscape([Values] bool streaming)
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void ThirdPartyAppendersGetTheEscape(bool streaming)
   {
     ThirdPartyAppender appender = new(streaming) { Layout = NewLayout("[%message]") };
     appender.ActivateOptions();
 
     appender.DoAppend(NewEvent("a\ud83db"));
 
-    Assert.That(appender.Output.ToString(), Is.EqualTo(@"[a\ud83db]"));
+    Assert.Equal(@"[a\ud83db]", appender.Output.ToString());
   }
 
   /// <summary>
   /// Pin, passes without the central escape too: the bytes of a file stay what the encoder wrote.
   /// </summary>
-  [Test]
+  [Fact]
   public void FileAppenderOutputStaysTheSame()
   {
     string path = Path.GetTempFileName();
@@ -291,7 +295,7 @@ public class LoneSurrogateTest
       appender.DoAppend(NewEvent("a\ud83db"));
       appender.Close();
 
-      Assert.That(File.ReadAllBytes(path), Is.EqualTo(new byte[] { 0x61, 0x5C, 0x75, 0x64, 0x38, 0x33, 0x64, 0x62 }));
+      Assert.Equal(new byte[] { 0x61, 0x5C, 0x75, 0x64, 0x38, 0x33, 0x64, 0x62 }, File.ReadAllBytes(path));
     }
     finally
     {

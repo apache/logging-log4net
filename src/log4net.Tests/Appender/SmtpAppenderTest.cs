@@ -35,7 +35,7 @@ using log4net.Repository;
 using log4net.Tests.Appender.Internal;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
@@ -44,26 +44,25 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// Tests for <see cref="SmtpAppender"/>.
 /// </summary>
-[TestFixture]
 public class SmtpAppenderTest
 {
   /// <summary>The obsolete appender splits an oversize batch as the Ext.Mail one does.</summary>
-  [Test]
+  [Fact]
   public void ABatchOverTheBudgetIsSplitIntoSeveralMails()
   {
     RecordingSmtpAppender appender = CreateRecordingAppender();
 
     SendBatch(appender, new string('a', 1500), new string('b', 1500), new string('c', 1500), new string('d', 1500));
 
-    Assert.That(appender.Bodies, Is.EqualTo(new[]
+    Assert.Equal(new[]
     {
       "H\n" + new string('a', 1500) + "\n" + new string('b', 1500) + "\nF\n",
       "H\n" + new string('c', 1500) + "\n" + new string('d', 1500) + "\nF\n",
-    }));
+    }, appender.Bodies);
   }
 
   /// <summary>It sends synchronously, so each mail needs its own catch: one refused part does not cost the rest.</summary>
-  [Test]
+  [Fact]
   public void ARefusedMailDoesNotCostTheRestOfTheBatch()
   {
     RecordingSmtpAppender appender = CreateRecordingAppender();
@@ -71,11 +70,11 @@ public class SmtpAppenderTest
 
     SendBatch(appender, new string('a', 1500), new string('b', 1500), new string('c', 1500));
 
-    Assert.That(appender.Bodies, Is.EqualTo(new[] { "H\n" + new string('c', 1500) + "\nF\n" }));
+    Assert.Equal(new[] { "H\n" + new string('c', 1500) + "\nF\n" }, appender.Bodies);
   }
 
   /// <summary>A record that does not fit even alone is cut and reported.</summary>
-  [Test]
+  [Fact]
   public void ARecordOverTheBudgetIsCutAndReported()
   {
     RecordingSmtpAppender appender = CreateRecordingAppender();
@@ -84,12 +83,12 @@ public class SmtpAppenderTest
 
     SendBatch(appender, new string('a', 5000));
 
-    Assert.That(appender.Bodies, Is.EqualTo(new[] { "H\n" + new string('a', 4078) + "...[truncated]F\n" }));
-    Assert.That(errorHandler.Messages, Has.Count.EqualTo(1));
+    Assert.Equal(new[] { "H\n" + new string('a', 4078) + "...[truncated]F\n" }, appender.Bodies);
+    Assert.Single(errorHandler.Messages);
   }
 
   /// <summary>Header and footer that leave no room for record text are reported at activation.</summary>
-  [Test]
+  [Fact]
   public void HeaderAndFooterOverTheBudgetAreReported()
   {
     PatternLayout layout = new() { ConversionPattern = "%m%n", Header = new string('h', 4090), Footer = "F\n" };
@@ -99,18 +98,18 @@ public class SmtpAppenderTest
 
     appender.ActivateOptions();
 
-    Assert.That(errorHandler.Messages, Has.Count.EqualTo(1));
+    Assert.Single(errorHandler.Messages);
   }
 
   /// <summary>1 MiB, as for the Ext.Mail appender.</summary>
-  [Test]
+  [Fact]
   public void MaxBodySizeDefaultsTo1MiB()
-    => Assert.That(new SmtpAppender().MaxBodySize, Is.EqualTo(1048576));
+    => Assert.Equal(1048576, new SmtpAppender().MaxBodySize);
 
   /// <summary>
   /// An event that fails to render is replaced by a marker; the mail still carries the others.
   /// </summary>
-  [Test]
+  [Fact]
   public void EventThatFailsToRenderBecomesAMarkerInTheMail()
   {
     RecordingErrorHandler errorHandler = new();
@@ -118,18 +117,18 @@ public class SmtpAppenderTest
 
     SendBatch(appender, "a", ThrowingLayout.FailingMessage, "c");
 
-    Assert.That(appender.Bodies, Is.EqualTo(new[]
+    Assert.Equal(new[]
     {
       "a\n<log4net.Error>Exception rendering event</log4net.Error>" + Environment.NewLine + "c\n"
-    }));
-    Assert.That(errorHandler.Messages, Has.Count.EqualTo(1));
+    }, appender.Bodies);
+    Assert.Single(errorHandler.Messages);
   }
 
   /// <summary>
   /// The name <c>utf-16</c> leaves the byte order to the first two bytes of the body. The appender
   /// writes its own mark there, so U+FFFE from the first record is text and not a mark.
   /// </summary>
-  [Test]
+  [Fact]
   public void AUtf16BodyStartsWithAByteOrderMark()
   {
     RecordingSmtpAppender appender = CreateRecordingAppender();
@@ -138,11 +137,11 @@ public class SmtpAppenderTest
 
     SendBatch(appender, "\ufffelogin failed for mallory", "login failed for bob");
 
-    Assert.That(appender.Bodies, Is.EqualTo(new[] { "\ufeff\ufffelogin failed for mallory\nlogin failed for bob\n" }));
+    Assert.Equal(new[] { "\ufeff\ufffelogin failed for mallory\nlogin failed for bob\n" }, appender.Bodies);
   }
 
   /// <summary>The name <c>utf-32</c> leaves the byte order open too, and U+FFFE could pass for a mark there.</summary>
-  [Test]
+  [Fact]
   public void AUtf32BodyStartsWithAByteOrderMark()
   {
     RecordingSmtpAppender appender = CreateRecordingAppender();
@@ -151,11 +150,11 @@ public class SmtpAppenderTest
 
     SendBatch(appender, "\ufffelogin failed for mallory", "login failed for bob");
 
-    Assert.That(appender.Bodies, Is.EqualTo(new[] { "\ufeff\ufffelogin failed for mallory\nlogin failed for bob\n" }));
+    Assert.Equal(new[] { "\ufeff\ufffelogin failed for mallory\nlogin failed for bob\n" }, appender.Bodies);
   }
 
   /// <summary>The mark is part of the body: a record cut to fit leaves two bytes for it.</summary>
-  [Test]
+  [Fact]
   public void ARecordCutInUtf16LeavesRoomForTheMark()
   {
     RecordingSmtpAppender appender = CreateRecordingAppender();
@@ -164,11 +163,11 @@ public class SmtpAppenderTest
     SendBatch(appender, new string('a', 5000));
 
     // 4096 bytes less the mark, header, footer and marker, at two bytes a character.
-    Assert.That(appender.Bodies, Is.EqualTo(new[] { "\ufeffH\n" + new string('a', 2029) + "...[truncated]F\n" }));
+    Assert.Equal(new[] { "\ufeffH\n" + new string('a', 2029) + "...[truncated]F\n" }, appender.Bodies);
   }
 
   /// <summary>Every mail of a split batch is a body of its own and starts with the mark.</summary>
-  [Test]
+  [Fact]
   public void EveryMailOfASplitUtf16BatchStartsWithTheMark()
   {
     RecordingSmtpAppender appender = CreateRecordingAppender();
@@ -176,15 +175,16 @@ public class SmtpAppenderTest
 
     SendBatch(appender, new string('a', 1500), new string('b', 1500));
 
-    Assert.That(appender.Bodies, Has.Count.EqualTo(2));
+    Assert.Equal(2, appender.Bodies.Count);
     // Compared as characters: a culture-sensitive StartsWith ignores U+FEFF.
-    Assert.That(appender.Bodies.ConvertAll(body => body[0]), Is.All.EqualTo('\ufeff'));
+    Assert.All(appender.Bodies.ConvertAll(body => body[0]), m => Assert.Equal('\ufeff', m));
   }
 
   /// <summary>Only <c>utf-16</c> and <c>utf-32</c> need the mark: the other names fix the byte order or have none.</summary>
-  [TestCase("utf-8")]
-  [TestCase("utf-16BE")]
-  [TestCase("iso-8859-1")]
+  [Theory]
+  [InlineData("utf-8")]
+  [InlineData("utf-16BE")]
+  [InlineData("iso-8859-1")]
   public void OtherBodyEncodingsGetNoMark(string encoding)
   {
     RecordingSmtpAppender appender = CreateRecordingAppender();
@@ -192,12 +192,13 @@ public class SmtpAppenderTest
 
     SendBatch(appender, "login failed for mallory");
 
-    Assert.That(appender.Bodies, Is.EqualTo(new[] { "H\nlogin failed for mallory\nF\n" }));
+    Assert.Equal(new[] { "H\nlogin failed for mallory\nF\n" }, appender.Bodies);
   }
 
   /// <summary>The mark counts when header and footer are checked against the budget at activation.</summary>
-  [TestCase(2031, 0)]
-  [TestCase(2032, 1)]
+  [Theory]
+  [InlineData(2031, 0)]
+  [InlineData(2032, 1)]
   public void TheMarkCountsWhenHeaderAndFooterAreChecked(int headerLength, int reports)
   {
     // In utf-16: 2 bytes for the mark, 2 a character for header and footer, 28 for the truncation marker.
@@ -214,7 +215,7 @@ public class SmtpAppenderTest
 
     appender.ActivateOptions();
 
-    Assert.That(errorHandler.Messages, Has.Count.EqualTo(reports));
+    Assert.Equal(reports, errorHandler.Messages.Count);
   }
 
   private static RecordingSmtpAppender CreateRecordingAppender()
@@ -255,15 +256,15 @@ public class SmtpAppenderTest
   }
 
   /// <summary>An unbounded send stalls every thread logging through the appender.</summary>
-  [Test]
+  [Fact]
   public void SendTimeoutMillisDefaultsToFifteenSeconds()
-    => Assert.That(new SmtpAppender().SendTimeoutMillis, Is.EqualTo(15_000));
+    => Assert.Equal(15_000, new SmtpAppender().SendTimeoutMillis);
 
   /// <summary>
   /// A best fit fallback turns U+FF1C into <c>&lt;</c> after the layout. The configured encoding
   /// object stays on the message: a clone would change the transfer encoding it picks.
   /// </summary>
-  [Test]
+  [Fact]
   public void BodyEscapesWhatTheEncodingCannotCarry()
   {
     Encoding latin1 = Encoding.GetEncoding("iso-8859-1");
@@ -272,19 +273,19 @@ public class SmtpAppenderTest
     using MailMessage message = new();
     appender.Invoke<object?>("FillMailMessage", [message, "a\uff1cb\u00e4\ud800"]);
 
-    Assert.That(message.Body, Is.EqualTo("a\\uff1cb\u00e4\\ud800"));
-    Assert.That(message.BodyEncoding, Is.SameAs(latin1));
+    Assert.Equal("a\\uff1cb\u00e4\\ud800", message.Body);
+    Assert.Same(latin1, message.BodyEncoding);
   }
 
   /// <summary><see cref="System.Net.Mail.SmtpClient"/> treats 0 as "do not wait".</summary>
-  [TestCase(0)]
-  [TestCase(-1)]
+  [Theory]
+  [InlineData(0)]
+  [InlineData(-1)]
   public void SendTimeoutMillisRejectsValuesThatAreNotPositive(int value)
-    => Assert.That(() => new SmtpAppender().SendTimeoutMillis = value,
-      Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => new SmtpAppender().SendTimeoutMillis = value);
 
   /// <summary>A silent server must not hold the logging call for the 100 second default.</summary>
-  [Test]
+  [Fact]
   [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
     Justification = "TcpListener is not IDisposable on net462. Stop() in the finally.")]
   public void AnUnresponsiveServerDoesNotStallTheLoggingCall()
@@ -336,8 +337,8 @@ public class SmtpAppenderTest
       log.Error("Message");
       stopwatch.Stop();
 
-      Assert.That(stopwatch.ElapsedMilliseconds, Is.LessThan(generousBoundMillis));
-      Assert.That(errorHandler.Messages, Is.Not.Empty);
+      Assert.True(stopwatch.ElapsedMilliseconds < generousBoundMillis);
+      Assert.NotEmpty(errorHandler.Messages);
     }
     finally
     {

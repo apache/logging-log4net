@@ -24,22 +24,19 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
 /// <summary>
 /// Tests for <see cref="EncodingWithoutPreamble"/>
 /// </summary>
-[TestFixture]
 public sealed class EncodingWithoutPreambleTest
 {
   /// <summary>
   /// Tests the wrapping functionality
   /// </summary>
-  [Test]
-  [System.Diagnostics.CodeAnalysis.SuppressMessage("Assertion", "NUnit2010:Use EqualConstraint for better assertion messages in case of failure",
-    Justification = "Is.EqualTo checks the type first, we just want to call Equals()")]
+  [Fact]
   public void WrappedTest()
   {
     Encoding wrapped = Encoding.UTF8;
@@ -48,12 +45,12 @@ public sealed class EncodingWithoutPreambleTest
       .GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance)
       .First()
       .Invoke([wrapped]);
-    Assert.That(target.Equals(wrapped));
+    Assert.True(target.Equals(wrapped));
     const string text = "Hallöchen!";
     byte[] bytes = wrapped.GetBytes(text);
-    Assert.That(target.GetBytes(text), Is.EqualTo(bytes));
-    Assert.That(target.GetString(bytes), Is.EqualTo(wrapped.GetString(bytes)));
-    Assert.That(wrapped.GetPreamble(), Is.EqualTo(new byte[] { 0xEF, 0xBB, 0xBF }).AsCollection);
-    Assert.That(target.GetPreamble(), Is.EqualTo(Array.Empty<byte>()).AsCollection);
+    Assert.Equal(bytes, target.GetBytes(text));
+    Assert.Equal(wrapped.GetString(bytes), target.GetString(bytes));
+    Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, wrapped.GetPreamble());
+    Assert.Equal(Array.Empty<byte>(), target.GetPreamble());
   }
 }

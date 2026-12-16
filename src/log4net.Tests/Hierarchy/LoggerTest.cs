@@ -25,7 +25,7 @@ using log4net.Core;
 using log4net.Repository.Hierarchy;
 using log4net.Tests.Appender;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Hierarchy;
 
@@ -33,10 +33,9 @@ namespace log4net.Tests.Hierarchy;
 /// Used for internal unit testing the <see cref="Logger"/> class.
 /// </summary>
 /// <remarks>
-/// Internal unit test. Uses the NUnit test harness.
+/// Internal unit test. Uses the xUnit test harness.
 /// </remarks>
-[TestFixture]
-public sealed class LoggerTest
+public sealed class LoggerTest : IDisposable
 {
   private Logger? _log;
 
@@ -46,8 +45,7 @@ public sealed class LoggerTest
   /// <summary>
   /// Any steps that happen after each test go here
   /// </summary>
-  [TearDown]
-  public void TearDown()
+  public void Dispose()
   {
     // Regular users should not use the clear method lightly!
     LogManager.GetRepository().ResetConfiguration();
@@ -58,7 +56,7 @@ public sealed class LoggerTest
   /// <summary>
   /// Add an appender and see if it can be retrieved.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestAppender1()
   {
     _log = (Logger)LogManager.GetLogger("test").Logger;
@@ -68,10 +66,10 @@ public sealed class LoggerTest
     IEnumerator enumAppenders = ((IEnumerable)_log.Appenders).GetEnumerator();
     try
     {
-      Assert.That(enumAppenders.MoveNext());
+      Assert.True(enumAppenders.MoveNext());
       CountingAppender? aHat = (CountingAppender?)enumAppenders.Current;
-      Assert.That(aHat, Is.Not.Null);
-      Assert.That(aHat, Is.EqualTo(a1));
+      Assert.NotNull(aHat);
+      Assert.Equal(a1, aHat);
     }
     finally
     {
@@ -86,7 +84,7 @@ public sealed class LoggerTest
   /// Add an appender X, Y, remove X and check if Y is the only
   /// remaining appender.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestAppender2()
   {
     CountingAppender a1 = new() { Name = "testAppender2.1" };
@@ -95,28 +93,28 @@ public sealed class LoggerTest
     _log = (Logger)LogManager.GetLogger("test").Logger;
     _log.AddAppender(a1);
     _log.AddAppender(a2);
-    Assert.That(_log.Appenders, Has.Count.EqualTo(2));
+    Assert.Equal(2, _log.Appenders.Count);
 
     CountingAppender? aHat = (CountingAppender?)_log.GetAppender(a1.Name);
-    Assert.That(aHat, Is.EqualTo(a1));
+    Assert.Equal(a1, aHat);
 
     aHat = (CountingAppender?)_log.GetAppender(a2.Name);
-    Assert.That(aHat, Is.Not.Null);
-    Assert.That(aHat, Is.EqualTo(a2));
+    Assert.NotNull(aHat);
+    Assert.Equal(a2, aHat);
 
     // By name.
     IAppender? removedAppender = _log.RemoveAppender("testAppender2.1");
-    Assert.That(removedAppender, Is.SameAs(a1));
-    Assert.That(_log.Appenders, Has.Count.EqualTo(1));
+    Assert.Same(a1, removedAppender);
+    Assert.Single(_log.Appenders);
 
     IEnumerator enumAppenders = ((IEnumerable)_log.Appenders).GetEnumerator();
     try
     {
-      Assert.That(enumAppenders.MoveNext());
+      Assert.True(enumAppenders.MoveNext());
       aHat = (CountingAppender?)enumAppenders.Current;
-      Assert.That(aHat, Is.Not.Null);
-      Assert.That(aHat, Is.SameAs(a2));
-      Assert.That(enumAppenders.MoveNext(), Is.False);
+      Assert.NotNull(aHat);
+      Assert.Same(a2, aHat);
+      Assert.False(enumAppenders.MoveNext());
     }
     finally
     {
@@ -127,18 +125,18 @@ public sealed class LoggerTest
     }
 
     aHat = (CountingAppender?)_log.GetAppender(a2.Name);
-    Assert.That(aHat, Is.Not.Null);
-    Assert.That(aHat, Is.SameAs(a2));
+    Assert.NotNull(aHat);
+    Assert.Same(a2, aHat);
 
     // By appender.
     removedAppender = _log.RemoveAppender(a2);
-    Assert.That(removedAppender, Is.SameAs(a2));
-    Assert.That(_log.Appenders, Is.Empty);
+    Assert.Same(a2, removedAppender);
+    Assert.Empty(_log.Appenders);
 
     enumAppenders = ((IEnumerable)_log.Appenders).GetEnumerator();
     try
     {
-      Assert.That(enumAppenders.MoveNext(), Is.False);
+      Assert.False(enumAppenders.MoveNext());
     }
     finally
     {
@@ -152,7 +150,7 @@ public sealed class LoggerTest
   /// <summary>
   /// Test if logger a.b inherits its appender from a.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestAdditivity1()
   {
     Logger a = (Logger)LogManager.GetLogger("a").Logger;
@@ -160,24 +158,24 @@ public sealed class LoggerTest
     CountingAppender ca = new();
 
     a.AddAppender(ca);
-    Assert.That(a.Repository, Is.Not.Null);
+    Assert.NotNull(a.Repository);
     a.Repository.Configured = true;
 
-    Assert.That(ca.Counter, Is.EqualTo(0));
+    Assert.Equal(0, ca.Counter);
     ab.Log(Level.Debug, TestLogMessage, null);
-    Assert.That(ca.Counter, Is.EqualTo(1));
+    Assert.Equal(1, ca.Counter);
     ab.Log(Level.Info, TestLogMessage, null);
-    Assert.That(ca.Counter, Is.EqualTo(2));
+    Assert.Equal(2, ca.Counter);
     ab.Log(Level.Warn, TestLogMessage, null);
-    Assert.That(ca.Counter, Is.EqualTo(3));
+    Assert.Equal(3, ca.Counter);
     ab.Log(Level.Error, TestLogMessage, null);
-    Assert.That(ca.Counter, Is.EqualTo(4));
+    Assert.Equal(4, ca.Counter);
   }
 
   /// <summary>
   /// Test multiple additivity.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestAdditivity2()
   {
     Logger a = (Logger)LogManager.GetLogger("a").Logger;
@@ -190,29 +188,29 @@ public sealed class LoggerTest
 
     a.AddAppender(ca1);
     abc.AddAppender(ca2);
-    Assert.That(a.Repository, Is.Not.Null);
+    Assert.NotNull(a.Repository);
     a.Repository.Configured = true;
 
-    Assert.That(ca1.Counter, Is.EqualTo(0));
-    Assert.That(ca2.Counter, Is.EqualTo(0));
+    Assert.Equal(0, ca1.Counter);
+    Assert.Equal(0, ca2.Counter);
 
     ab.Log(Level.Debug, TestLogMessage, null);
-    Assert.That(ca1.Counter, Is.EqualTo(1));
-    Assert.That(ca2.Counter, Is.EqualTo(0));
+    Assert.Equal(1, ca1.Counter);
+    Assert.Equal(0, ca2.Counter);
 
     abc.Log(Level.Debug, TestLogMessage, null);
-    Assert.That(ca1.Counter, Is.EqualTo(2));
-    Assert.That(ca2.Counter, Is.EqualTo(1));
+    Assert.Equal(2, ca1.Counter);
+    Assert.Equal(1, ca2.Counter);
 
     x.Log(Level.Debug, TestLogMessage, null);
-    Assert.That(ca1.Counter, Is.EqualTo(2));
-    Assert.That(ca2.Counter, Is.EqualTo(1));
+    Assert.Equal(2, ca1.Counter);
+    Assert.Equal(1, ca2.Counter);
   }
 
   /// <summary>
   /// Test additivity flag.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestAdditivity3()
   {
     Logger root = ((Repository.Hierarchy.Hierarchy)LogManager.GetRepository()).Root;
@@ -227,35 +225,35 @@ public sealed class LoggerTest
     root.AddAppender(caRoot);
     a.AddAppender(caA);
     abc.AddAppender(caAbc);
-    Assert.That(a.Repository, Is.Not.Null);
+    Assert.NotNull(a.Repository);
     a.Repository.Configured = true;
 
-    Assert.That(caRoot.Counter, Is.EqualTo(0));
-    Assert.That(caA.Counter, Is.EqualTo(0));
-    Assert.That(caAbc.Counter, Is.EqualTo(0));
+    Assert.Equal(0, caRoot.Counter);
+    Assert.Equal(0, caA.Counter);
+    Assert.Equal(0, caAbc.Counter);
 
     ab.Additivity = false;
 
     a.Log(Level.Debug, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(1));
-    Assert.That(caA.Counter, Is.EqualTo(1));
-    Assert.That(caAbc.Counter, Is.EqualTo(0));
+    Assert.Equal(1, caRoot.Counter);
+    Assert.Equal(1, caA.Counter);
+    Assert.Equal(0, caAbc.Counter);
 
     ab.Log(Level.Debug, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(1));
-    Assert.That(caA.Counter, Is.EqualTo(1));
-    Assert.That(caAbc.Counter, Is.EqualTo(0));
+    Assert.Equal(1, caRoot.Counter);
+    Assert.Equal(1, caA.Counter);
+    Assert.Equal(0, caAbc.Counter);
 
     abc.Log(Level.Debug, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(1));
-    Assert.That(caA.Counter, Is.EqualTo(1));
-    Assert.That(caAbc.Counter, Is.EqualTo(1));
+    Assert.Equal(1, caRoot.Counter);
+    Assert.Equal(1, caA.Counter);
+    Assert.Equal(1, caAbc.Counter);
   }
 
   /// <summary>
   /// Test the ability to disable a level of message
   /// </summary>
-  [Test]
+  [Fact]
   public void TestDisable1()
   {
     CountingAppender caRoot = new();
@@ -266,100 +264,100 @@ public sealed class LoggerTest
     h.Threshold = Level.Info;
     h.Configured = true;
 
-    Assert.That(caRoot.Counter, Is.EqualTo(0));
+    Assert.Equal(0, caRoot.Counter);
 
     root.Log(Level.Debug, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(0));
+    Assert.Equal(0, caRoot.Counter);
     root.Log(Level.Info, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(1));
+    Assert.Equal(1, caRoot.Counter);
     root.Log(Level.Warn, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(2));
+    Assert.Equal(2, caRoot.Counter);
     root.Log(Level.Warn, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(3));
+    Assert.Equal(3, caRoot.Counter);
 
     h.Threshold = Level.Warn;
     root.Log(Level.Debug, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(3));
+    Assert.Equal(3, caRoot.Counter);
     root.Log(Level.Info, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(3));
+    Assert.Equal(3, caRoot.Counter);
     root.Log(Level.Warn, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(4));
+    Assert.Equal(4, caRoot.Counter);
     root.Log(Level.Error, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(5));
+    Assert.Equal(5, caRoot.Counter);
     root.Log(Level.Error, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(6));
+    Assert.Equal(6, caRoot.Counter);
 
     h.Threshold = Level.Off;
     root.Log(Level.Debug, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(6));
+    Assert.Equal(6, caRoot.Counter);
     root.Log(Level.Info, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(6));
+    Assert.Equal(6, caRoot.Counter);
     root.Log(Level.Warn, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(6));
+    Assert.Equal(6, caRoot.Counter);
     root.Log(Level.Error, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(6));
+    Assert.Equal(6, caRoot.Counter);
     root.Log(Level.Fatal, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(6));
+    Assert.Equal(6, caRoot.Counter);
     root.Log(Level.Fatal, TestLogMessage, null);
-    Assert.That(caRoot.Counter, Is.EqualTo(6));
+    Assert.Equal(6, caRoot.Counter);
   }
 
   /// <summary>
   /// Tests the Exists method of the Logger class
   /// </summary>
-  [Test]
+  [Fact]
   public void TestExists()
   {
     ILog a = LogManager.GetLogger("a");
-    Assert.That(a, Is.Not.Null);
+    Assert.NotNull(a);
     ILog aB = LogManager.GetLogger("a.b");
-    Assert.That(aB, Is.Not.Null);
+    Assert.NotNull(aB);
     ILog aBc = LogManager.GetLogger("a.b.c");
-    Assert.That(aBc, Is.Not.Null);
+    Assert.NotNull(aBc);
 
     ILog? t = LogManager.Exists("xx");
-    Assert.That(t, Is.Null);
+    Assert.Null(t);
     t = LogManager.Exists("a");
-    Assert.That(t, Is.SameAs(a));
+    Assert.Same(a, t);
     t = LogManager.Exists("a.b");
-    Assert.That(t, Is.SameAs(aB));
+    Assert.Same(aB, t);
     t = LogManager.Exists("a.b.c");
-    Assert.That(t, Is.SameAs(aBc));
+    Assert.Same(aBc, t);
   }
 
   /// <summary>
   /// Tests the chained level for a hierarchy
   /// </summary>
-  [Test]
+  [Fact]
   public void TestHierarchy1()
   {
     Repository.Hierarchy.Hierarchy h = new() { Root = { Level = Level.Error } };
 
     Logger a0 = (Logger)h.GetLogger("a");
-    Assert.That(a0.Name, Is.EqualTo("a"));
-    Assert.That(a0.Level, Is.Null);
-    Assert.That(a0.EffectiveLevel, Is.SameAs(Level.Error));
+    Assert.Equal("a", a0.Name);
+    Assert.Null(a0.Level);
+    Assert.Same(Level.Error, a0.EffectiveLevel);
 
     Logger a1 = (Logger)h.GetLogger("a");
-    Assert.That(a1, Is.SameAs(a0));
+    Assert.Same(a0, a1);
   }
 
   /// <summary>
   /// Tests the ReplaceAppenders method to ensure it replaces existing appenders
   /// </summary>
-  [Test]
+  [Fact]
   public void TestReplaceAppenders()
   {
     Logger log = (Logger)LogManager.GetLogger("ReplaceAppendersTest").Logger;
     CountingAppender a1 = new() { Name = "testAppender1" };
     log.AddAppender(a1);
-    Assert.That(log.Appenders, Has.Count.EqualTo(1));
+    Assert.Single(log.Appenders);
 
     CountingAppender a2 = new() { Name = "testAppender2" };
     log.ReplaceAppenders(new IAppender[] { a2 });
-    Assert.That(log.Appenders, Has.Count.EqualTo(1));
-    Assert.That(log.GetAppender("testAppender1"), Is.Null);
-    Assert.That(log.GetAppender("testAppender2"), Is.SameAs(a2));
+    Assert.Single(log.Appenders);
+    Assert.Null(log.GetAppender("testAppender1"));
+    Assert.Same(a2, log.GetAppender("testAppender2"));
   }
 
   /// <summary>
@@ -368,7 +366,7 @@ public sealed class LoggerTest
   /// A reader thread continuously checks that the appender count never drops to zero
   /// while the writer thread calls ReplaceAppenders.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestReplaceAppendersIsAtomic()
   {
     Logger log = (Logger)LogManager.GetLogger("ReplaceAppendersAtomicTest").Logger;
@@ -401,7 +399,7 @@ public sealed class LoggerTest
     stop = true;
     reader.Join();
 
-    Assert.That(sawZeroAppenders, Is.False,
+    Assert.False(sawZeroAppenders,
       "ReplaceAppenders must never leave the logger with zero appenders (atomicity violation)");
   }
 }

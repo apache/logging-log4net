@@ -21,38 +21,37 @@ using System.Text;
 
 using log4net.Appender;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
 /// <summary>
 /// Tests for the encoding <see cref="ColoredConsoleAppender"/> writes with.
 /// </summary>
-[TestFixture]
 public class ColoredConsoleAppenderTest
 {
   private const string FullwidthLessThan = "\uff1c";
 
   /// <summary>Redirected output may be parsed, so a character the code page lacks is escaped.</summary>
-  [Test]
+  [Fact]
   public void RedirectedOutputEscapesWhatTheCodePageLacks()
-    => Assert.That(GetWriterEncoding(Encoding.GetEncoding(28591), true).GetBytes(FullwidthLessThan),
-      Is.EqualTo(Encoding.ASCII.GetBytes(@"\uff1c")));
+    => Assert.Equal(Encoding.ASCII.GetBytes(@"\uff1c"),
+      GetWriterEncoding(Encoding.GetEncoding(28591), true).GetBytes(FullwidthLessThan));
 
   /// <summary>A console window keeps what the code page makes of the character.</summary>
-  [Test]
+  [Fact]
   public void AConsoleWindowKeepsTheBestFit()
-    => Assert.That(GetWriterEncoding(Encoding.GetEncoding(28591), false).GetBytes(FullwidthLessThan),
-      Is.EqualTo(new byte[] { 0x3C }));
+    => Assert.Equal(new byte[] { 0x3C },
+      GetWriterEncoding(Encoding.GetEncoding(28591), false).GetBytes(FullwidthLessThan));
 
   /// <summary>The fallback has to be set before the preamble is hidden: the wrapper cannot take one.</summary>
-  [Test]
+  [Fact]
   public void RedirectedUtf8HasNoPreambleAndKeepsTheFallback()
   {
     Encoding encoding = GetWriterEncoding(new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), true);
 
-    Assert.That(encoding.GetPreamble(), Is.Empty);
-    Assert.That(encoding.GetBytes("\ud800"), Is.EqualTo(Encoding.ASCII.GetBytes(@"\ud800")));
+    Assert.Empty(encoding.GetPreamble());
+    Assert.Equal(Encoding.ASCII.GetBytes(@"\ud800"), encoding.GetBytes("\ud800"));
   }
 
   private static Encoding GetWriterEncoding(Encoding consoleEncoding, bool isRedirected)

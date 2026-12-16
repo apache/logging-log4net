@@ -25,11 +25,10 @@ using System.Threading;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Tests.Appender;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Core;
 
-[TestFixture]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2201:Do not raise reserved exception types")]
 public class EvaluatorTest
 {
@@ -37,8 +36,8 @@ public class EvaluatorTest
   private CountingAppender _countingAppender = new();
   private Repository.Hierarchy.Hierarchy _hierarchy = new();
 
-  [SetUp]
-  public void SetupRepository()
+  /// <summary>Prepares each test.</summary>
+  public EvaluatorTest()
   {
     _hierarchy = new Repository.Hierarchy.Hierarchy();
 
@@ -58,7 +57,7 @@ public class EvaluatorTest
 
   private ILogger GetLogger([CallerMemberName] string name = "") => _hierarchy.GetLogger(name);
 
-  [Test]
+  [Fact]
   public void TestLevelEvaluator()
   {
     _bufferingForwardingAppender.Evaluator = new LevelEvaluator(Level.Info);
@@ -69,13 +68,15 @@ public class EvaluatorTest
 
     logger.Log(typeof(EvaluatorTest), Level.Debug, "Debug message logged", null);
     logger.Log(typeof(EvaluatorTest), Level.Debug, "Debug message logged", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 2 events buffered");
+    // Test 2 events buffered
+    Assert.Equal(0, _countingAppender.Counter);
 
     logger.Log(typeof(EvaluatorTest), Level.Info, "Info message logged", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(3), "Test 3 events flushed on Info message.");
+    // Test 3 events flushed on Info message.
+    Assert.Equal(3, _countingAppender.Counter);
   }
 
-  [Test]
+  [Fact]
   public void TestTimeEvaluatorWhenElapsed()
   {
     _bufferingForwardingAppender.Evaluator = new TimeEvaluator(1);
@@ -86,14 +87,16 @@ public class EvaluatorTest
 
     logger.Log(typeof(EvaluatorTest), Level.Debug, "Debug message logged", null);
     logger.Log(typeof(EvaluatorTest), Level.Debug, "Debug message logged", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 2 events buffered");
+    // Test 2 events buffered
+    Assert.Equal(0, _countingAppender.Counter);
 
     Thread.Sleep(1000);
     logger.Log(typeof(EvaluatorTest), Level.Debug, "Info message logged", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(3), "Test 3 events flushed on Info message.");
+    // Test 3 events flushed on Info message.
+    Assert.Equal(3, _countingAppender.Counter);
   }
 
-  [Test]
+  [Fact]
   public void TestTimeEvaluatorWhenBufferFull()
   {
     _bufferingForwardingAppender.Evaluator = new TimeEvaluator(10);
@@ -107,13 +110,15 @@ public class EvaluatorTest
     logger.Log(typeof(EvaluatorTest), Level.Debug, "Debug message logged", null);
     logger.Log(typeof(EvaluatorTest), Level.Debug, "Debug message logged", null);
     logger.Log(typeof(EvaluatorTest), Level.Debug, "Info message logged", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 5 events buffered");
+    // Test 5 events buffered
+    Assert.Equal(0, _countingAppender.Counter);
 
     logger.Log(typeof(EvaluatorTest), Level.Debug, "Info message logged", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(6), "Test 6 events flushed on Info message.");
+    // Test 6 events flushed on Info message.
+    Assert.Equal(6, _countingAppender.Counter);
   }
 
-  [Test]
+  [Fact]
   public void TestExceptionEvaluator()
   {
     _bufferingForwardingAppender.Evaluator = new ExceptionEvaluator(typeof(ApplicationException), true);
@@ -124,13 +129,15 @@ public class EvaluatorTest
 
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", null);
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 2 events buffered");
+    // Test 2 events buffered
+    Assert.Equal(0, _countingAppender.Counter);
 
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", new ApplicationException());
-    Assert.That(_countingAppender.Counter, Is.EqualTo(3), "Test 3 events flushed on ApplicationException message.");
+    // Test 3 events flushed on ApplicationException message.
+    Assert.Equal(3, _countingAppender.Counter);
   }
 
-  [Test]
+  [Fact]
   public void TestExceptionEvaluatorTriggerOnSubClass()
   {
     _bufferingForwardingAppender.Evaluator = new ExceptionEvaluator(typeof(Exception), true);
@@ -141,13 +148,15 @@ public class EvaluatorTest
 
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", null);
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 2 events buffered");
+    // Test 2 events buffered
+    Assert.Equal(0, _countingAppender.Counter);
 
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", new ApplicationException());
-    Assert.That(_countingAppender.Counter, Is.EqualTo(3), "Test 3 events flushed on ApplicationException message.");
+    // Test 3 events flushed on ApplicationException message.
+    Assert.Equal(3, _countingAppender.Counter);
   }
 
-  [Test]
+  [Fact]
   public void TestExceptionEvaluatorNoTriggerOnSubClass()
   {
     _bufferingForwardingAppender.Evaluator = new ExceptionEvaluator(typeof(Exception), false);
@@ -158,13 +167,15 @@ public class EvaluatorTest
 
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", null);
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 2 events buffered");
+    // Test 2 events buffered
+    Assert.Equal(0, _countingAppender.Counter);
 
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", new ApplicationException());
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 3 events buffered");
+    // Test 3 events buffered
+    Assert.Equal(0, _countingAppender.Counter);
   }
 
-  [Test]
+  [Fact]
   public void TestInvalidExceptionEvaluator()
   {
     // warning: String is not a subclass of Exception
@@ -176,9 +187,11 @@ public class EvaluatorTest
 
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", null);
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", null);
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 2 events buffered");
+    // Test 2 events buffered
+    Assert.Equal(0, _countingAppender.Counter);
 
     logger.Log(typeof(EvaluatorTest), Level.Warn, "Warn message logged", new ApplicationException());
-    Assert.That(_countingAppender.Counter, Is.EqualTo(0), "Test 3 events buffered");
+    // Test 3 events buffered
+    Assert.Equal(0, _countingAppender.Counter);
   }
 }

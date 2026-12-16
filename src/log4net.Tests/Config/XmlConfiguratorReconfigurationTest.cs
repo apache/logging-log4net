@@ -29,7 +29,7 @@ using log4net.Core;
 using log4net.Repository;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
@@ -38,9 +38,7 @@ namespace log4net.Tests.Config;
 /// <summary>
 /// Reconfiguring must not leave two <see cref="FileAppender"/> instances holding one file.
 /// </summary>
-[TestFixture]
-[NonParallelizable]
-public sealed class XmlConfiguratorReconfigurationTest
+public sealed class XmlConfiguratorReconfigurationTest : IDisposable
 {
   /// <summary>
   /// Records every open and close call, so a test can assert their order.
@@ -111,16 +109,14 @@ public sealed class XmlConfiguratorReconfigurationTest
   private ILoggerRepository? _repository;
 
   /// <summary>The call log is static, so it carries over between the tests in this fixture.</summary>
-  [SetUp]
-  public void SetUp()
+  public XmlConfiguratorReconfigurationTest()
   {
     RecordingLock.Calls.Clear();
     ThrowingAppender.Reset();
   }
 
   /// <summary>Closes the appenders, in case the test left the repository running.</summary>
-  [TearDown]
-  public void TearDown()
+  public void Dispose()
   {
     if (_repository is not null)
     {
@@ -133,7 +129,7 @@ public sealed class XmlConfiguratorReconfigurationTest
   /// Configuring the live repository again is what the file watcher does on every change. The
   /// incoming appender used to open the file while the outgoing one still held it.
   /// </summary>
-  [Test]
+  [Fact]
   public void ReconfiguringClosesTheOutgoingAppenderBeforeOpeningTheNewOne()
   {
     using AutoTempFolder folder = new();
@@ -152,15 +148,15 @@ public sealed class XmlConfiguratorReconfigurationTest
       _repository = null;
     });
 
-    Assert.That(RecordingLock.Calls,
-      Is.EqualTo(new[] { "open first", "close first", "open second", "close second" }));
+    Assert.Equal(new[] { "open first", "close first", "open second", "close second" },
+      RecordingLock.Calls);
   }
 
   /// <summary>
   /// Activation runs after the logger has taken the appender, so a failure has to be caught and
   /// the appender taken back off the logger rather than escaping the configuration pass.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnAppenderThatCannotActivateIsDetachedAndClosed()
   {
     using AutoTempFolder folder = new();
@@ -173,15 +169,15 @@ public sealed class XmlConfiguratorReconfigurationTest
       XmlConfigurator.Configure(_repository, configFile);
     });
 
-    Assert.That(ThrowingAppender.Closed, Is.True);
-    Assert.That(_repository.GetAppenders(), Is.Empty);
+    Assert.True(ThrowingAppender.Closed);
+    Assert.Empty(_repository.GetAppenders());
   }
 
   /// <summary>
   /// The appenders are activated in one loop, so a failure in it must not cost the appenders
   /// behind it their activation.
   /// </summary>
-  [Test]
+  [Fact]
   public void AFailedActivationDoesNotStopTheOnesBehindIt()
   {
     using AutoTempFolder folder = new();
@@ -194,15 +190,15 @@ public sealed class XmlConfiguratorReconfigurationTest
       XmlConfigurator.Configure(_repository, configFile);
     });
 
-    Assert.That(RecordingLock.Calls, Is.EqualTo(new[] { "open working" }));
-    Assert.That(_repository.GetAppenders().Select(a => a.Name), Is.EqualTo(new[] { "working" }));
+    Assert.Equal(new[] { "open working" }, RecordingLock.Calls);
+    Assert.Equal(new[] { "working" }, _repository.GetAppenders().Select(a => a.Name));
   }
 
   /// <summary>
   /// Closing a container closes what it holds, so discarding one that failed to activate must not
   /// take down an appender a logger still holds directly.
   /// </summary>
-  [Test]
+  [Fact]
   public void DiscardingAContainerLeavesItsChildrenOpen()
   {
     using AutoTempFolder folder = new();
@@ -215,8 +211,8 @@ public sealed class XmlConfiguratorReconfigurationTest
       XmlConfigurator.Configure(_repository, configFile);
     });
 
-    Assert.That(RecordingLock.Calls, Is.EqualTo(new[] { "open working" }));
-    Assert.That(_repository.GetAppenders().Select(a => a.Name), Is.EqualTo(new[] { "working" }));
+    Assert.Equal(new[] { "open working" }, RecordingLock.Calls);
+    Assert.Equal(new[] { "working" }, _repository.GetAppenders().Select(a => a.Name));
   }
 
   /// <summary>Writes a configuration whose single appender throws on activation.</summary>

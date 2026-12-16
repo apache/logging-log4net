@@ -1,4 +1,4 @@
-﻿#region Apache License
+#region Apache License
 //
 // Licensed to the Apache Software Foundation (ASF) under one or more 
 // contributor license agreements. See the NOTICE file distributed with
@@ -17,18 +17,30 @@
 //
 #endregion
 
+using System;
+using System.Globalization;
+using System.Reflection;
+
+using Xunit.v3;
+
 namespace log4net.Tests;
 
-using System.IO;
-
-using NUnit.Framework;
-
-[SetUpFixture]
-public class NUnitTestRunnerInitializer
+/// <summary>Runs a test in the given culture and restores the previous one afterwards.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class SetCultureAttribute(string name) : BeforeAfterTestAttribute
 {
-  [OneTimeSetUp]
-  public void RunBeforeAnyTests()
+  private CultureInfo? _previous;
+
+  /// <summary>The name of the culture.</summary>
+  public string Name => name;
+
+  /// <inheritdoc/>
+  public override void Before(MethodInfo methodUnderTest, IXunitTest test)
   {
-    Directory.SetCurrentDirectory(TestContext.CurrentContext.TestDirectory);
+    _previous = CultureInfo.CurrentCulture;
+    CultureInfo.CurrentCulture = new CultureInfo(name, false);
   }
+
+  /// <inheritdoc/>
+  public override void After(MethodInfo methodUnderTest, IXunitTest test) => CultureInfo.CurrentCulture = _previous!;
 }

@@ -27,7 +27,7 @@ using log4net.Core;
 using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
@@ -40,61 +40,58 @@ namespace log4net.Tests.Appender;
 /// test, so these tests cover the message preparation that happens before the native call.
 /// </para>
 /// </remarks>
-[TestFixture]
 public class LocalSyslogAppenderTest
 {
   /// <summary>
   /// The message is marshaled to libc as a null-terminated string, so a NUL character in logged
   /// content would end the record there and drop everything the layout rendered after it.
   /// </summary>
-  [Test]
+  [Fact]
   public void NulCharactersAreEscaped()
-    => Assert.That(EscapeNulCharacters("priority=high\0user=alice"), Is.EqualTo("priority=high\\0user=alice"));
+    => Assert.Equal("priority=high\\0user=alice", EscapeNulCharacters("priority=high\0user=alice"));
 
   /// <summary>
   /// Several NUL characters must all be escaped, not just the first one.
   /// </summary>
-  [Test]
+  [Fact]
   public void EveryNulCharacterIsEscaped()
-    => Assert.That(EscapeNulCharacters("a\0b\0c"), Is.EqualTo("a\\0b\\0c"));
+    => Assert.Equal("a\\0b\\0c", EscapeNulCharacters("a\0b\0c"));
 
   /// <summary>
   /// This escape is only about NUL. Newlines are <see cref="LocalSyslogAppender.NewLineHandling"/>.
   /// </summary>
-  [Test]
+  [Fact]
   public void MessagesWithoutNulCharactersAreUnchanged()
   {
     const string message = "System.InvalidOperationException: boom\r\n   at Program.Main()\tfield=1";
 
-    Assert.That(EscapeNulCharacters(message), Is.EqualTo(message));
+    Assert.Equal(message, EscapeNulCharacters(message));
   }
 
   /// <summary>
   /// An empty message takes the fast path, which must not turn it into anything else.
   /// </summary>
-  [Test]
+  [Fact]
   public void EmptyMessageIsUnchanged()
-    => Assert.That(EscapeNulCharacters(string.Empty), Is.Empty);
+    => Assert.Empty(EscapeNulCharacters(string.Empty));
 
   /// <summary>
   /// <c>openlog</c> registers the identity for the process rather than for an appender, so the
   /// handle to it has to be shared instead of being kept per instance.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheIdentityHandleBelongsToTheProcess()
   {
     FieldInfo field = typeof(LocalSyslogAppender).NonPublicField("_handleToIdentity");
 
-    Assert.That(field.IsStatic, Is.True);
+    Assert.True(field.IsStatic);
   }
 
   /// <summary>
   /// Activating twice has to replace the registered identity rather than allocate another one and
   /// forget the first, which leaked a buffer per call.
   /// </summary>
-  [Test]
-  [Platform("Linux")]
-  [NonParallelizable]
+  [PlatformFact(TestPlatforms.Linux)]
   public void ActivatingTwiceReplacesTheIdentity()
   {
     LocalSyslogAppender appender = new() { Identity = "log4net-test-first", Layout = new PatternLayout("%message") };
@@ -105,9 +102,9 @@ public class LocalSyslogAppenderTest
     appender.ActivateOptions();
     IntPtr second = CurrentIdentityHandle();
 
-    Assert.That(first, Is.Not.EqualTo(IntPtr.Zero));
-    Assert.That(second, Is.Not.EqualTo(IntPtr.Zero));
-    Assert.That(second, Is.Not.EqualTo(first));
+    Assert.NotEqual(IntPtr.Zero, first);
+    Assert.NotEqual(IntPtr.Zero, second);
+    Assert.NotEqual(first, second);
   }
 
   private static IntPtr CurrentIdentityHandle()
@@ -117,49 +114,50 @@ public class LocalSyslogAppenderTest
   /// A newline ends the record for a daemon that writes the message through to a line oriented
   /// log, so content could otherwise forge a second entry. glibc does not escape it.
   /// </summary>
-  [Test]
+  [Fact]
   public void NewLinesAreEscaped()
-    => Assert.That(EscapeNewLines("value\r\nJan  1 00:00:00 host sshd[1]: forged"),
-      Is.EqualTo("value\\r\\nJan  1 00:00:00 host sshd[1]: forged"));
+    => Assert.Equal("value\\r\\nJan  1 00:00:00 host sshd[1]: forged",
+      EscapeNewLines("value\r\nJan  1 00:00:00 host sshd[1]: forged"));
 
   /// <summary>Both characters count, on their own as well as paired.</summary>
-  [TestCase("a\rb", "a\\rb")]
-  [TestCase("a\nb", "a\\nb")]
-  [TestCase("a\n\nb", "a\\n\\nb")]
+  [Theory]
+  [InlineData("a\rb", "a\\rb")]
+  [InlineData("a\nb", "a\\nb")]
+  [InlineData("a\n\nb", "a\\n\\nb")]
   public void EveryNewLineIsEscaped(string message, string expected)
-    => Assert.That(EscapeNewLines(message), Is.EqualTo(expected));
+    => Assert.Equal(expected, EscapeNewLines(message));
 
   /// <summary>A message without newlines takes the fast path and comes through untouched.</summary>
-  [Test]
+  [Fact]
   public void MessagesWithoutNewLinesAreUnchanged()
-    => Assert.That(EscapeNewLines("field=1\tfield=2"), Is.EqualTo("field=1\tfield=2"));
+    => Assert.Equal("field=1\tfield=2", EscapeNewLines("field=1\tfield=2"));
 
   /// <summary>Escaping is the default, because a daemon that splits the record is the common case.</summary>
-  [Test]
+  [Fact]
   public void NewLineHandlingDefaultsToEscape()
-    => Assert.That(new LocalSyslogAppender().NewLineHandling,
-      Is.EqualTo(SyslogNewLineHandling.Escape));
+    => Assert.Equal(SyslogNewLineHandling.Escape,
+      new LocalSyslogAppender().NewLineHandling);
 
   /// <summary>
   /// <c>newLineHandling</c> binds through <see cref="Enum.Parse(Type, string)"/>, which accepts any number, so an
   /// undefined value must not turn the escaping off unnoticed.
   /// </summary>
-  [TestCase(3)]
-  [TestCase(5)]
-  [TestCase(-1)]
+  [Theory]
+  [InlineData(3)]
+  [InlineData(5)]
+  [InlineData(-1)]
   public void AnUndefinedNewLineHandlingIsRejected(int value)
   {
     LocalSyslogAppender appender = new() { NewLineHandling = (SyslogNewLineHandling)value };
 
-    Assert.That(appender.ActivateOptions, Throws.TypeOf<ArgumentOutOfRangeException>());
+    Assert.Throws<ArgumentOutOfRangeException>(appender.ActivateOptions);
   }
 
   /// <summary>Each defined value passes the check.</summary>
-  [TestCase(SyslogNewLineHandling.Keep)]
-  [TestCase(SyslogNewLineHandling.Split)]
-  [TestCase(SyslogNewLineHandling.Escape)]
-  [Platform("Linux")]
-  [NonParallelizable]
+  [PlatformTheory(TestPlatforms.Linux)]
+  [InlineData(SyslogNewLineHandling.Keep)]
+  [InlineData(SyslogNewLineHandling.Split)]
+  [InlineData(SyslogNewLineHandling.Escape)]
   public void EveryDefinedNewLineHandlingIsAccepted(SyslogNewLineHandling value)
   {
     LocalSyslogAppender appender = new()
@@ -169,121 +167,122 @@ public class LocalSyslogAppenderTest
       Layout = new PatternLayout("%message")
     };
 
-    Assert.That(appender.ActivateOptions, Throws.Nothing);
+    Assert.Null(Record.Exception(appender.ActivateOptions));
     appender.Close();
   }
 
   /// <summary>An undefined value set after activation escapes, as the default does.</summary>
-  [Test]
+  [Fact]
   public void AnUndefinedNewLineHandlingEscapes()
   {
     LocalSyslogAppender appender = new() { NewLineHandling = (SyslogNewLineHandling)5 };
 
-    Assert.That(GetRecords(appender, "a\nb"), Is.EqualTo(new[] { "a\\nb" }));
+    Assert.Equal(new[] { "a\\nb" }, GetRecords(appender, "a\nb"));
   }
 
   /// <summary><see cref="SyslogNewLineHandling.Keep"/> passes the newlines through.</summary>
-  [Test]
+  [Fact]
   public void KeepLeavesTheNewLines()
   {
     LocalSyslogAppender appender = new() { NewLineHandling = SyslogNewLineHandling.Keep };
 
-    Assert.That(GetRecords(appender, "a\nb"), Is.EqualTo(new[] { "a\nb" }));
+    Assert.Equal(new[] { "a\nb" }, GetRecords(appender, "a\nb"));
   }
 
   /// <summary>
   /// A reader may break a line at these too, so <see cref="SyslogNewLineHandling.Escape"/> and
   /// <see cref="SyslogNewLineHandling.Split"/> escape them; <see cref="SyslogNewLineHandling.Keep"/> passes them.
   /// </summary>
-  [TestCase("a\vb", "a\\u000bb", TestName = "OtherLineBreaksAreEscapedUnlessKept(VT)")]
-  [TestCase("a\fb", "a\\u000cb", TestName = "OtherLineBreaksAreEscapedUnlessKept(FF)")]
-  [TestCase("a\u001cb", "a\\u001cb", TestName = "OtherLineBreaksAreEscapedUnlessKept(FS)")]
-  [TestCase("a\u001db", "a\\u001db", TestName = "OtherLineBreaksAreEscapedUnlessKept(GS)")]
-  [TestCase("a\u001eb", "a\\u001eb", TestName = "OtherLineBreaksAreEscapedUnlessKept(RS)")]
-  [TestCase("a\u2028b", "a\\u2028b", TestName = "OtherLineBreaksAreEscapedUnlessKept(LS)")]
-  [TestCase("a\u2029b", "a\\u2029b", TestName = "OtherLineBreaksAreEscapedUnlessKept(PS)")]
-  [TestCase("a\u0085b", "a\\u0085b", TestName = "OtherLineBreaksAreEscapedUnlessKept(NEL)")]
+  [Theory]
+  [InlineData("a\vb", "a\\u000bb")] // VT
+  [InlineData("a\fb", "a\\u000cb")] // FF
+  [InlineData("a\u001cb", "a\\u001cb")] // FS
+  [InlineData("a\u001db", "a\\u001db")] // GS
+  [InlineData("a\u001eb", "a\\u001eb")] // RS
+  [InlineData("a\u2028b", "a\\u2028b")] // LS
+  [InlineData("a\u2029b", "a\\u2029b")] // PS
+  [InlineData("a\u0085b", "a\\u0085b")] // NEL
   public void OtherLineBreaksAreEscapedUnlessKept(string message, string expected)
   {
-    Assert.That(GetRecords(new() { NewLineHandling = SyslogNewLineHandling.Escape }, message),
-      Is.EqualTo(new[] { expected }));
-    Assert.That(GetRecords(new() { NewLineHandling = SyslogNewLineHandling.Split }, message),
-      Is.EqualTo(new[] { expected }));
-    Assert.That(GetRecords(new() { NewLineHandling = SyslogNewLineHandling.Keep }, message),
-      Is.EqualTo(new[] { message }));
+    Assert.Equal(new[] { expected },
+      GetRecords(new() { NewLineHandling = SyslogNewLineHandling.Escape }, message));
+    Assert.Equal(new[] { expected },
+      GetRecords(new() { NewLineHandling = SyslogNewLineHandling.Split }, message));
+    Assert.Equal(new[] { message },
+      GetRecords(new() { NewLineHandling = SyslogNewLineHandling.Keep }, message));
   }
 
   /// <summary><see cref="SyslogNewLineHandling.Split"/> escapes every line, not only the first.</summary>
-  [Test]
+  [Fact]
   public void SplitEscapesEveryLine()
-    => Assert.That(GetRecords(new() { NewLineHandling = SyslogNewLineHandling.Split }, "a\vb\nc\u2028d"),
-      Is.EqualTo(new[] { "a\\u000bb", "c\\u2028d" }));
+    => Assert.Equal(new[] { "a\\u000bb", "c\\u2028d" },
+      GetRecords(new() { NewLineHandling = SyslogNewLineHandling.Split }, "a\vb\nc\u2028d"));
 
   /// <summary>The escape comes before the cut, so the escaped record still fits the limit.</summary>
-  [Test]
+  [Fact]
   public void OtherLineBreaksAreEscapedBeforeTheCut()
   {
     LocalSyslogAppender appender = new() { MaxRecordSize = 512, ErrorHandler = new RecordingErrorHandler() };
 
-    Assert.That(GetRecords(appender, new string('\v', 100)),
-      Is.EqualTo(new[] { string.Concat(Enumerable.Repeat("\\u000b", 83)) + "...[truncated]" }));
+    Assert.Equal(new[] { string.Concat(Enumerable.Repeat("\\u000b", 83)) + "...[truncated]" },
+      GetRecords(appender, new string('\v', 100)));
   }
 
   /// <summary>Tab and text outside ASCII are no line breaks.</summary>
-  [Test]
+  [Fact]
   public void TabAndNonAsciiTextAreUnchanged()
-    => Assert.That(GetRecords(new(), "a\tb \u00e4\u3042"), Is.EqualTo(new[] { "a\tb \u00e4\u3042" }));
+    => Assert.Equal(new[] { "a\tb \u00e4\u3042" }, GetRecords(new(), "a\tb \u00e4\u3042"));
 
   /// <summary>One record per line, and a blank line is no record at all.</summary>
-  [Test]
+  [Fact]
   public void SplittingDropsTheEmptyLines()
-    => Assert.That(SplitLines("first\r\nsecond\n\nthird\r"), Is.EqualTo(new[] { "first", "second", "third" }));
+    => Assert.Equal(new[] { "first", "second", "third" }, SplitLines("first\r\nsecond\n\nthird\r"));
 
   /// <summary>A render that is empty or only line breaks sends no record, on purpose.</summary>
-  [TestCase("")]
-  [TestCase("\r\n\n")]
+  [Theory]
+  [InlineData("")]
+  [InlineData("\r\n\n")]
   public void SplittingNothingButLineBreaksGivesNoRecord(string message)
-    => Assert.That(SplitLines(message), Is.Empty);
+    => Assert.Empty(SplitLines(message));
 
   /// <summary>
   /// The record is the printf format string libc parses, so a percent sign in content would make
   /// the callee read an argument that was never passed.
   /// </summary>
-  [TestCase("%s", "%%s")]
-  [TestCase("100%", "100%%")]
-  [TestCase("%d%n", "%%d%%n")]
-  [TestCase("rate=%s of %d", "rate=%%s of %%d")]
+  [Theory]
+  [InlineData("%s", "%%s")]
+  [InlineData("100%", "100%%")]
+  [InlineData("%d%n", "%%d%%n")]
+  [InlineData("rate=%s of %d", "rate=%%s of %%d")]
   public void EveryPercentSignIsEscaped(string message, string expected)
-    => Assert.That(EscapePercent(message), Is.EqualTo(expected));
+    => Assert.Equal(expected, EscapePercent(message));
 
   /// <summary>A message without a percent sign takes the fast path and comes through untouched.</summary>
-  [Test]
+  [Fact]
   public void MessagesWithoutPercentSignsAreUnchanged()
-    => Assert.That(EscapePercent("field=1 field=2"), Is.EqualTo("field=1 field=2"));
+    => Assert.Equal("field=1 field=2", EscapePercent("field=1 field=2"));
 
   /// <summary>
   /// Only the two fixed parameters of the variadic libc function may be declared. A variadic
   /// argument travels differently from a fixed one on Apple arm64, where the callee then reads the
   /// wrong slot.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheSyslogDeclarationPassesNoVariadicArgument()
   {
     MethodInfo syslog = typeof(LocalSyslogAppender).Assembly
       .NonPublicType("log4net.Util.NativeMethods")
       .NonPublicMethod("syslog");
 
-    Assert.That(syslog.GetParameters().Select(parameter => parameter.ParameterType),
-      Is.EqualTo(new[] { typeof(int), typeof(string) }));
+    Assert.Equal(new[] { typeof(int), typeof(string) },
+      syslog.GetParameters().Select(parameter => parameter.ParameterType));
   }
 
   /// <summary>
   /// Content that looks like a printf conversion reaches libc as the format string, so the
   /// escaping has to hold on the real call.
   /// </summary>
-  [Test]
-  [Platform("Linux")]
-  [NonParallelizable]
+  [PlatformFact(TestPlatforms.Linux)]
   public void ContentThatLooksLikeAFormatStringIsLogged()
   {
     LocalSyslogAppender appender = new()
@@ -293,40 +292,40 @@ public class LocalSyslogAppenderTest
     };
     appender.ActivateOptions();
 
-    Assert.DoesNotThrow(() => appender.DoAppend(new LoggingEvent(new LoggingEventData
+    Assert.Null(Record.Exception(() => appender.DoAppend(new LoggingEvent(new LoggingEventData
     {
       Level = Level.Info,
       Message = "%s %n %x %99999$s",
       LoggerName = "FormatString"
-    })));
+    }))));
   }
 
   /// <summary>The default leaves room for glibc's prefix under the 212960 byte datagram.</summary>
-  [Test]
+  [Fact]
   public void MaxRecordSizeDefaultsTo204800()
-    => Assert.That(new LocalSyslogAppender().MaxRecordSize, Is.EqualTo(204800));
+    => Assert.Equal(204800, new LocalSyslogAppender().MaxRecordSize);
 
   /// <summary>Below 512 a record could not hold much more than the marker.</summary>
-  [TestCase(0)]
-  [TestCase(511)]
+  [Theory]
+  [InlineData(0)]
+  [InlineData(511)]
   public void MaxRecordSizeRejectsValuesBelow512(int value)
-    => Assert.That(() => new LocalSyslogAppender().MaxRecordSize = value,
-      Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => new LocalSyslogAppender().MaxRecordSize = value);
 
   /// <summary>A record of exactly the limit is sent as it is, and nothing is reported.</summary>
-  [Test]
+  [Fact]
   public void ARecordOfExactlyTheLimitIsUnchanged()
   {
     LocalSyslogAppender appender = new() { MaxRecordSize = 512, NewLineHandling = SyslogNewLineHandling.Keep };
     RecordingErrorHandler errorHandler = new();
     appender.ErrorHandler = errorHandler;
 
-    Assert.That(GetRecords(appender, new string('a', 512)), Is.EqualTo(new[] { new string('a', 512) }));
-    Assert.That(errorHandler.Messages, Is.Empty);
+    Assert.Equal(new[] { new string('a', 512) }, GetRecords(appender, new string('a', 512)));
+    Assert.Empty(errorHandler.Messages);
   }
 
   /// <summary>glibc drops a datagram over its send buffer silently: the record is cut and reported instead.</summary>
-  [Test]
+  [Fact]
   public void AnOversizeRecordIsCutAndReported()
   {
     LocalSyslogAppender appender = new() { MaxRecordSize = 512, NewLineHandling = SyslogNewLineHandling.Keep };
@@ -335,47 +334,47 @@ public class LocalSyslogAppenderTest
 
     string[] records = GetRecords(appender, new string('a', 1000));
 
-    Assert.That(records, Is.EqualTo(new[] { new string('a', 498) + "...[truncated]" }));
-    Assert.That(errorHandler.Messages, Has.Count.EqualTo(1));
+    Assert.Equal(new[] { new string('a', 498) + "...[truncated]" }, records);
+    Assert.Single(errorHandler.Messages);
   }
 
   /// <summary>The limit counts UTF-8 bytes, and a cut keeps characters whole.</summary>
-  [Test]
+  [Fact]
   public void TheLimitCountsUtf8Bytes()
   {
     LocalSyslogAppender appender = new() { MaxRecordSize = 512, NewLineHandling = SyslogNewLineHandling.Keep };
     appender.ErrorHandler = new RecordingErrorHandler();
 
-    Assert.That(GetRecords(appender, new string('\u3042', 500)),
-      Is.EqualTo(new[] { new string('\u3042', 166) + "...[truncated]" }));
+    Assert.Equal(new[] { new string('\u3042', 166) + "...[truncated]" },
+      GetRecords(appender, new string('\u3042', 500)));
   }
 
   /// <summary>
   /// The cut comes before the percent signs are doubled: glibc folds them back, and a cut after
   /// doubling could leave a lone percent sign.
   /// </summary>
-  [Test]
+  [Fact]
   public void PercentSignsAreCountedOnce()
   {
     LocalSyslogAppender appender = new() { MaxRecordSize = 512, NewLineHandling = SyslogNewLineHandling.Keep };
     appender.ErrorHandler = new RecordingErrorHandler();
 
-    Assert.That(GetRecords(appender, new string('%', 1000)), Is.EqualTo(new[] { new string('%', 498) + "...[truncated]" }));
+    Assert.Equal(new[] { new string('%', 498) + "...[truncated]" }, GetRecords(appender, new string('%', 1000)));
   }
 
   /// <summary>Escaped newlines are longer than the newlines, so the escape comes before the cut.</summary>
-  [Test]
+  [Fact]
   public void EscapedNewLinesCountAgainstTheLimit()
   {
     LocalSyslogAppender appender = new() { MaxRecordSize = 512, NewLineHandling = SyslogNewLineHandling.Escape };
     appender.ErrorHandler = new RecordingErrorHandler();
 
     string expected = string.Concat(Enumerable.Repeat("\\n", 249)) + "...[truncated]";
-    Assert.That(GetRecords(appender, new string('\n', 300)), Is.EqualTo(new[] { expected }));
+    Assert.Equal(new[] { expected }, GetRecords(appender, new string('\n', 300)));
   }
 
   /// <summary>In split mode the limit applies to each line on its own.</summary>
-  [Test]
+  [Fact]
   public void SplitModeCutsEachLine()
   {
     LocalSyslogAppender appender = new() { MaxRecordSize = 512, NewLineHandling = SyslogNewLineHandling.Split };
@@ -384,8 +383,8 @@ public class LocalSyslogAppenderTest
 
     string[] records = GetRecords(appender, "short\n" + new string('a', 1000));
 
-    Assert.That(records, Is.EqualTo(new[] { "short", new string('a', 498) + "...[truncated]" }));
-    Assert.That(errorHandler.Messages, Has.Count.EqualTo(1));
+    Assert.Equal(new[] { "short", new string('a', 498) + "...[truncated]" }, records);
+    Assert.Single(errorHandler.Messages);
   }
 
   private static string[] GetRecords(LocalSyslogAppender appender, string message)

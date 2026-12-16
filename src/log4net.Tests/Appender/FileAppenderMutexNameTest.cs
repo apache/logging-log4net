@@ -28,14 +28,13 @@ using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
 namespace log4net.Tests.Appender;
 
 /// <summary>The mutex name the file lock and the rolling lock derive from the log file path.</summary>
-[TestFixture]
 public sealed class FileAppenderMutexNameTest
 {
   /// <summary>Records what the appender had resolved by the time the locking model was activated.</summary>
@@ -70,8 +69,7 @@ public sealed class FileAppenderMutexNameTest
   /// The model was activated before the path was resolved, so a relative and an absolute spelling
   /// of one file never shared a mutex.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void TheLockingModelIsActivatedAfterThePathIsResolved()
   {
     RecordingLock model = new();
@@ -87,10 +85,11 @@ public sealed class FileAppenderMutexNameTest
     {
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.ActivateOptions);
 
-      Assert.That(model.FileAtActivation, Is.Not.Null, "the locking model was never activated");
-      Assert.That(Path.IsPathRooted(model.FileAtActivation!), Is.True,
+      // the locking model was never activated
+      Assert.NotNull(model.FileAtActivation);
+      Assert.True(Path.IsPathRooted(model.FileAtActivation!),
         "the locking model named its mutex after an unresolved path");
-      Assert.That(model.FileAtActivation, Does.EndWith("mutex-name-test.log"));
+      Assert.EndsWith("mutex-name-test.log", model.FileAtActivation, StringComparison.Ordinal);
     }
     finally
     {
@@ -104,8 +103,7 @@ public sealed class FileAppenderMutexNameTest
   }
 
   /// <summary>A name past the Unix limit took the appender down before anything was logged.</summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ADeepPathStillActivates()
   {
     using AutoTempFolder folder = new();
@@ -116,7 +114,8 @@ public sealed class FileAppenderMutexNameTest
     string directory = Path.Combine(folder.Path, leaf);
     Directory.CreateDirectory(directory);
     string file = Path.Combine(directory, "roll.log");
-    Assert.That(file, Has.Length.EqualTo(250), "the fixture must exceed the mutex name limit");
+    // the fixture must exceed the mutex name limit
+    Assert.Equal(250, file.Length);
 
     RollingFileAppender appender = new()
     {
@@ -143,29 +142,29 @@ public sealed class FileAppenderMutexNameTest
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.Close);
     }
 
-    Assert.That(File.ReadAllText(file), Does.Contain("deep"));
+    Assert.Contains("deep", File.ReadAllText(file), StringComparison.Ordinal);
   }
 
   /// <summary>A name that fits is left alone, so no existing deployment's mutex changes.</summary>
-  [Test]
+  [Fact]
   public void AShortPathKeepsTheNameEarlierVersionsComputed()
-    => Assert.That(MutexNameForPath("/var/log/app.log", "_rolling"), Is.EqualTo("_var_log_app.log_rolling"));
+    => Assert.Equal("_var_log_app.log_rolling", MutexNameForPath("/var/log/app.log", "_rolling"));
 
   /// <summary>Under a limit, a long name is hashed below it and stays distinct.</summary>
-  [Test]
+  [Fact]
   public void ALongPathIsHashedWhereThePlatformHasALimit()
   {
     string deep = "/" + new string('d', 4000) + "/app.log";
     string name = MutexNameForPath(deep, "_rolling", 255);
 
-    Assert.That(name, Has.Length.LessThanOrEqualTo(255));
-    Assert.That(name, Does.EndWith("_rolling"));
-    Assert.That(MutexNameForPath(deep + "x", "_rolling", 255), Is.Not.EqualTo(name),
-      "two different paths collapsed onto one mutex");
+    Assert.True(name.Length <= 255);
+    Assert.EndsWith("_rolling", name, StringComparison.Ordinal);
+    // two different paths collapsed onto one mutex
+    Assert.NotEqual(name, MutexNameForPath(deep + "x", "_rolling", 255));
 
     // The defect itself: this threw before the cap existed.
     using Mutex mutex = new(false, name);
-    Assert.That(mutex.WaitOne(0), Is.True);
+    Assert.True(mutex.WaitOne(0));
     mutex.ReleaseMutex();
   }
 
@@ -173,36 +172,36 @@ public sealed class FileAppenderMutexNameTest
   /// The limit is on encoded bytes, not characters: a name of 104 characters and 304 bytes is
   /// already refused, measured, so counting characters lets one through that cannot be created.
   /// </summary>
-  [Test]
+  [Fact]
   public void AMultibytePathIsMeasuredInBytes()
   {
     // Well under the limit as characters, well over it as UTF-8.
     string multibyte = "/" + new string('\u4e2d', 200) + "/app.log";
-    Assert.That(multibyte, Has.Length.LessThan(255), "the point of the fixture is a short-looking name");
+    Assert.True(multibyte.Length < 255, "the point of the fixture is a short-looking name");
 
     string name = MutexNameForPath(multibyte, "_rolling", 255);
 
-    Assert.That(Encoding.UTF8.GetByteCount(name), Is.LessThanOrEqualTo(255));
+    Assert.True(Encoding.UTF8.GetByteCount(name) <= 255);
     using Mutex mutex = new(false, name);
-    Assert.That(mutex.WaitOne(0), Is.True);
+    Assert.True(mutex.WaitOne(0));
     mutex.ReleaseMutex();
   }
 
   /// <summary>With no limit, which is Windows, the name is left as earlier versions computed it.</summary>
-  [Test]
+  [Fact]
   public void ALongPathIsLeftAloneWhereThePlatformHasNoLimit()
   {
     string deep = "/" + new string('d', 4000) + "/app.log";
 
-    Assert.That(MutexNameForPath(deep, "_rolling", null),
-      Is.EqualTo("_" + new string('d', 4000) + "_app.log_rolling"));
+    Assert.Equal("_" + new string('d', 4000) + "_app.log_rolling",
+      MutexNameForPath(deep, "_rolling", null));
   }
 
   /// <summary>
   /// Which limit the platform gets, expected from this fixture's own check rather than the one
   /// under test. On Windows nothing else would notice a wrong gate.
   /// </summary>
-  [Test]
+  [Fact]
   public void ThePlatformDecidesWhetherALongNameIsHashed()
   {
     string deep = "/" + new string('d', 4000) + "/app.log";
@@ -210,12 +209,12 @@ public sealed class FileAppenderMutexNameTest
 
     if (Environment.OSVersion.Platform is PlatformID.Unix or PlatformID.MacOSX)
     {
-      Assert.That(name, Has.Length.LessThanOrEqualTo(255), "Unix rejects a longer name");
+      Assert.True(name.Length <= 255, "Unix rejects a longer name");
     }
     else
     {
-      Assert.That(name, Has.Length.EqualTo(deep.Length + "_rolling".Length),
-        "Windows has no limit, so the name must be left as earlier versions computed it");
+      // Windows has no limit, so the name must be left as earlier versions computed it
+      Assert.Equal(deep.Length + "_rolling".Length, name.Length);
     }
   }
 
@@ -223,26 +222,24 @@ public sealed class FileAppenderMutexNameTest
   /// Outside Windows a plain mutex name is per session, so two services or a service and a cron job
   /// did not exclude each other: the name is global there.
   /// </summary>
-  [Test]
-  [Platform(Exclude = "Win")]
+  [PlatformFact(TestPlatforms.Unix)]
   public void TheMutexNameIsGlobalOutsideWindows()
   {
     string name = MutexName("/var/log/app.log", "_rolling");
 
-    Assert.That(name, Is.EqualTo(@"Global\_var_log_app.log_rolling"));
+    Assert.Equal(@"Global\_var_log_app.log_rolling", name);
   }
 
   /// <summary>
   /// The prefix comes on top of a name already at the limit, and the platform still accepts it.
   /// </summary>
-  [Test]
-  [Platform(Exclude = "Win")]
+  [PlatformFact(TestPlatforms.Unix)]
   public void AGlobalNameAtTheLimitCanBeCreated()
   {
     string name = MutexName("/" + new string('d', 4000) + "/app.log", "_rolling");
 
     using Mutex mutex = new(false, name);
-    Assert.That(mutex.WaitOne(0), Is.True);
+    Assert.True(mutex.WaitOne(0));
     mutex.ReleaseMutex();
   }
 
@@ -250,8 +247,7 @@ public sealed class FileAppenderMutexNameTest
   /// The roll lock goes by the same global name: held by another process, the appender writes without
   /// rolling instead of rolling under it.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void TheRollLockIsTheGlobalOne()
   {
     using AutoTempFolder folder = new();
@@ -275,14 +271,13 @@ public sealed class FileAppenderMutexNameTest
     }
     appender.Close();
 
-    Assert.That(Directory.GetFiles(folder.Path), Has.Length.EqualTo(1));
+    Assert.Single(Directory.GetFiles(folder.Path));
   }
 
   /// <summary>On Windows the name stays as earlier versions computed it: a global one needs a shared ACL.</summary>
-  [Test]
-  [Platform("Win")]
+  [PlatformFact(TestPlatforms.Windows)]
   public void TheMutexNameIsUnprefixedOnWindows()
-    => Assert.That(MutexName("/var/log/app.log", "_rolling"), Is.EqualTo("_var_log_app.log_rolling"));
+    => Assert.Equal("_var_log_app.log_rolling", MutexName("/var/log/app.log", "_rolling"));
 
   private static string MutexName(string path, string suffix)
     => typeof(FileAppender).Invoke<string>(nameof(MutexName), [path, suffix]);

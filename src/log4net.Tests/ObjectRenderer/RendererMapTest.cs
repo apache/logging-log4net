@@ -19,30 +19,32 @@
  *
 */
 
+using System;
+
 using log4net.ObjectRenderer;
 using log4net.Tests.Util;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.ObjectRenderer;
 
 /// <summary>
 /// Tests for <see cref="RendererMap"/>.
 /// </summary>
-[TestFixture]
 public sealed class RendererMapTest
 {
   /// <summary>
   /// An object whose rendering fails with an exception that cannot render itself still names that exception.
   /// </summary>
-  [Test]
+  [Fact]
   public void StackTraceOfAnUnrenderableExceptionFallsBackToTheTypeNames()
   {
     string? text = null;
     LogLog.ExecuteWithoutEmittingInternalMessages(
       () => text = new RendererMap().FindAndRender(new ThrowsUnrenderableException()));
 
-    Assert.That(text, Does.Contain(
-      "<stackTrace>System.ArgumentOutOfRangeException: <Exception while rendering exception: System.ArgumentOutOfRangeException></stackTrace>"));
+    Assert.Contains(
+      "<stackTrace>System.ArgumentOutOfRangeException: <Exception while rendering exception: System.ArgumentOutOfRangeException></stackTrace>",
+      text, StringComparison.Ordinal);
   }
 }

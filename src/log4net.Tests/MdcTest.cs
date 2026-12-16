@@ -21,27 +21,26 @@ using System;
 using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests;
 
 /// <summary>
 /// Tests for the <see cref="MDC"/> class.
 /// </summary>
-[TestFixture]
 public class MdcTest
 {
   /// <summary>
   /// <see cref="MDC"/> is hidden from IntelliSense to steer new code to <c>ThreadContext.Properties</c>,
   /// without the warnings an <see cref="ObsoleteAttribute"/> would give existing callers.
   /// </summary>
-  [Test]
+  [Fact]
   public void MdcIsHiddenFromTheEditorButNotObsolete()
   {
     MemberInfo[] members = [typeof(MDC), .. typeof(MDC).DeclaredPublicMembers()];
 
-    Assert.That(members.Where(member => member.GetCustomAttribute<EditorBrowsableAttribute>()?.State
-      != EditorBrowsableState.Never).Select(member => member.Name), Is.Empty);
-    Assert.That(members.Where(member => member.IsDefined(typeof(ObsoleteAttribute))).Select(member => member.Name), Is.Empty);
+    Assert.Empty(members.Where(member => member.GetCustomAttribute<EditorBrowsableAttribute>()?.State
+      != EditorBrowsableState.Never).Select(member => member.Name));
+    Assert.Empty(members.Where(member => member.IsDefined(typeof(ObsoleteAttribute))).Select(member => member.Name));
   }
 }

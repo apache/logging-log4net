@@ -20,7 +20,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
@@ -37,7 +37,6 @@ namespace log4net.Tests.Util;
 /// loggers to the entry assembly instead of the caller.
 /// </para>
 /// </remarks>
-[TestFixture]
 public class CallerAssemblyTest
 {
   /// <summary>
@@ -46,23 +45,23 @@ public class CallerAssemblyTest
   /// except Native AOT. A false negative here would silently move every logger to the entry
   /// assembly's repository.
   /// </summary>
-  [Test]
-  public void IsSupportedOnAJitRuntime() => Assert.That(CallerAssembly.IsSupported, Is.True);
+  [Fact]
+  public void IsSupportedOnAJitRuntime() => Assert.True(CallerAssembly.IsSupported);
 
   /// <summary>
   /// There is always a replacement assembly to attribute a call to, even though the entry
   /// assembly is <see langword="null"/> in a host without a managed entry point.
   /// </summary>
-  [Test]
-  public void FallbackIsAvailable() => Assert.That(CallerAssembly.Fallback, Is.Not.Null);
+  [Fact]
+  public void FallbackIsAvailable() => Assert.NotNull(CallerAssembly.Fallback);
 
   /// <summary>
   /// The guard has to leave <see cref="Assembly.GetCallingAssembly()"/> in the method whose
   /// caller is wanted, so a call from this assembly still resolves to this assembly.
   /// </summary>
-  [Test]
+  [Fact]
   public void GuardedCallStillReportsTheCallersAssembly()
-    => Assert.That(GuardedCallingAssembly(), Is.SameAs(typeof(CallerAssemblyTest).Assembly));
+    => Assert.Same(typeof(CallerAssemblyTest).Assembly, GuardedCallingAssembly());
 
   /// <summary>
   /// Stands in for a public log4net entry point. Inlining is suppressed because it would

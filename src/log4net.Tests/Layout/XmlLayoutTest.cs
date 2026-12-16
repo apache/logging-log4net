@@ -28,19 +28,18 @@ using log4net.Repository;
 using log4net.Tests.Appender;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 using System.Globalization;
 
 namespace log4net.Tests.Layout;
 
-[TestFixture]
-public sealed class XmlLayoutTest
+public sealed class XmlLayoutTest : IDisposable
 {
   private CultureInfo? _currentCulture;
   private CultureInfo? _currentUiCulture;
 
-  [SetUp]
-  public void SetUp()
+  /// <summary>Prepares each test.</summary>
+  public XmlLayoutTest()
   {
     // set correct thread culture
     _currentCulture = System.Threading.Thread.CurrentThread.CurrentCulture;
@@ -48,8 +47,8 @@ public sealed class XmlLayoutTest
     System.Threading.Thread.CurrentThread.CurrentCulture = System.Threading.Thread.CurrentThread.CurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
   }
 
-  [TearDown]
-  public void TearDown()
+  /// <summary>Cleans up after each test.</summary>
+  public void Dispose()
   {
     // restore previous culture
     System.Threading.Thread.CurrentThread.CurrentCulture = _currentCulture!;
@@ -102,7 +101,7 @@ public sealed class XmlLayoutTest
      XmlConvert.ToString(DateTime.Today, XmlDateTimeSerializationMode.Local), key, value);
   }
 
-  [Test]
+  [Fact]
   public void TestBasicEventLogging()
   {
     using TextWriter writer = new StringWriter();
@@ -113,7 +112,7 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("Test message");
 
-    Assert.That(writer.ToString(), Is.EqualTo(expected));
+    Assert.Equal(expected, writer.ToString());
   }
 
   /// <summary>
@@ -121,10 +120,11 @@ public sealed class XmlLayoutTest
   /// A real marker followed by a combining mark is missed by a linguistic search, and then
   /// throws only on net462: XmlWriter.Create splits the section itself on the other targets.
   /// </summary>
-  [TestCase("<a><b><c>]\u00AD]>")]
-  [TestCase("]]>\u0301<<<<<<<<<<")]
-  [TestCase("<a><b><c>]\U000E0020]>")]
-  [TestCase("<a><b><c>]\U000E0100]>")]
+  [Theory]
+  [InlineData("<a><b><c>]\u00AD]>")]
+  [InlineData("]]>\u0301<<<<<<<<<<")]
+  [InlineData("<a><b><c>]\U000E0020]>")]
+  [InlineData("<a><b><c>]\U000E0100]>")]
   public void TestCDataEndInMessageStaysInEvent(string message)
   {
     using StringWriter writer = new();
@@ -136,10 +136,10 @@ public sealed class XmlLayoutTest
     XmlDocument document = new();
     document.LoadXml($"<events>{writer}</events>");
     // net462 writes no prefix before ActivateOptions, see CreateEventNode
-    Assert.That(document.SelectSingleNode("//*[local-name()='message']")!.InnerText, Is.EqualTo(message));
+    Assert.Equal(message, document.SelectSingleNode("//*[local-name()='message']")!.InnerText);
   }
 
-  [Test]
+  [Fact]
   public void TestIllegalCharacterMasking()
   {
     using StringWriter writer = new();
@@ -152,10 +152,10 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("This is a masked char-&gt;?");
 
-    Assert.That(writer.ToString(), Is.EqualTo(expected));
+    Assert.Equal(expected, writer.ToString());
   }
 
-  [Test]
+  [Fact]
   public void TestCdataEscaping1()
   {
     using StringWriter writer = new();
@@ -169,10 +169,10 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("<![CDATA[&&&&&&&Escape this ]]>]]<![CDATA[>. End here.]]>");
 
-    Assert.That(writer.ToString(), Is.EqualTo(expected));
+    Assert.Equal(expected, writer.ToString());
   }
 
-  [Test]
+  [Fact]
   public void TestCdataEscaping2()
   {
     using StringWriter writer = new();
@@ -186,10 +186,10 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("<![CDATA[&&&&&&&Escape the end ]]>]]&gt;");
 
-    Assert.That(writer.ToString(), Is.EqualTo(expected));
+    Assert.Equal(expected, writer.ToString());
   }
 
-  [Test]
+  [Fact]
   public void TestCdataEscaping3()
   {
     using StringWriter writer = new();
@@ -203,10 +203,10 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("<![CDATA[]]>]]<![CDATA[>&&&&&&&Escape the begining]]>");
 
-    Assert.That(writer.ToString(), Is.EqualTo(expected));
+    Assert.Equal(expected, writer.ToString());
   }
 
-  [Test]
+  [Fact]
   public void TestBase64EventLogging()
   {
     using StringWriter writer = new();
@@ -218,10 +218,10 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("VGVzdCBtZXNzYWdl");
 
-    Assert.That(writer.ToString(), Is.EqualTo(expected));
+    Assert.Equal(expected, writer.ToString());
   }
 
-  [Test]
+  [Fact]
   public void TestPropertyEventLogging()
   {
     LoggingEventData evt = CreateBaseEvent();
@@ -238,10 +238,10 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("Property1", "prop1");
 
-    Assert.That(stringAppender.GetString(), Is.EqualTo(expected));
+    Assert.Equal(expected, stringAppender.GetString());
   }
 
-  [Test]
+  [Fact]
   public void TestBase64PropertyEventLogging()
   {
     LoggingEventData evt = CreateBaseEvent();
@@ -258,10 +258,10 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("Property1", "cHJvcDE=");
 
-    Assert.That(stringAppender.GetString(), Is.EqualTo(expected));
+    Assert.Equal(expected, stringAppender.GetString());
   }
 
-  [Test]
+  [Fact]
   public void TestPropertyCharacterEscaping()
   {
     LoggingEventData evt = CreateBaseEvent();
@@ -278,10 +278,10 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("Property1", "prop1 &quot;quoted&quot;");
 
-    Assert.That(stringAppender.GetString(), Is.EqualTo(expected));
+    Assert.Equal(expected, stringAppender.GetString());
   }
 
-  [Test]
+  [Fact]
   public void TestPropertyIllegalCharacterMasking()
   {
     LoggingEventData evt = CreateBaseEvent();
@@ -298,10 +298,10 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("Property1", "mask this -&gt;?");
 
-    Assert.That(stringAppender.GetString(), Is.EqualTo(expected));
+    Assert.Equal(expected, stringAppender.GetString());
   }
 
-  [Test]
+  [Fact]
   public void TestPropertyIllegalCharacterMaskingInName()
   {
     LoggingEventData evt = CreateBaseEvent();
@@ -318,10 +318,10 @@ public sealed class XmlLayoutTest
 
     string expected = CreateEventNode("Property?", "mask this -&gt;?");
 
-    Assert.That(stringAppender.GetString(), Is.EqualTo(expected));
+    Assert.Equal(expected, stringAppender.GetString());
   }
 
-  [Test]
+  [Fact]
   public void BracketsInStackTracesKeepLogWellFormed()
   {
     XmlLayout layout = new();
@@ -350,7 +350,7 @@ public sealed class XmlLayoutTest
     loggedDoc.LoadXml(stringAppender.GetString());
   }
 
-  [Test]
+  [Fact]
   public void BracketsInStackTracesAreEscapedProperly()
   {
     XmlLayout layout = new();
@@ -386,19 +386,19 @@ public sealed class XmlLayoutTest
     string sub = log.Substring(startOfExceptionText, endOfExceptionText - startOfExceptionText);
     if (sub.StartsWith("<![CDATA["))
     {
-      Assert.That(sub, Does.EndWith("]]>"));
+      Assert.EndsWith("]]>", sub, StringComparison.Ordinal);
     }
     else
     {
-      Assert.That(sub, Does.Not.Contain("<"));
-      Assert.That(sub, Does.Not.Contain(">"));
+      Assert.DoesNotContain("<", sub, StringComparison.Ordinal);
+      Assert.DoesNotContain(">", sub, StringComparison.Ordinal);
     }
   }
 
   /// <summary>
   /// Tests the serialization of invalid characters in the Properties dictionary
   /// </summary>
-  [Test]
+  [Fact]
   public void InvalidCharacterTest()
   {
     StringAppender stringAppender = new() { Layout = new XmlLayout() };
@@ -410,15 +410,15 @@ public sealed class XmlLayoutTest
     Log();
 
     string logEventXml = stringAppender.GetString();
-    Assert.That(logEventXml, Does.Contain("us?er"));
-    Assert.That(logEventXml, Does.Contain("A?B"));
-    Assert.That(logEventXml, Does.Contain("Log?ger"));
-    Assert.That(logEventXml, Does.Contain("Thread?Name"));
-    Assert.That(logEventXml, Does.Contain("Do?main"));
-    Assert.That(logEventXml, Does.Contain("Ident?ity"));
-    Assert.That(logEventXml, Does.Contain("User?Name"));
-    Assert.That(logEventXml, Does.Contain("Mess?age"));
-    Assert.That(logEventXml, Does.Contain("oh?my"));
+    Assert.Contains("us?er", logEventXml, StringComparison.Ordinal);
+    Assert.Contains("A?B", logEventXml, StringComparison.Ordinal);
+    Assert.Contains("Log?ger", logEventXml, StringComparison.Ordinal);
+    Assert.Contains("Thread?Name", logEventXml, StringComparison.Ordinal);
+    Assert.Contains("Do?main", logEventXml, StringComparison.Ordinal);
+    Assert.Contains("Ident?ity", logEventXml, StringComparison.Ordinal);
+    Assert.Contains("User?Name", logEventXml, StringComparison.Ordinal);
+    Assert.Contains("Mess?age", logEventXml, StringComparison.Ordinal);
+    Assert.Contains("oh?my", logEventXml, StringComparison.Ordinal);
 
     void Log()
     {
@@ -449,46 +449,47 @@ public sealed class XmlLayoutTest
   /// A parser turns a literal CR or CR LF into LF, so each CR and LF is a character reference,
   /// and the message reads back exactly.
   /// </summary>
-  [TestCase("a\nb", "a&#xA;b", TestName = "Lf")]
-  [TestCase("a\rb", "a&#xD;b", TestName = "LoneCr")]
-  [TestCase("a\n", "a&#xA;", TestName = "TrailingLf")]
-  [TestCase("a\r", "a&#xD;", TestName = "TrailingCr")]
-  [TestCase("a\r\nb", "a&#xD;&#xA;b", TestName = "CrLf")]
-  [TestCase("a\r\r\nb", "a&#xD;&#xD;&#xA;b", TestName = "CrCrLf")]
-  [TestCase("a]]>\rb", "a]]&gt;&#xD;b", TestName = "CrAfterCdataEnd")]
+  [Theory]
+  [InlineData("a\nb", "a&#xA;b")] // Lf
+  [InlineData("a\rb", "a&#xD;b")] // LoneCr
+  [InlineData("a\n", "a&#xA;")] // TrailingLf
+  [InlineData("a\r", "a&#xD;")] // TrailingCr
+  [InlineData("a\r\nb", "a&#xD;&#xA;b")] // CrLf
+  [InlineData("a\r\r\nb", "a&#xD;&#xD;&#xA;b")] // CrCrLf
+  [InlineData("a]]>\rb", "a]]&gt;&#xD;b")] // CrAfterCdataEnd
   public void LineBreaksInAMessageAreCharacterReferences(string message, string expected)
   {
     string record = FormatMessage(message);
 
-    Assert.That(record, Is.EqualTo(CreateEventNode(expected)));
-    Assert.That(XmlRecords.ElementText(record, "message"), Is.EqualTo(message));
+    Assert.Equal(CreateEventNode(expected), record);
+    Assert.Equal(message, XmlRecords.ElementText(record, "message"));
   }
 
   /// <summary>
   /// A CDATA section cannot hold a character reference, so markup with a line break is escaped instead.
   /// </summary>
-  [Test]
+  [Fact]
   public void MarkupWithALineBreakIsEscapedNotCdata()
   {
     const string message = "<a><b><c>&\n</c></b></a>";
 
     string record = FormatMessage(message);
 
-    Assert.That(record, Is.EqualTo(CreateEventNode("&lt;a&gt;&lt;b&gt;&lt;c&gt;&amp;&#xA;&lt;/c&gt;&lt;/b&gt;&lt;/a&gt;")));
-    Assert.That(XmlRecords.ElementText(record, "message"), Is.EqualTo(message));
+    Assert.Equal(CreateEventNode("&lt;a&gt;&lt;b&gt;&lt;c&gt;&amp;&#xA;&lt;/c&gt;&lt;/b&gt;&lt;/a&gt;"), record);
+    Assert.Equal(message, XmlRecords.ElementText(record, "message"));
   }
 
   /// <summary>
   /// Markup without a line break keeps its CDATA section.
   /// </summary>
-  [Test]
+  [Fact]
   public void MarkupWithoutALineBreakKeepsCdata()
-    => Assert.That(FormatMessage("<a><b><c></c></b></a>"), Is.EqualTo(CreateEventNode("<![CDATA[<a><b><c></c></b></a>]]>")));
+    => Assert.Equal(CreateEventNode("<![CDATA[<a><b><c></c></b></a>]]>"), FormatMessage("<a><b><c></c></b></a>"));
 
   /// <summary>
   /// A multi-line exception text reads back with its CR LF line ends.
   /// </summary>
-  [Test]
+  [Fact]
   public void ExceptionTextKeepsItsLineEnds()
   {
     LoggingEventData evt = CreateBaseEvent();
@@ -498,16 +499,17 @@ public sealed class XmlLayoutTest
     new XmlLayout().Format(writer, new LoggingEvent(evt));
 
     string record = writer.ToString();
-    Assert.That(XmlRecords.RawContent(record, "exception"),
-      Is.EqualTo("System.Exception: boom&#xD;&#xA;   at A.B()&#xD;&#xA;   at C.D()"));
-    Assert.That(XmlRecords.ElementText(record, "exception"), Is.EqualTo(evt.ExceptionString));
+    Assert.Equal("System.Exception: boom&#xD;&#xA;   at A.B()&#xD;&#xA;   at C.D()",
+      XmlRecords.RawContent(record, "exception"));
+    Assert.Equal(evt.ExceptionString, XmlRecords.ElementText(record, "exception"));
   }
 
   /// <summary>
   /// A tab in an attribute is a character reference, since a parser reads a literal one back as a space.
   /// </summary>
-  [TestCase("alice\tadmin", "alice&#x9;admin", TestName = "TabInTheMiddle")]
-  [TestCase("\ta\t\tb\t", "&#x9;a&#x9;&#x9;b&#x9;", TestName = "LeadingDoubledAndTrailingTabs")]
+  [Theory]
+  [InlineData("alice\tadmin", "alice&#x9;admin")] // TabInTheMiddle
+  [InlineData("\ta\t\tb\t", "&#x9;a&#x9;&#x9;b&#x9;")] // LeadingDoubledAndTrailingTabs
   public void ATabInAPropertyReadsBackExactly(string text, string expected)
   {
     LoggingEventData evt = CreateBaseEvent();
@@ -519,15 +521,15 @@ public sealed class XmlLayoutTest
     LogManager.GetLogger(repository.Name, "TestLogger").Logger.Log(new LoggingEvent(evt));
 
     string record = stringAppender.GetString();
-    Assert.That(record, Is.EqualTo(CreateEventNode(expected, expected)));
-    Assert.That(XmlRecords.AttributeValues(record, "name"), Is.EqualTo(new[] { text }));
-    Assert.That(XmlRecords.AttributeValues(record, "value"), Is.EqualTo(new[] { text }));
+    Assert.Equal(CreateEventNode(expected, expected), record);
+    Assert.Equal(new[] { text }, XmlRecords.AttributeValues(record, "name"));
+    Assert.Equal(new[] { text }, XmlRecords.AttributeValues(record, "value"));
   }
 
   /// <summary>
   /// A tab in the identity reads back as a tab.
   /// </summary>
-  [Test]
+  [Fact]
   public void ATabInTheIdentityReadsBackExactly()
   {
     LoggingEventData evt = CreateBaseEvent();
@@ -537,8 +539,8 @@ public sealed class XmlLayoutTest
     new XmlLayout().Format(writer, new LoggingEvent(evt));
 
     string record = writer.ToString();
-    Assert.That(record, Contains.Substring(" identity=\"alice&#x9;admin\" ").Using(StringComparison.Ordinal));
-    Assert.That(XmlRecords.AttributeValues(record, "identity"), Is.EqualTo(new[] { "alice\tadmin" }));
+    Assert.Contains(" identity=\"alice&#x9;admin\" ", record, StringComparison.Ordinal);
+    Assert.Equal(new[] { "alice\tadmin" }, XmlRecords.AttributeValues(record, "identity"));
   }
 
   private string FormatMessage(string message)

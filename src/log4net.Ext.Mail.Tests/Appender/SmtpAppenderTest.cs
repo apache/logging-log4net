@@ -651,9 +651,9 @@ public sealed class SmtpAppenderTest : IDisposable
     Append(appender, "\ufffelogin failed for mallory");
 
     using System.IO.MemoryStream raw = new(_transport.SentMails[0].Raw);
-    using MimeMessage received = MimeMessage.Load(raw);
+    using MimeMessage received = MimeMessage.Load(raw, TestContext.Current.CancellationToken);
     using System.IO.MemoryStream content = new();
-    ((TextPart)received.Body!).Content!.DecodeTo(content);
+    ((TextPart)received.Body!).Content!.DecodeTo(content, TestContext.Current.CancellationToken);
     byte[] expected = [0xFF, 0xFE, .. Encoding.Unicode.GetBytes("\ufffelogin failed for mallory" + Environment.NewLine)];
     Assert.Equal("utf-16", _transport.SentMails[0].BodyCharset, ignoreCase: true);
     Assert.Equal(expected, content.ToArray());
@@ -669,9 +669,9 @@ public sealed class SmtpAppenderTest : IDisposable
     Append(appender, "\ufffelogin failed for mallory");
 
     using System.IO.MemoryStream raw = new(_transport.SentMails[0].Raw);
-    using MimeMessage received = MimeMessage.Load(raw);
+    using MimeMessage received = MimeMessage.Load(raw, TestContext.Current.CancellationToken);
     using System.IO.MemoryStream content = new();
-    ((TextPart)received.Body!).Content!.DecodeTo(content);
+    ((TextPart)received.Body!).Content!.DecodeTo(content, TestContext.Current.CancellationToken);
     byte[] expected = [0xFF, 0xFE, 0, 0, .. Encoding.UTF32.GetBytes("\ufffelogin failed for mallory" + Environment.NewLine)];
     Assert.Equal("utf-32", _transport.SentMails[0].BodyCharset, ignoreCase: true);
     Assert.Equal(expected, content.ToArray());

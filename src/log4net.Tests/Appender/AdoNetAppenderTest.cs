@@ -30,18 +30,16 @@ using log4net.Layout;
 using log4net.Repository;
 using log4net.Tests.Appender.AdoNet;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
-[TestFixture]
 public class AdoNetAppenderTest
 {
   /// <summary>The fake provider keeps its state in statics.</summary>
-  [SetUp]
-  public void ResetFakeProvider() => Log4NetCommand.Reset();
+  public AdoNetAppenderTest() => Log4NetCommand.Reset();
 
-  [Test]
+  [Fact]
   public void NoBufferingTest()
   {
     ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
@@ -62,11 +60,11 @@ public class AdoNetAppenderTest
       log.Debug("Message");
     });
 
-    Assert.That(Log4NetCommand.MostRecentInstance, Is.Not.Null);
-    Assert.That(Log4NetCommand.MostRecentInstance.ExecuteNonQueryCount, Is.EqualTo(1));
+    Assert.NotNull(Log4NetCommand.MostRecentInstance);
+    Assert.Equal(1, Log4NetCommand.MostRecentInstance.ExecuteNonQueryCount);
   }
 
-  [Test]
+  [Fact]
   public void BufferingTest()
   {
     ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
@@ -89,16 +87,16 @@ public class AdoNetAppenderTest
       for (int i = 0; i < bufferSize; i++)
       {
         log.Debug("Message");
-        Assert.That(Log4NetCommand.MostRecentInstance, Is.Null);
+        Assert.Null(Log4NetCommand.MostRecentInstance);
       }
       log.Debug("Message");
     });
 
-    Assert.That(Log4NetCommand.MostRecentInstance, Is.Not.Null);
-    Assert.That(Log4NetCommand.MostRecentInstance.ExecuteNonQueryCount, Is.EqualTo(bufferSize + 1));
+    Assert.NotNull(Log4NetCommand.MostRecentInstance);
+    Assert.Equal(bufferSize + 1, Log4NetCommand.MostRecentInstance.ExecuteNonQueryCount);
   }
 
-  [Test]
+  [Fact]
   public void WebsiteExample()
   {
     XmlDocument log4NetConfig = new();
@@ -167,26 +165,26 @@ public class AdoNetAppenderTest
     log.Debug("Message");
 
     IDbCommand? command = Log4NetCommand.MostRecentInstance;
-    Assert.That(command, Is.Not.Null);
+    Assert.NotNull(command);
 
-    Assert.That(command.CommandText,
-      Is.EqualTo("INSERT INTO Log ([Date],[Thread],[Level],[Logger],[Message],[Exception]) VALUES (@log_date, @thread, @log_level, @logger, @message, @exception)"));
-    Assert.That(command.Parameters, Has.Count.EqualTo(6));
+    Assert.Equal("INSERT INTO Log ([Date],[Thread],[Level],[Logger],[Message],[Exception]) VALUES (@log_date, @thread, @log_level, @logger, @message, @exception)",
+      command.CommandText);
+    Assert.Equal(6, command.Parameters.Count);
 
     IDbDataParameter param = (IDbDataParameter)command.Parameters["@message"];
-    Assert.That(param.Value, Is.EqualTo("Message"));
+    Assert.Equal("Message", param.Value);
 
     param = (IDbDataParameter)command.Parameters["@log_level"];
-    Assert.That(param.Value, Is.EqualTo(Level.Debug.ToString()));
+    Assert.Equal(Level.Debug.ToString(), param.Value);
 
     param = (IDbDataParameter)command.Parameters["@logger"];
-    Assert.That(param.Value, Is.EqualTo("WebsiteExample"));
+    Assert.Equal("WebsiteExample", param.Value);
 
     param = (IDbDataParameter)command.Parameters["@exception"];
-    Assert.That((string?)param.Value, Is.Empty);
+    Assert.Equal(string.Empty, param.Value);
   }
 
-  [Test]
+  [Fact]
   public void BufferingWebsiteExample()
   {
     XmlDocument log4NetConfig = new();
@@ -259,37 +257,36 @@ public class AdoNetAppenderTest
     }
 
     IDbCommand? command = Log4NetCommand.MostRecentInstance;
-    Assert.That(command, Is.Not.Null);
+    Assert.NotNull(command);
 
-    Assert.That(command.CommandText,
-     Is.EqualTo("INSERT INTO Log ([Date],[Thread],[Level],[Logger],[Message],[Exception]) VALUES (@log_date, @thread, @log_level, @logger, @message, @exception)"));
+    Assert.Equal("INSERT INTO Log ([Date],[Thread],[Level],[Logger],[Message],[Exception]) VALUES (@log_date, @thread, @log_level, @logger, @message, @exception)",
+     command.CommandText);
 
-    Assert.That(command.Parameters, Has.Count.EqualTo(6));
+    Assert.Equal(6, command.Parameters.Count);
 
     IDbDataParameter param = (IDbDataParameter)command.Parameters["@message"];
-    Assert.That(param.Value, Is.EqualTo("Message"));
+    Assert.Equal("Message", param.Value);
 
     param = (IDbDataParameter)command.Parameters["@log_level"];
-    Assert.That(param.Value, Is.EqualTo(Level.Debug.ToString()));
+    Assert.Equal(Level.Debug.ToString(), param.Value);
 
     param = (IDbDataParameter)command.Parameters["@logger"];
-    Assert.That(param.Value, Is.EqualTo("WebsiteExample"));
+    Assert.Equal("WebsiteExample", param.Value);
 
     param = (IDbDataParameter)command.Parameters["@exception"];
-    Assert.That(param.Value, Is.Empty);
+    Assert.Equal(string.Empty, param.Value);
   }
 
   /// <summary>
   /// A secret need not sit under a password-like keyword: Extended Properties nests a whole
   /// connection string, and tokens have keywords of their own.
   /// </summary>
-  [Test]
-  [NonParallelizable]
-  [TestCase("Extended Properties=\"Driver={SQL Server};Server=someserver;UID=someuser;PWD=H0rseBatteryStaple\"")]
-  [TestCase("AccessToken=H0rseBatteryStaple")]
-  [TestCase("SharedAccessSignature=H0rseBatteryStaple")]
-  [TestCase("Password=H0rseBatteryStaple")]
-  [TestCase("PWD=H0rseBatteryStaple")]
+  [Theory]
+  [InlineData("Extended Properties=\"Driver={SQL Server};Server=someserver;UID=someuser;PWD=H0rseBatteryStaple\"")]
+  [InlineData("AccessToken=H0rseBatteryStaple")]
+  [InlineData("SharedAccessSignature=H0rseBatteryStaple")]
+  [InlineData("Password=H0rseBatteryStaple")]
+  [InlineData("PWD=H0rseBatteryStaple")]
   public void FailedConnectionDoesNotReportASecret(string secretBearingKeyword)
   {
     const string secret = "H0rseBatteryStaple";
@@ -312,10 +309,10 @@ public class AdoNetAppenderTest
 
       string reported = string.Join(Environment.NewLine, messages.ConvertAll(m => m.Message));
 
-      Assert.That(reported, Does.Not.Contain(secret));
-      Assert.That(reported, Does.Contain("Could not open database connection"));
+      Assert.DoesNotContain(secret, reported, StringComparison.Ordinal);
+      Assert.Contains("Could not open database connection", reported, StringComparison.Ordinal);
       // The server is still named, which is what makes the message worth printing.
-      Assert.That(reported, Does.Contain("someserver"));
+      Assert.Contains("someserver", reported, StringComparison.Ordinal);
     }
     finally
     {
@@ -327,8 +324,7 @@ public class AdoNetAppenderTest
   /// Without CommandText the rendered Layout is executed as the SQL statement, which is open
   /// to SQL injection from logged content. Activation has to say so.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ActivateOptionsWithoutCommandTextWarnsAboutSqlInjection()
   {
     List<LogLog> messages = [];
@@ -343,15 +339,14 @@ public class AdoNetAppenderTest
       adoNetAppender.ActivateOptions();
     });
 
-    Assert.That(messages.ConvertAll(m => m.Message),
-      Has.Some.Contains("open to SQL injection"));
+    Assert.Contains(messages.ConvertAll(m => m.Message),
+      item => item.IndexOf("open to SQL injection", StringComparison.Ordinal) >= 0);
   }
 
   /// <summary>
   /// Configuring CommandText is the supported way to use the appender and must not warn.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ActivateOptionsWithCommandTextDoesNotWarn()
   {
     List<LogLog> messages = [];
@@ -367,8 +362,8 @@ public class AdoNetAppenderTest
       adoNetAppender.ActivateOptions();
     });
 
-    Assert.That(messages.ConvertAll(m => m.Message),
-      Has.None.Contains("open to SQL injection"));
+    Assert.DoesNotContain(messages.ConvertAll(m => m.Message),
+      item => item.IndexOf("open to SQL injection", StringComparison.Ordinal) >= 0);
   }
 
   /// <summary>
@@ -376,8 +371,7 @@ public class AdoNetAppenderTest
   /// buffer have already been removed from it and cannot be retried later, so they have to
   /// be written even though they shared a transaction with the rejected event.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void RejectedEventDoesNotDiscardTheRestOfTheBuffer()
   {
     try
@@ -426,10 +420,10 @@ public class AdoNetAppenderTest
         log.Debug("after two");
       });
 
-      Assert.That(Log4NetCommand.ExecutedPayloads, Has.Member("before"));
-      Assert.That(Log4NetCommand.ExecutedPayloads, Has.Member("after one"));
-      Assert.That(Log4NetCommand.ExecutedPayloads, Has.Member("after two"));
-      Assert.That(Log4NetCommand.ExecutedPayloads, Has.No.Member("a POISON message"));
+      Assert.Contains("before", Log4NetCommand.ExecutedPayloads);
+      Assert.Contains("after one", Log4NetCommand.ExecutedPayloads);
+      Assert.Contains("after two", Log4NetCommand.ExecutedPayloads);
+      Assert.DoesNotContain("a POISON message", Log4NetCommand.ExecutedPayloads);
     }
     finally
     {
@@ -438,7 +432,7 @@ public class AdoNetAppenderTest
     }
   }
 
-  [Test]
+  [Fact]
   public void NullPropertyXmlConfig()
   {
     XmlDocument log4NetConfig = new();
@@ -472,14 +466,14 @@ public class AdoNetAppenderTest
 
     log.Debug("Message");
     IDbCommand? command = Log4NetCommand.MostRecentInstance;
-    Assert.That(command, Is.Not.Null);
+    Assert.NotNull(command);
 
     IDbDataParameter param = (IDbDataParameter)command.Parameters["@productId"];
-    Assert.That(param.Value, Is.Not.EqualTo(SystemInfo.NullText));
-    Assert.That(param.Value, Is.EqualTo(DBNull.Value));
+    Assert.NotEqual(SystemInfo.NullText, param.Value);
+    Assert.Equal(DBNull.Value, param.Value);
   }
 
-  [Test]
+  [Fact]
   public void NullPropertyProgrammaticConfig()
   {
     AdoNetAppenderParameter productIdParam = new()
@@ -509,18 +503,18 @@ public class AdoNetAppenderTest
 
     log.Debug("Message");
     IDbCommand? command = Log4NetCommand.MostRecentInstance;
-    Assert.That(command, Is.Not.Null);
+    Assert.NotNull(command);
 
     IDbDataParameter param = (IDbDataParameter)command.Parameters["@productId"];
-    Assert.That(param.Value, Is.Not.EqualTo(SystemInfo.NullText));
-    Assert.That(param.Value, Is.EqualTo(DBNull.Value));
+    Assert.NotEqual(SystemInfo.NullText, param.Value);
+    Assert.Equal(DBNull.Value, param.Value);
   }
 
   /// <summary>
   /// A database that cannot store a NUL or an unpaired surrogate in a text value (PostgreSQL)
   /// rejects the insert and with it the event, so both are escaped before the value is bound.
   /// </summary>
-  [Test]
+  [Fact]
   public void NulAndUnpairedSurrogateAreEscapedBeforeBinding()
   {
     AdoNetAppenderParameter messageParam = new()
@@ -546,23 +540,24 @@ public class AdoNetAppenderTest
 
     log.Debug("login failed for user mallory\0 \ud800 \U0001F600");
     IDbCommand? command = Log4NetCommand.MostRecentInstance;
-    Assert.That(command, Is.Not.Null);
+    Assert.NotNull(command);
 
     IDbDataParameter param = (IDbDataParameter)command.Parameters["@message"];
-    Assert.That(param.Value, Is.EqualTo("login failed for user mallory\\0 \\ud800 \U0001F600"));
+    Assert.Equal("login failed for user mallory\\0 \\ud800 \U0001F600", param.Value);
   }
 
   /// <summary>A provider cutting inside a surrogate pair loses the event, so the value arrives cut.</summary>
   /// <param name="message">The logged message.</param>
   /// <param name="size">The parameter size.</param>
   /// <param name="expected">The bound value.</param>
-  [TestCase("abcde", 5, "abcde", TestName = "ExactlySize")]
-  [TestCase("abcdefgh", 0, "abcdefgh", TestName = "NoSize")]
-  [TestCase("abcdefgh", 5, "abcde", TestName = "LongerThanSize")]
-  [TestCase("ab\U0001F600", 3, "ab", TestName = "SizeInsideAPair")]
-  [TestCase("abcdefgh", -1, "abcdefgh", TestName = "UnlimitedSize")]
-  [TestCase("ab\0cd", 5, @"ab\0c", TestName = "EscapesCountTowardsSize")]
-  [TestCase("ab\U0001F600", 4, "ab\U0001F600", TestName = "SizeAfterAPair")]
+  [Theory]
+  [InlineData("abcde", 5, "abcde")] // ExactlySize
+  [InlineData("abcdefgh", 0, "abcdefgh")] // NoSize
+  [InlineData("abcdefgh", 5, "abcde")] // LongerThanSize
+  [InlineData("ab\U0001F600", 3, "ab")] // SizeInsideAPair
+  [InlineData("abcdefgh", -1, "abcdefgh")] // UnlimitedSize
+  [InlineData("ab\0cd", 5, @"ab\0c")] // EscapesCountTowardsSize
+  [InlineData("ab\U0001F600", 4, "ab\U0001F600")] // SizeAfterAPair
   public void TextIsCutToSize(string message, int size, string expected)
   {
     AdoNetAppenderParameter parameter = new()
@@ -573,15 +568,16 @@ public class AdoNetAppenderTest
       Layout = new Layout2RawLayoutAdapter(new PatternLayout("%message"))
     };
 
-    Assert.That(BoundValue(parameter, message), Is.EqualTo(expected));
+    Assert.Equal(expected, BoundValue(parameter, message));
   }
 
   /// <summary>Every text type gets the cut.</summary>
   /// <param name="dbType">The parameter type.</param>
-  [TestCase(DbType.String)]
-  [TestCase(DbType.AnsiString)]
-  [TestCase(DbType.StringFixedLength)]
-  [TestCase(DbType.AnsiStringFixedLength)]
+  [Theory]
+  [InlineData(DbType.String)]
+  [InlineData(DbType.AnsiString)]
+  [InlineData(DbType.StringFixedLength)]
+  [InlineData(DbType.AnsiStringFixedLength)]
   public void TextTypesAreCutToSize(DbType dbType)
   {
     AdoNetAppenderParameter parameter = new()
@@ -592,11 +588,11 @@ public class AdoNetAppenderTest
       Layout = new Layout2RawLayoutAdapter(new PatternLayout("%message"))
     };
 
-    Assert.That(BoundValue(parameter, "abcdefgh"), Is.EqualTo("abc"));
+    Assert.Equal("abc", BoundValue(parameter, "abcdefgh"));
   }
 
   /// <summary>A parameter without a <c>DbType</c> is text to the provider when the value is.</summary>
-  [Test]
+  [Fact]
   public void TextIsCutToSizeWhenTheTypeIsInferred()
   {
     AdoNetAppenderParameter parameter = new()
@@ -606,11 +602,11 @@ public class AdoNetAppenderTest
       Layout = new Layout2RawLayoutAdapter(new PatternLayout("%message"))
     };
 
-    Assert.That(BoundValue(parameter, "abcdefgh"), Is.EqualTo("abc"));
+    Assert.Equal("abc", BoundValue(parameter, "abcdefgh"));
   }
 
   /// <summary>On a non-text type <c>Size</c> is no length: a rendered number stays whole.</summary>
-  [Test]
+  [Fact]
   public void SizeDoesNotCutANonTextParameter()
   {
     AdoNetAppenderParameter parameter = new()
@@ -621,11 +617,11 @@ public class AdoNetAppenderTest
       Layout = new Layout2RawLayoutAdapter(new PatternLayout("%message"))
     };
 
-    Assert.That(BoundValue(parameter, "12345"), Is.EqualTo("12345"));
+    Assert.Equal("12345", BoundValue(parameter, "12345"));
   }
 
   /// <summary>Only strings are escaped and cut, a raw value reaches the provider as it is.</summary>
-  [Test]
+  [Fact]
   public void SizeDoesNotTouchARawValue()
   {
     AdoNetAppenderParameter parameter = new()
@@ -636,7 +632,7 @@ public class AdoNetAppenderTest
       Layout = new RawTimeStampLayout()
     };
 
-    Assert.That(BoundValue(parameter, "Message"), Is.TypeOf<DateTime>());
+    Assert.IsType<DateTime>(BoundValue(parameter, "Message"));
   }
 
   private static object? BoundValue(AdoNetAppenderParameter parameter, string message)
@@ -655,7 +651,7 @@ public class AdoNetAppenderTest
     LogManager.GetLogger(rep.Name, "BoundValue").Debug(message);
 
     IDbCommand? command = Log4NetCommand.MostRecentInstance;
-    Assert.That(command, Is.Not.Null);
+    Assert.NotNull(command);
     return ((IDbDataParameter)command.Parameters[parameter.ParameterName!]).Value;
   }
 
@@ -664,8 +660,7 @@ public class AdoNetAppenderTest
   /// every one of them fails, the batch is not the problem and each further round trip only
   /// learns that again.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void RetryingPerEventGivesUpAfterRepeatedFailures()
   {
     const int bufferSize = 19;
@@ -715,7 +710,7 @@ public class AdoNetAppenderTest
         }
       });
 
-      Assert.That(Log4NetCommand.AttemptCount, Is.EqualTo(expectedAttempts));
+      Assert.Equal(expectedAttempts, Log4NetCommand.AttemptCount);
     }
     finally
     {
@@ -728,8 +723,7 @@ public class AdoNetAppenderTest
   /// Giving up must not cost the events around a rejected one, which is the whole point of
   /// retrying: five failures spread out are not five in a row.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void RetryingPerEventKeepsGoingWhileFailuresAreSpreadOut()
   {
     const int bufferSize = 9;
@@ -777,8 +771,8 @@ public class AdoNetAppenderTest
         }
       });
 
-      Assert.That(Log4NetCommand.ExecutedPayloads, Has.Count.EqualTo(expectedWrites));
-      Assert.That(Log4NetCommand.ExecutedPayloads, Has.Member("good 9"));
+      Assert.Equal(expectedWrites, Log4NetCommand.ExecutedPayloads.Count);
+      Assert.Contains("good 9", Log4NetCommand.ExecutedPayloads);
     }
     finally
     {
@@ -791,8 +785,7 @@ public class AdoNetAppenderTest
   /// A run of failures from a database that has accepted an insert is a run of rejected
   /// events, not a broken database: the events behind it must still be written.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void RetryingPerEventKeepsGoingAfterARunOfRejectedEvents()
   {
     const int bufferSize = 9;
@@ -845,9 +838,9 @@ public class AdoNetAppenderTest
         }
       });
 
-      Assert.That(Log4NetCommand.ExecutedPayloads, Has.Member("good 8"));
-      Assert.That(Log4NetCommand.ExecutedPayloads, Has.Member("good 9"));
-      Assert.That(Log4NetCommand.ExecutedPayloads, Has.No.Member("POISON"));
+      Assert.Contains("good 8", Log4NetCommand.ExecutedPayloads);
+      Assert.Contains("good 9", Log4NetCommand.ExecutedPayloads);
+      Assert.DoesNotContain("POISON", Log4NetCommand.ExecutedPayloads);
     }
     finally
     {
@@ -857,8 +850,7 @@ public class AdoNetAppenderTest
   }
 
   /// <summary>Without <c>CommandText</c> the event takes the statement path, where a run counts the same.</summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void RetryingPerEventKeepsGoingOnTheStatementPath()
   {
     AdoNetAppender appender = new()
@@ -870,12 +862,11 @@ public class AdoNetAppenderTest
 
     string[] written = LogWithRejections(appender, "good before", "POISON", "POISON", "POISON", "POISON", "POISON", "good after");
 
-    Assert.That(written, Has.Member("good after"));
+    Assert.Contains("good after", written);
   }
 
   /// <summary>Activating again starts over: the database has to prove itself to the new options.</summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void RetryingPerEventForgetsAnAcceptedInsertOnActivation()
   {
     AdoNetAppender appender = new()
@@ -895,7 +886,7 @@ public class AdoNetAppenderTest
     appender.ActivateOptions();
     string[] written = LogWithRejections(appender, "POISON", "POISON", "POISON", "POISON", "POISON", "good after");
 
-    Assert.That(written, Has.No.Member("good after"));
+    Assert.DoesNotContain("good after", written);
   }
 
   private static string[] LogWithRejections(AdoNetAppender appender, params string[] messages)

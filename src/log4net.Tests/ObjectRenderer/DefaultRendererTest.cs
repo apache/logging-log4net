@@ -29,17 +29,16 @@ using System.Text;
 using log4net.ObjectRenderer;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.ObjectRenderer;
 
-[TestFixture]
 public class DefaultRendererTest
 {
   readonly RendererMap _rendererMap = new();
   readonly DefaultRenderer _renderer = new();
 
-  [Test]
+  [Fact]
   public void DefaultRendererForDifferentObjectTypes()
   {
     VerifyRenderObject(null, SystemInfo.NullText);
@@ -67,11 +66,11 @@ public class DefaultRendererTest
     VerifyRenderObject(ht, s =>
     {
       // table entries may be rendered in arbitrary order, e.g. "{b=2, c=3, a=1}".
-      Assert.That(s[0], Is.EqualTo('{'));
-      Assert.That(s.EndsWith("}"));
-      Assert.That(s, Does.Contain("a=1"));
-      Assert.That(s, Does.Contain("b=2"));
-      Assert.That(s, Does.Contain("c=3"));
+      Assert.Equal('{', s[0]);
+      Assert.EndsWith("}", s, StringComparison.Ordinal);
+      Assert.Contains("a=1", s, StringComparison.Ordinal);
+      Assert.Contains("b=2", s, StringComparison.Ordinal);
+      Assert.Contains("c=3", s, StringComparison.Ordinal);
     });
 
     Dictionary<string, int> dict = new()
@@ -87,7 +86,7 @@ public class DefaultRendererTest
 
   private void VerifyRenderObject(object? toRender, string expected)
   {
-    VerifyRenderObject(toRender, s => Assert.That(s, Is.EqualTo(expected)));
+    VerifyRenderObject(toRender, s => Assert.Equal(expected, s));
   }
 
   private void VerifyRenderObject(object? toRender, Action<string> validate)

@@ -26,15 +26,13 @@ using System.Threading;
 using log4net.Tests.Util.Internal;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
 /// <summary>
 /// Tests for <see cref="BackgroundSender{T}"/>.
 /// </summary>
-[TestFixture]
-[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public class BackgroundSenderTest
 {
   /// <summary>How long a test waits for the background thread before calling it a failure.</summary>
@@ -48,16 +46,16 @@ public class BackgroundSenderTest
   /// <summary>
   /// A queue without room for at least one item cannot work.
   /// </summary>
-  [TestCase(0)]
-  [TestCase(-1)]
+  [Theory]
+  [InlineData(0)]
+  [InlineData(-1)]
   public void ConstructorRejectsCapacityBelowOne(int capacity)
-    => Assert.That(() => CreateSender(capacity, (_, _) => { }),
-      Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => CreateSender(capacity, (_, _) => { }));
 
   /// <summary>
   /// One thread delivers, so order is the order the items were queued in.
   /// </summary>
-  [Test]
+  [Fact]
   public void ItemsAreSentInTheOrderTheyWereQueued()
   {
     const int itemCount = 100;
@@ -65,18 +63,18 @@ public class BackgroundSenderTest
 
     for (int i = 0; i < itemCount; i++)
     {
-      Assert.That(sender.TryEnqueue(i, WaitMillis), Is.True);
+      Assert.True(sender.TryEnqueue(i, WaitMillis));
     }
 
-    Assert.That(sender.Flush(WaitMillis), Is.True);
-    Assert.That(_sink.SentItems, Is.EqualTo(Enumerable.Range(0, itemCount).ToArray()));
-    Assert.That(sender.DroppedItemCount, Is.EqualTo(0));
+    Assert.True(sender.Flush(WaitMillis));
+    Assert.Equal(Enumerable.Range(0, itemCount).ToArray(), _sink.SentItems);
+    Assert.Equal(0, sender.DroppedItemCount);
   }
 
   /// <summary>
   /// A full queue must not hold the logging call up when the caller allows no wait.
   /// </summary>
-  [Test]
+  [Fact]
   [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2016:Forward the CancellationToken parameter to methods that take one",
     Justification = "Stands for a sink that does not cooperate with cancellation.")]
   public void AFullQueueDropsInsteadOfBlockingTheCaller()
@@ -91,29 +89,29 @@ public class BackgroundSenderTest
     });
 
     // Park the only sending thread, so that nothing leaves the queue from here on.
-    Assert.That(sender.TryEnqueue(1, WaitMillis), Is.True);
-    Assert.That(sendEntered.Wait(WaitMillis), Is.True);
+    Assert.True(sender.TryEnqueue(1, WaitMillis));
+    Assert.True(sendEntered.Wait(WaitMillis));
 
     // Fill the two slots, then prove the next one is dropped rather than waited for.
-    Assert.That(sender.TryEnqueue(2, WaitMillis), Is.True);
-    Assert.That(sender.TryEnqueue(3, WaitMillis), Is.True);
+    Assert.True(sender.TryEnqueue(2, WaitMillis));
+    Assert.True(sender.TryEnqueue(3, WaitMillis));
 
     Stopwatch stopwatch = Stopwatch.StartNew();
-    Assert.That(sender.TryEnqueue(4, 0), Is.False);
+    Assert.False(sender.TryEnqueue(4, 0));
     stopwatch.Stop();
 
-    Assert.That(sender.DroppedItemCount, Is.EqualTo(1));
-    Assert.That(stopwatch.ElapsedMilliseconds, Is.LessThan(WaitMillis));
+    Assert.Equal(1, sender.DroppedItemCount);
+    Assert.True(stopwatch.ElapsedMilliseconds < WaitMillis);
 
     release.Set();
-    Assert.That(sender.Flush(WaitMillis), Is.True);
-    Assert.That(_sink.SentItems, Is.EqualTo(new[] { 1, 2, 3 }));
+    Assert.True(sender.Flush(WaitMillis));
+    Assert.Equal(new[] { 1, 2, 3 }, _sink.SentItems);
   }
 
   /// <summary>
   /// Closing sends what is still queued, rather than discarding it like the popped batch did.
   /// </summary>
-  [Test]
+  [Fact]
   public void CloseSendsWhatIsStillQueued()
   {
     const int itemCount = 10;
@@ -122,12 +120,12 @@ public class BackgroundSenderTest
     {
       for (int i = 0; i < itemCount; i++)
       {
-        Assert.That(sender.TryEnqueue(i, WaitMillis), Is.True);
+        Assert.True(sender.TryEnqueue(i, WaitMillis));
       }
 
       sender.Close(WaitMillis);
-      Assert.That(_sink.SentItems, Has.Length.EqualTo(itemCount));
-      Assert.That(sender.DroppedItemCount, Is.EqualTo(0));
+      Assert.Equal(itemCount, _sink.SentItems.Length);
+      Assert.Equal(0, sender.DroppedItemCount);
     }
     finally
     {
@@ -139,7 +137,7 @@ public class BackgroundSenderTest
   /// An unresponsive sink must not make closing the appender hang. What is left is dropped,
   /// counted and reported.
   /// </summary>
-  [Test]
+  [Fact]
   public void CloseGivesUpOnAnUnresponsiveSink()
   {
     const int closeTimeoutMillis = 200;
@@ -153,18 +151,18 @@ public class BackgroundSenderTest
     });
     try
     {
-      Assert.That(sender.TryEnqueue(1, WaitMillis), Is.True);
-      Assert.That(sendEntered.Wait(WaitMillis), Is.True);
-      Assert.That(sender.TryEnqueue(2, WaitMillis), Is.True);
-      Assert.That(sender.TryEnqueue(3, WaitMillis), Is.True);
+      Assert.True(sender.TryEnqueue(1, WaitMillis));
+      Assert.True(sendEntered.Wait(WaitMillis));
+      Assert.True(sender.TryEnqueue(2, WaitMillis));
+      Assert.True(sender.TryEnqueue(3, WaitMillis));
 
       Stopwatch stopwatch = Stopwatch.StartNew();
       sender.Close(closeTimeoutMillis);
       stopwatch.Stop();
 
-      Assert.That(stopwatch.ElapsedMilliseconds, Is.LessThan(WaitMillis));
-      Assert.That(sender.DroppedItemCount, Is.EqualTo(2));
-      Assert.That(_sink.Reports, Is.Not.Empty);
+      Assert.True(stopwatch.ElapsedMilliseconds < WaitMillis);
+      Assert.Equal(2, sender.DroppedItemCount);
+      Assert.NotEmpty(_sink.Reports);
     }
     finally
     {
@@ -175,7 +173,7 @@ public class BackgroundSenderTest
   /// <summary>
   /// Once the sender has stopped, queueing fails instead of filling a queue nobody empties.
   /// </summary>
-  [Test]
+  [Fact]
   public void NothingIsAcceptedAfterClose()
   {
     BackgroundSender<int> sender = CreateSender(5, (item, _) => _sink.Send(item));
@@ -183,10 +181,10 @@ public class BackgroundSenderTest
     {
       sender.Close(WaitMillis);
 
-      Assert.That(sender.IsFaulted, Is.True);
-      Assert.That(sender.TryEnqueue(1, WaitMillis), Is.False);
-      Assert.That(sender.Flush(WaitMillis), Is.False);
-      Assert.That(_sink.SentItems, Is.Empty);
+      Assert.True(sender.IsFaulted);
+      Assert.False(sender.TryEnqueue(1, WaitMillis));
+      Assert.False(sender.Flush(WaitMillis));
+      Assert.Empty(_sink.SentItems);
     }
     finally
     {
@@ -197,7 +195,7 @@ public class BackgroundSenderTest
   /// <summary>
   /// A send that throws costs its own item and nothing else.
   /// </summary>
-  [Test]
+  [Fact]
   public void AFailedSendDoesNotStopTheOnesAfterIt()
   {
     using BackgroundSender<int> sender = CreateSender(10, (item, _) =>
@@ -212,23 +210,22 @@ public class BackgroundSenderTest
 
     for (int i = 0; i < 4; i++)
     {
-      Assert.That(sender.TryEnqueue(i, WaitMillis), Is.True);
+      Assert.True(sender.TryEnqueue(i, WaitMillis));
     }
 
-    Assert.That(sender.Flush(WaitMillis), Is.True);
-    Assert.That(_sink.SentItems, Is.EqualTo(new[] { 0, 2, 3 }));
-    Assert.That(sender.DroppedItemCount, Is.EqualTo(1));
+    Assert.True(sender.Flush(WaitMillis));
+    Assert.Equal(new[] { 0, 2, 3 }, _sink.SentItems);
+    Assert.Equal(1, sender.DroppedItemCount);
 
     // A failed send is not queue pressure and must not be reported as such.
-    Assert.That(_sink.Reports, Has.Some.Contains("Failed to send"));
-    Assert.That(_sink.Reports, Has.None.Contains("queue is full"));
+    Assert.Contains(_sink.Reports, m => m.IndexOf("Failed to send", StringComparison.Ordinal) >= 0);
+    Assert.DoesNotContain(_sink.Reports, m => m.IndexOf("queue is full", StringComparison.Ordinal) >= 0);
   }
 
   /// <summary>
   /// An error handler that throws must not take the sending thread, and with it the process, down.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AnErrorHandlerThatThrowsDoesNotStopTheSender()
   {
     List<LogLog> internalMessages = [];
@@ -251,86 +248,86 @@ public class BackgroundSenderTest
 
       for (int i = 0; i < 4; i++)
       {
-        Assert.That(sender.TryEnqueue(i, WaitMillis), Is.True);
+        Assert.True(sender.TryEnqueue(i, WaitMillis));
       }
 
-      Assert.That(sender.Flush(WaitMillis), Is.True);
-      Assert.That(sender.IsFaulted, Is.False);
+      Assert.True(sender.Flush(WaitMillis));
+      Assert.False(sender.IsFaulted);
     });
 
-    Assert.That(_sink.SentItems, Is.EqualTo(new[] { 0, 2, 3 }));
-    Assert.That(internalMessages, Is.Not.Empty);
+    Assert.Equal(new[] { 0, 2, 3 }, _sink.SentItems);
+    Assert.NotEmpty(internalMessages);
   }
 
   /// <summary>
   /// <see cref="BackgroundSender{T}.Dispose"/> closes again, which must not repeat the summary.
   /// </summary>
-  [Test]
+  [Fact]
   public void CloseThenDisposeReportsTheSummaryOnce()
   {
     BackgroundSender<int> sender = CreateSender(5, (_, _) => throw new InvalidOperationException("simulated send failure"));
-    Assert.That(sender.TryEnqueue(1, WaitMillis), Is.True);
+    Assert.True(sender.TryEnqueue(1, WaitMillis));
 
     sender.Close(WaitMillis);
     sender.Dispose();
 
-    Assert.That(_sink.CloseSummaries, Is.EqualTo(new[] { "[test] 1 message(s) in total were not sent." }));
+    Assert.Equal(new[] { "[test] 1 message(s) in total were not sent." }, _sink.CloseSummaries);
   }
 
   /// <summary>
   /// Disposing without closing first reports the summary too.
   /// </summary>
-  [Test]
+  [Fact]
   public void DisposeAloneReportsTheSummaryOnce()
   {
     BackgroundSender<int> sender = CreateSender(5, (_, _) => throw new InvalidOperationException("simulated send failure"));
-    Assert.That(sender.TryEnqueue(1, WaitMillis), Is.True);
-    Assert.That(sender.Flush(WaitMillis), Is.True);
+    Assert.True(sender.TryEnqueue(1, WaitMillis));
+    Assert.True(sender.Flush(WaitMillis));
 
     sender.Dispose();
 
-    Assert.That(_sink.CloseSummaries, Is.EqualTo(new[] { "[test] 1 message(s) in total were not sent." }));
+    Assert.Equal(new[] { "[test] 1 message(s) in total were not sent." }, _sink.CloseSummaries);
   }
 
   /// <summary>
   /// A close with nothing dropped reports nothing, and a drop after it is still reported.
   /// </summary>
-  [Test]
+  [Fact]
   public void ACloseWithoutLossesLeavesTheSummaryForLater()
   {
     BackgroundSender<int> sender = CreateSender(5, (item, _) => _sink.Send(item));
 
     sender.Close(WaitMillis);
-    Assert.That(sender.TryEnqueue(1, WaitMillis), Is.False);
+    Assert.False(sender.TryEnqueue(1, WaitMillis));
     sender.Dispose();
 
-    Assert.That(_sink.CloseSummaries, Is.EqualTo(new[] { "[test] 1 message(s) in total were not sent." }));
+    Assert.Equal(new[] { "[test] 1 message(s) in total were not sent." }, _sink.CloseSummaries);
   }
 
   /// <summary>
   /// A count that grew after the first summary is reported again.
   /// </summary>
-  [Test]
+  [Fact]
   public void ACountThatGrewIsReportedAgain()
   {
     BackgroundSender<int> sender = CreateSender(5, (_, _) => throw new InvalidOperationException("simulated send failure"));
-    Assert.That(sender.TryEnqueue(1, WaitMillis), Is.True);
+    Assert.True(sender.TryEnqueue(1, WaitMillis));
 
     sender.Close(WaitMillis);
-    Assert.That(sender.TryEnqueue(2, WaitMillis), Is.False);
+    Assert.False(sender.TryEnqueue(2, WaitMillis));
     sender.Dispose();
 
-    Assert.That(_sink.CloseSummaries, Is.EqualTo(new[]
+    Assert.Equal(new[]
     {
       "[test] 1 message(s) in total were not sent.",
       "[test] 2 message(s) in total were not sent."
-    }));
+    }, _sink.CloseSummaries);
   }
 
   /// <summary>
   /// After one timed out wait a full queue drops at once, until a send succeeds.
   /// </summary>
-  [Test]
+  [Fact]
   [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2016:Forward the CancellationToken parameter to methods that take one",
     Justification = "Stands for a sink that does not cooperate with cancellation.")]
   public void AFullQueueWaitsOnceUntilASendSucceeds()
@@ -343,36 +340,36 @@ public class BackgroundSenderTest
       release.Wait(WaitMillis);
       _sink.Send(item);
     });
-    Assert.That(sender.TryEnqueue(1, WaitMillis), Is.True);
-    Assert.That(sendEntered.Wait(WaitMillis), Is.True);
-    Assert.That(sender.TryEnqueue(2, WaitMillis), Is.True);
+    Assert.True(sender.TryEnqueue(1, WaitMillis));
+    Assert.True(sendEntered.Wait(WaitMillis));
+    Assert.True(sender.TryEnqueue(2, WaitMillis));
 
-    Assert.That(sender.TryEnqueue(3, 1), Is.False);
+    Assert.False(sender.TryEnqueue(3, 1));
     bool isCongestedAfterTheFirstTimeout = sender.GetFieldValue<bool>("_isCongested");
     Stopwatch stopwatch = Stopwatch.StartNew();
     for (int i = 4; i < 14; i++)
     {
-      Assert.That(sender.TryEnqueue(i, 1_000), Is.False);
+      Assert.False(sender.TryEnqueue(i, 1_000));
     }
 
     stopwatch.Stop();
     bool isCongestedAfterTenMore = sender.GetFieldValue<bool>("_isCongested");
     release.Set();
-    Assert.That(sender.Flush(WaitMillis), Is.True);
+    Assert.True(sender.Flush(WaitMillis));
 
-    Assert.That(isCongestedAfterTheFirstTimeout, Is.True);
-    Assert.That(isCongestedAfterTenMore, Is.True);
+    Assert.True(isCongestedAfterTheFirstTimeout);
+    Assert.True(isCongestedAfterTenMore);
     // Ten waits of a second each without the flag.
-    Assert.That(stopwatch.ElapsedMilliseconds, Is.LessThan(5_000));
-    Assert.That(sender.DroppedItemCount, Is.EqualTo(11));
-    Assert.That(sender.GetFieldValue<bool>("_isCongested"), Is.False);
-    Assert.That(_sink.SentItems, Is.EqualTo(new[] { 1, 2 }));
+    Assert.True(stopwatch.ElapsedMilliseconds < 5_000);
+    Assert.Equal(11, sender.DroppedItemCount);
+    Assert.False(sender.GetFieldValue<bool>("_isCongested"));
+    Assert.Equal(new[] { 1, 2 }, _sink.SentItems);
   }
 
   /// <summary>
   /// A send that throws is no sign the sink drains again, so a full queue still drops at once.
   /// </summary>
-  [Test]
+  [Fact]
   [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2016:Forward the CancellationToken parameter to methods that take one",
     Justification = "Stands for a sink that does not cooperate with cancellation.")]
   public void AFailedSendKeepsTheQueueCongested()
@@ -385,15 +382,15 @@ public class BackgroundSenderTest
       release.Wait(WaitMillis);
       throw new InvalidOperationException("simulated send failure");
     });
-    Assert.That(sender.TryEnqueue(1, WaitMillis), Is.True);
-    Assert.That(sendEntered.Wait(WaitMillis), Is.True);
-    Assert.That(sender.TryEnqueue(2, WaitMillis), Is.True);
-    Assert.That(sender.TryEnqueue(3, 1), Is.False);
+    Assert.True(sender.TryEnqueue(1, WaitMillis));
+    Assert.True(sendEntered.Wait(WaitMillis));
+    Assert.True(sender.TryEnqueue(2, WaitMillis));
+    Assert.False(sender.TryEnqueue(3, 1));
 
     release.Set();
-    Assert.That(sender.Flush(WaitMillis), Is.True);
+    Assert.True(sender.Flush(WaitMillis));
 
-    Assert.That(sender.GetFieldValue<bool>("_isCongested"), Is.True);
-    Assert.That(sender.DroppedItemCount, Is.EqualTo(3));
+    Assert.True(sender.GetFieldValue<bool>("_isCongested"));
+    Assert.Equal(3, sender.DroppedItemCount);
   }
 }

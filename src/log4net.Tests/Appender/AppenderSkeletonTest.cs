@@ -25,77 +25,76 @@ using log4net.Filter;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Tests.Appender.Internal;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
 /// <summary>
 /// Unit tests for <see cref="AppenderSkeleton"/> filter chain management.
 /// </summary>
-[TestFixture]
-public sealed class AppenderSkeletonTest
+public sealed class AppenderSkeletonTest : IDisposable
 {
   private CountingAppender _appender = null!;
 
-  [SetUp]
-  public void SetUp() => _appender = new CountingAppender();
+  /// <summary>Prepares each test.</summary>
+  public AppenderSkeletonTest() => _appender = new CountingAppender();
 
-  [TearDown]
-  public void TearDown() => _appender.Close();
+  /// <summary>Cleans up after each test.</summary>
+  public void Dispose() => _appender.Close();
 
   /// <summary>
   /// Verifies that <see cref="AppenderSkeleton.AddFilter"/> sets <see cref="AppenderSkeleton.FilterHead"/> when the chain is empty.
   /// </summary>
-  [Test]
+  [Fact]
   public void AddFilter_FirstFilter_SetsFilterHead()
   {
     DenyAllFilter filter = new();
     _appender.AddFilter(filter);
-    Assert.That(_appender.FilterHead, Is.SameAs(filter));
+    Assert.Same(filter, _appender.FilterHead);
   }
 
   /// <summary>
   /// Verifies that a second <see cref="AppenderSkeleton.AddFilter"/> call appends the filter via <c>IFilter.Next</c>.
   /// </summary>
-  [Test]
+  [Fact]
   public void AddFilter_SecondFilter_LinksToChain()
   {
     DenyAllFilter first = new();
     DenyAllFilter second = new();
     _appender.AddFilter(first);
     _appender.AddFilter(second);
-    Assert.That(_appender.FilterHead, Is.SameAs(first));
-    Assert.That(_appender.FilterHead!.Next, Is.SameAs(second));
+    Assert.Same(first, _appender.FilterHead);
+    Assert.Same(second, _appender.FilterHead!.Next);
   }
 
   /// <summary>
   /// Verifies that <see cref="AppenderSkeleton.ClearFilters"/> resets <see cref="AppenderSkeleton.FilterHead"/> to null.
   /// </summary>
-  [Test]
+  [Fact]
   public void ClearFilters_ResetsFilterHead()
   {
     _appender.AddFilter(new DenyAllFilter());
     _appender.ClearFilters();
-    Assert.That(_appender.FilterHead, Is.Null);
+    Assert.Null(_appender.FilterHead);
   }
 
   /// <summary>
   /// Verifies that filters can be added again after <see cref="AppenderSkeleton.ClearFilters"/>.
   /// </summary>
-  [Test]
+  [Fact]
   public void ClearFilters_AllowsAddingFiltersAgain()
   {
     _appender.AddFilter(new DenyAllFilter());
     _appender.ClearFilters();
     DenyAllFilter filter = new();
     _appender.AddFilter(filter);
-    Assert.That(_appender.FilterHead, Is.SameAs(filter));
+    Assert.Same(filter, _appender.FilterHead);
   }
 
   /// <summary>
   /// One event of a batch that throws in <c>Append</c> costs only that event.
   /// </summary>
-  [Test]
+  [Fact]
   public void BulkAppendKeepsTheEventsAfterOneThatThrows()
   {
     RecordingErrorHandler errorHandler = new();
@@ -103,14 +102,14 @@ public sealed class AppenderSkeletonTest
 
     appender.DoAppend(CreateEvents("1", "2", "3", "4", "5"));
 
-    Assert.That(appender.Messages, Is.EqualTo(new[] { "1", "3", "4", "5" }));
-    Assert.That(errorHandler.Messages, Has.Count.EqualTo(1));
+    Assert.Equal(new[] { "1", "3", "4", "5" }, appender.Messages);
+    Assert.Single(errorHandler.Messages);
   }
 
   /// <summary>
   /// One event of a batch that makes a filter throw costs only that event.
   /// </summary>
-  [Test]
+  [Fact]
   public void BulkFilterKeepsTheEventsAfterOneThatThrows()
   {
     RecordingErrorHandler errorHandler = new();
@@ -119,14 +118,14 @@ public sealed class AppenderSkeletonTest
 
     appender.DoAppend(CreateEvents("1", "2", "3", "4", "5"));
 
-    Assert.That(appender.Messages, Is.EqualTo(new[] { "1", "3", "4", "5" }));
-    Assert.That(errorHandler.Messages, Has.Count.EqualTo(1));
+    Assert.Equal(new[] { "1", "3", "4", "5" }, appender.Messages);
+    Assert.Single(errorHandler.Messages);
   }
 
   /// <summary>
   /// A filter decision outside the enum used to keep the filter loop spinning on the same filter.
   /// </summary>
-  [Test]
+  [Fact]
   public void UndefinedFilterDecisionMovesOnToTheNextFilter()
   {
     MessageRecordingAppender appender = new();
@@ -136,42 +135,44 @@ public sealed class AppenderSkeletonTest
     // Unfixed, DoAppend never returns, so it runs on another thread with a deadline.
     Task append = Task.Run(() => appender.DoAppend(CreateEvents("1")[0]));
 
-    Assert.That(append.Wait(TimeSpan.FromSeconds(10)), Is.True, "DoAppend did not return");
-    Assert.That(appender.Messages, Is.Empty, "the next filter, DenyAllFilter, decides");
+    Assert.True(append.Wait(TimeSpan.FromSeconds(10)), "DoAppend did not return");
+    // the next filter, DenyAllFilter, decides
+    Assert.Empty(appender.Messages);
   }
 
   /// <summary>
   /// A subclass that overrides only <c>Append(IEnumerable)</c> still gets the batch in one call.
   /// </summary>
-  [Test]
+  [Fact]
   public void EnumerableOnlyOverrideGetsTheBatch()
   {
     EnumerableOnlyAppender appender = new();
 
     appender.DoAppend(CreateEvents("1", "2", "3"));
 
-    Assert.That(appender.Batches, Is.EqualTo(new[] { 3 }));
+    Assert.Equal(new[] { 3 }, appender.Batches);
   }
 
   /// <summary>
   /// An <c>Append(IEnumerable)</c> override that calls back into <c>Append(LoggingEvent[])</c>,
   /// with or without an array override calling base, appends each event once instead of recursing.
   /// </summary>
-  [TestCase(false)]
-  [TestCase(true)]
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
   public void EnumerableOverrideCallingBackDoesNotRecurse(bool withArrayOverride)
   {
     CallingBackAppender appender = withArrayOverride ? new CallingBackWithArrayOverrideAppender() : new();
 
     appender.DoAppend(CreateEvents("1", "2", "3"));
 
-    Assert.That(appender.Messages, Is.EqualTo(new[] { "1", "2", "3" }));
+    Assert.Equal(new[] { "1", "2", "3" }, appender.Messages);
   }
 
   /// <summary>
   /// After an <c>Append(IEnumerable)</c> override threw once, the next batch still reaches it.
   /// </summary>
-  [Test]
+  [Fact]
   public void EnumerableOverrideIsReachedAgainAfterItThrew()
   {
     ThrowsOnceEnumerableAppender appender = new() { ErrorHandler = new RecordingErrorHandler() };
@@ -179,7 +180,7 @@ public sealed class AppenderSkeletonTest
     appender.DoAppend(CreateEvents("1"));
     appender.DoAppend(CreateEvents("2"));
 
-    Assert.That(appender.Calls, Is.EqualTo(2));
+    Assert.Equal(2, appender.Calls);
   }
 
   private static LoggingEvent[] CreateEvents(params string[] messages)

@@ -27,14 +27,13 @@ using log4net.Config;
 using log4net.Core;
 using log4net.Repository;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.LoggerRepository;
 
-[TestFixture]
 public class ConfigurationMessages
 {
-  [Test]
+  [Fact]
   public void ConfigurationMessagesTest()
   {
     try
@@ -65,7 +64,7 @@ public class ConfigurationMessages
 
       ICollection configurationMessages = XmlConfigurator.Configure(rep, log4NetConfig["log4net"]!);
 
-      Assert.That(configurationMessages.Count > 0);
+      Assert.True(configurationMessages.Count > 0);
     }
     finally
     {
@@ -78,7 +77,7 @@ public class ConfigurationMessages
   {
     ConfigurationChangedEventArgs configChanged = (ConfigurationChangedEventArgs)e;
 
-    Assert.That(configChanged.ConfigurationMessages.Count > 0);
+    Assert.True(configChanged.ConfigurationMessages.Count > 0);
   }
 }
 

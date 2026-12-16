@@ -26,7 +26,7 @@ using log4net.Layout;
 using log4net.Tests.Integration;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
@@ -37,7 +37,6 @@ namespace log4net.Tests.Appender;
 /// the base rename with <see cref="BlockRename"/>, which leaves the archive shift working, so the
 /// state under test is the reported one: a reader holding the log file and nothing else.
 /// </summary>
-[TestFixture]
 public sealed class RollingFileAppenderRollFailureTest
 {
   private const string Marker = "must survive the failed roll";
@@ -46,8 +45,7 @@ public sealed class RollingFileAppenderRollFailureTest
   /// A failed rename leaves the file in place, and reopening it without appending destroyed it.
   /// The archive it shifted on the way must not be shifted a second time.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFailedRollKeepsTheEventsItCouldNotMove()
   {
     using AutoTempFolder folder = new();
@@ -68,12 +66,14 @@ public sealed class RollingFileAppenderRollFailureTest
       // The file is already over the limit, so this event rolls first and the roll is the one that
       // fails. What it writes afterwards is the content the failed roll used to destroy.
       LogLog.ExecuteWithoutEmittingInternalMessages(() => appender.DoAppend(CreateEvent(Marker)));
-      Assert.That(errors.Messages, Is.Not.Empty, "the roll never failed, so nothing was exercised");
+      // the roll never failed, so nothing was exercised
+      Assert.NotEmpty(errors.Messages);
 
       // That first attempt shifts the archive before failing on the base file, which is
       // unavoidable. What must not happen is a second shift.
       string[] afterFirstFailure = Backups(file);
-      Assert.That(afterFirstFailure, Is.Not.Empty, "the fixture needs an archive for the roll to shift");
+      // the fixture needs an archive for the roll to shift
+      Assert.NotEmpty(afterFirstFailure);
       string[] contentAfterFirstFailure = Array.ConvertAll(afterFirstFailure, File.ReadAllText);
       int attemptsBeforeGrowth = BaseRenameAttempts(errors, file);
 
@@ -87,23 +87,23 @@ public sealed class RollingFileAppenderRollFailureTest
         }
       });
 
-      Assert.That(Backups(file), Is.EqualTo(afterFirstFailure),
-        "the archive was rotated again while the rename kept failing");
-      Assert.That(Array.ConvertAll(afterFirstFailure, File.ReadAllText), Is.EqualTo(contentAfterFirstFailure),
-        "the backup contents were rewritten while the rename kept failing");
+      // the archive was rotated again while the rename kept failing
+      Assert.Equal(afterFirstFailure, Backups(file));
+      // the backup contents were rewritten while the rename kept failing
+      Assert.Equal(contentAfterFirstFailure, Array.ConvertAll(afterFirstFailure, File.ReadAllText));
       // Only the base rename is retried, and only after every further tenth of MaxFileSize: %newline
       // makes these 20 events 40 bytes with LF and 60 with CRLF.
       int expectedAttempts = Environment.NewLine == "\n" ? 2 : 3;
-      Assert.That(BaseRenameAttempts(errors, file) - attemptsBeforeGrowth, Is.EqualTo(expectedAttempts),
-        "the rename is not retried after every tenth of MaxFileSize of growth");
+      // the rename is not retried after every tenth of MaxFileSize of growth
+      Assert.Equal(expectedAttempts, BaseRenameAttempts(errors, file) - attemptsBeforeGrowth);
     }
     finally
     {
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.Close);
     }
 
-    Assert.That(File.ReadAllText(file), Does.Contain(Marker),
-      "the roll could not rename the file, so reopening it must not have truncated it");
+    // the roll could not rename the file, so reopening it must not have truncated it
+    Assert.Contains(Marker, File.ReadAllText(file), StringComparison.Ordinal);
   }
 
   /// <summary>
@@ -111,8 +111,7 @@ public sealed class RollingFileAppenderRollFailureTest
   /// Testing the base file's existence instead of the one the rename could not move passes here
   /// and truncates anyway.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFailedRollKeepsTheEventsWhenTheFileNameIsDated()
   {
     using AutoTempFolder folder = new();
@@ -124,7 +123,8 @@ public sealed class RollingFileAppenderRollFailureTest
 
     // The file that is written and rolled, which is not the configured name.
     string dated = appender.File!;
-    Assert.That(dated, Is.Not.EqualTo(file), "the fixture needs a name the configured one does not match");
+    // the fixture needs a name the configured one does not match
+    Assert.NotEqual(file, dated);
 
     try
     {
@@ -135,7 +135,8 @@ public sealed class RollingFileAppenderRollFailureTest
       // Rolls first, fails on the dated name, and keeps what the rename could not move.
       LogLog.ExecuteWithoutEmittingInternalMessages(
         () => appender.DoAppend(CreateEvent(new string('b', 200))));
-      Assert.That(errors.Messages, Is.Not.Empty, "the roll never failed, so nothing was exercised");
+      // the roll never failed, so nothing was exercised
+      Assert.NotEmpty(errors.Messages);
 
       // Written into the file the failed rename left behind, so a truncating reopen destroys it.
       appender.DoAppend(CreateEvent(Marker));
@@ -154,16 +155,15 @@ public sealed class RollingFileAppenderRollFailureTest
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.Close);
     }
 
-    Assert.That(File.ReadAllText(dated), Does.Contain(Marker),
-      "the roll could not rename the dated file, so reopening it must not have truncated it");
+    // the roll could not rename the dated file, so reopening it must not have truncated it
+    Assert.Contains(Marker, File.ReadAllText(dated), StringComparison.Ordinal);
   }
 
   /// <summary>
   /// A retry that succeeds moves the kept file into the archive, and the next roll has to shift
   /// that generation rather than overwrite it.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ASuccessfulRetryKeepsTheBackupItRecovered()
   {
     using AutoTempFolder folder = new();
@@ -181,7 +181,8 @@ public sealed class RollingFileAppenderRollFailureTest
 
       // Rolls first, fails, and is then written into the file the rename could not move.
       LogLog.ExecuteWithoutEmittingInternalMessages(() => appender.DoAppend(CreateEvent(Marker)));
-      Assert.That(errors.Messages, Is.Not.Empty, "the roll never failed, so nothing was exercised");
+      // the roll never failed, so nothing was exercised
+      Assert.NotEmpty(errors.Messages);
 
       // The obstruction is gone, so the next retry succeeds.
       UnblockRename(file + ".1");
@@ -193,7 +194,7 @@ public sealed class RollingFileAppenderRollFailureTest
           appender.DoAppend(CreateEvent(new string('b', 200)));
         }
       });
-      Assert.That(ArchiveHolds(file, Marker), Is.True,
+      Assert.True(ArchiveHolds(file, Marker),
         "the retry never moved the kept file into the archive, so nothing was recovered");
 
       // One ordinary roll on top of the recovered generation.
@@ -210,7 +211,7 @@ public sealed class RollingFileAppenderRollFailureTest
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.Close);
     }
 
-    Assert.That(ArchiveHolds(file, Marker), Is.True,
+    Assert.True(ArchiveHolds(file, Marker),
       "the roll after the retry overwrote the backup the retry had just recovered");
   }
 
@@ -218,8 +219,7 @@ public sealed class RollingFileAppenderRollFailureTest
   /// A failed base rename leaves the numbered files one slot higher than the backup count says,
   /// and the time roll has to take that top one with it.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ATimeRollAfterAFailedRenameTakesEveryBackupWithIt()
   {
     using AutoTempFolder folder = new();
@@ -241,9 +241,10 @@ public sealed class RollingFileAppenderRollFailureTest
 
       LogLog.ExecuteWithoutEmittingInternalMessages(
         () => appender.DoAppend(CreateEvent(new string('b', 200))));
-      Assert.That(errors.Messages, Is.Not.Empty, "the base rename never failed, so nothing was exercised");
-      Assert.That(File.ReadAllText(file + ".3"), Does.Contain(Marker),
-        "the fixture needs the archive shifted a slot beyond the backup count");
+      // the base rename never failed, so nothing was exercised
+      Assert.NotEmpty(errors.Messages);
+      // the fixture needs the archive shifted a slot beyond the backup count
+      Assert.Contains(Marker, File.ReadAllText(file + ".3"), StringComparison.Ordinal);
 
       // A day later, so the time roll moves the whole group under the dated name.
       clock.Now = clock.Now.AddDays(1);
@@ -254,7 +255,7 @@ public sealed class RollingFileAppenderRollFailureTest
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.Close);
     }
 
-    Assert.That(File.Exists(file + ".3"), Is.False,
+    Assert.False(File.Exists(file + ".3"),
       "the backup stayed under the old base name instead of moving with the group");
   }
 
@@ -263,8 +264,7 @@ public sealed class RollingFileAppenderRollFailureTest
   /// that, the pending rename waits for a size roll that never comes, and the next boundary
   /// archives the accumulated file under the later period.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFailedTimeRenameIsRetriedWithoutSizeRolling()
   {
     using AutoTempFolder folder = new();
@@ -287,8 +287,10 @@ public sealed class RollingFileAppenderRollFailureTest
       clock.Now = clock.Now.AddDays(1);
       LogLog.ExecuteWithoutEmittingInternalMessages(
         () => appender.DoAppend(CreateEvent(new string('a', 200))));
-      Assert.That(errors.Messages, Is.Not.Empty, "the time rename never failed, so nothing was exercised");
-      Assert.That(File.ReadAllText(file), Does.Contain(Marker), "the failed rename must keep the file");
+      // the time rename never failed, so nothing was exercised
+      Assert.NotEmpty(errors.Messages);
+      // the failed rename must keep the file
+      Assert.Contains(Marker, File.ReadAllText(file), StringComparison.Ordinal);
 
       UnblockRename(dated);
 
@@ -306,9 +308,9 @@ public sealed class RollingFileAppenderRollFailureTest
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.Close);
     }
 
-    Assert.That(File.Exists(dated), Is.True,
+    Assert.True(File.Exists(dated),
       "the pending time rename was never retried, so the period was never archived");
-    Assert.That(File.ReadAllText(dated), Does.Contain(Marker));
+    Assert.Contains(Marker, File.ReadAllText(dated), StringComparison.Ordinal);
   }
 
   /// <summary>
@@ -316,8 +318,7 @@ public sealed class RollingFileAppenderRollFailureTest
   /// fall through to the configured AppendToFile, so AppendToFile=false destroyed the period the
   /// rename could not archive.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFailedStartupRollKeepsTheFileItCouldNotMove()
   {
     using AutoTempFolder folder = new();
@@ -338,28 +339,28 @@ public sealed class RollingFileAppenderRollFailureTest
     try
     {
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.ActivateOptions);
-      Assert.That(errors.Messages, Is.Not.Empty, "the startup rename never failed, so nothing was exercised");
+      // the startup rename never failed, so nothing was exercised
+      Assert.NotEmpty(errors.Messages);
 
       LogLog.ExecuteWithoutEmittingInternalMessages(() => appender.DoAppend(CreateEvent("after startup")));
 
       // The reopen appends, but base.OpenFile assigns that to AppendToFile, which is configuration.
-      Assert.That(appender.AppendToFile, Is.False, "the forced append replaced the configured value");
+      Assert.False(appender.AppendToFile, "the forced append replaced the configured value");
     }
     finally
     {
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.Close);
     }
 
-    Assert.That(File.ReadAllText(file), Does.Contain(Marker),
-      "the startup roll could not rename the file, so opening it must not have truncated it");
+    // the startup roll could not rename the file, so opening it must not have truncated it
+    Assert.Contains(Marker, File.ReadAllText(file), StringComparison.Ordinal);
   }
 
   /// <summary>
   /// The rollover ExistingInit performs for AppendToFile=false moved the file out from under a
   /// pending rename, so the first retry archived the new file under the previous date.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFailedStartupRollLeavesTheArchiveAlone()
   {
     using AutoTempFolder folder = new();
@@ -378,10 +379,13 @@ public sealed class RollingFileAppenderRollFailureTest
     try
     {
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.ActivateOptions);
-      Assert.That(errors.Messages, Is.Not.Empty, "the startup rename never failed, so nothing was exercised");
+      // the startup rename never failed, so nothing was exercised
+      Assert.NotEmpty(errors.Messages);
 
-      Assert.That(Backups(file), Is.Empty, "the startup roll moved the file into the archive anyway");
-      Assert.That(File.ReadAllText(file), Does.Contain(Marker), "the startup roll destroyed the file");
+      // the startup roll moved the file into the archive anyway
+      Assert.Empty(Backups(file));
+      // the startup roll destroyed the file
+      Assert.Contains(Marker, File.ReadAllText(file), StringComparison.Ordinal);
 
       // The pending rename is still the dated one, so the retry archives the period, not a .1.
       UnblockRename(dated);
@@ -398,13 +402,12 @@ public sealed class RollingFileAppenderRollFailureTest
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.Close);
     }
 
-    Assert.That(File.Exists(dated), Is.True, "the retry did not archive the period the startup roll owed");
-    Assert.That(File.ReadAllText(dated), Does.Contain(Marker));
+    Assert.True(File.Exists(dated), "the retry did not archive the period the startup roll owed");
+    Assert.Contains(Marker, File.ReadAllText(dated), StringComparison.Ordinal);
   }
 
   /// <summary>The forced append must not survive an open that throws after taking it.</summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFailedOpenLeavesAppendToFileAsConfigured()
   {
     using AutoTempFolder folder = new();
@@ -423,8 +426,9 @@ public sealed class RollingFileAppenderRollFailureTest
     try
     {
       LogLog.ExecuteWithoutEmittingInternalMessages(appender.ActivateOptions);
-      Assert.That(errors.Messages, Has.Some.Contains("call failed"), "the open never failed, so nothing was exercised");
-      Assert.That(appender.AppendToFile, Is.False, "a throwing open left the forced append behind");
+      // the open never failed, so nothing was exercised
+      Assert.Contains(errors.Messages, m => m.IndexOf("call failed", StringComparison.Ordinal) >= 0);
+      Assert.False(appender.AppendToFile, "a throwing open left the forced append behind");
     }
     finally
     {

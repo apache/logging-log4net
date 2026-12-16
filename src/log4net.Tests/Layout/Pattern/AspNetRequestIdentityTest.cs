@@ -33,7 +33,7 @@ using log4net.Layout;
 using log4net.Tests.Appender;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using static log4net.Tests.TestThreads;
 
@@ -43,43 +43,39 @@ namespace log4net.Tests.Layout.Pattern;
 /// The request converters show only the values of the request an event was logged in: behind a
 /// buffer flushed by another request they write <c>NOT AVAILABLE</c> instead of that request's values.
 /// </summary>
-[TestFixture]
-[NonParallelizable]
-public sealed class AspNetRequestIdentityTest
+public sealed class AspNetRequestIdentityTest : IDisposable
 {
   private const string CaptureKey = "log4net:AspNetRequest";
 
   /// <summary>
-  /// Parses a request converter once, which registers the capture before any event is created.
+  /// Parses a request converter, which registers the capture before any event is created.
   /// </summary>
-  [OneTimeSetUp]
-  public void RegisterTheCapture() => _ = new PatternLayout("%aspnet-context{who}");
+  public AspNetRequestIdentityTest() => _ = new PatternLayout("%aspnet-context{who}");
 
-  /// <summary>Leaves no capture behind for later tests.</summary>
-  [OneTimeTearDown]
-  public void RemoveTheCapture() => GlobalContext.Properties.Remove(CaptureKey);
-
-  /// <summary>Detaches the hand-built request from the thread again.</summary>
-  [TearDown]
-  public void DetachTheRequest() => HttpContext.Current = null;
+  /// <summary>Detaches the hand-built request from the thread again, and leaves no capture behind for later tests.</summary>
+  public void Dispose()
+  {
+    HttpContext.Current = null;
+    GlobalContext.Properties.Remove(CaptureKey);
+  }
 
   /// <summary>
   /// A buffered event written in its own request shows that request's values.
   /// </summary>
-  [Test]
+  [Fact]
   public void ABufferedEventInItsOwnRequestShowsItsValues()
   {
     Buffer buffer = new();
     HttpContext.Current = CreateRequest("A");
     buffer.Log();
 
-    Assert.That(buffer.Flush(), Is.EqualTo("A|"));
+    Assert.Equal("A|", buffer.Flush());
   }
 
   /// <summary>
   /// Behind a buffer flushed by another request the event used to show that request's values.
   /// </summary>
-  [Test]
+  [Fact]
   public void ABufferFlushedByAnotherRequestShowsNotAvailable()
   {
     Buffer buffer = new();
@@ -88,13 +84,13 @@ public sealed class AspNetRequestIdentityTest
 
     HttpContext.Current = CreateRequest("B");
 
-    Assert.That(buffer.Flush(), Is.EqualTo(SystemInfo.NotAvailableText + "|"));
+    Assert.Equal(SystemInfo.NotAvailableText + "|", buffer.Flush());
   }
 
   /// <summary>
   /// A buffer whose fix leaves out the properties cannot tell the requests apart: it shows the flushing one.
   /// </summary>
-  [Test]
+  [Fact]
   public void ABufferWithoutFixedPropertiesShowsTheFlushingRequest()
   {
     Buffer buffer = new(fix: FixFlags.Message);
@@ -103,13 +99,13 @@ public sealed class AspNetRequestIdentityTest
 
     HttpContext.Current = CreateRequest("B");
 
-    Assert.That(buffer.Flush(), Is.EqualTo("B|"));
+    Assert.Equal("B|", buffer.Flush());
   }
 
   /// <summary>
   /// An event logged outside any request has no request values, not those of the one flushing it.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnEventLoggedOutsideARequestShowsNotAvailableInOne()
   {
     Buffer buffer = new();
@@ -117,25 +113,25 @@ public sealed class AspNetRequestIdentityTest
 
     HttpContext.Current = CreateRequest("B");
 
-    Assert.That(buffer.Flush(), Is.EqualTo(SystemInfo.NotAvailableText + "|"));
+    Assert.Equal(SystemInfo.NotAvailableText + "|", buffer.Flush());
   }
 
   /// <summary>
   /// An event that was never fixed is written in the call that logged it, so it renders live as before.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnUnfixedEventRendersLiveInItsRequest()
   {
     PatternLayout layout = new("%aspnet-context{who}");
     HttpContext.Current = CreateRequest("A");
 
-    Assert.That(layout.Format(CreateEvent()), Is.EqualTo("A"));
+    Assert.Equal("A", layout.Format(CreateEvent()));
   }
 
   /// <summary>
   /// The cache is application wide, so <c>%aspnet-cache</c> keeps showing it in another request.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheCacheStillShowsItsItemInAnotherRequest()
   {
     HttpRuntime.Cache["log4net-test"] = "cached";
@@ -147,7 +143,7 @@ public sealed class AspNetRequestIdentityTest
 
       HttpContext.Current = CreateRequest("B");
 
-      Assert.That(buffer.Flush(), Is.EqualTo("cached|"));
+      Assert.Equal("cached|", buffer.Flush());
     }
     finally
     {
@@ -158,7 +154,7 @@ public sealed class AspNetRequestIdentityTest
   /// <summary>
   /// The same request on another thread is still the event's request.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheSameRequestOnAnotherThreadShowsItsValues()
   {
     Buffer buffer = new();
@@ -173,13 +169,13 @@ public sealed class AspNetRequestIdentityTest
       written = buffer.Flush();
     });
 
-    Assert.That(written, Is.EqualTo("A|"));
+    Assert.Equal("A|", written);
   }
 
   /// <summary>
   /// A buffered event must not keep its ended request alive.
   /// </summary>
-  [Test]
+  [Fact]
   public void ABufferedEventDoesNotKeepItsEndedRequestAlive()
   {
     Buffer buffer = new();
@@ -189,14 +185,14 @@ public sealed class AspNetRequestIdentityTest
     GC.WaitForPendingFinalizers();
     GC.Collect();
 
-    Assert.That(request.IsAlive, Is.False);
+    Assert.False(request.IsAlive);
     GC.KeepAlive(buffer);
   }
 
   /// <summary>
   /// A deserialized event has lost its token, so it shows <c>NOT AVAILABLE</c> even in its request.
   /// </summary>
-  [Test]
+  [Fact]
   public void ADeserializedEventHasNoTokenAndShowsNotAvailable()
   {
     HttpContext.Current = CreateRequest("A");
@@ -204,41 +200,41 @@ public sealed class AspNetRequestIdentityTest
 
     LoggingEvent copy = RoundTrip(loggingEvent);
 
-    Assert.That(copy.LookupProperty(CaptureKey), Is.Null);
-    Assert.That(Render(copy), Is.EqualTo(SystemInfo.NotAvailableText));
+    Assert.Null(copy.LookupProperty(CaptureKey));
+    Assert.Equal(SystemInfo.NotAvailableText, Render(copy));
   }
 
   /// <summary>
   /// A copy built from a fixed event's data keeps its token and so its request.
   /// </summary>
-  [Test]
+  [Fact]
   public void ACopyOfAFixedEventKeepsItsRequest()
   {
     HttpContext.Current = CreateRequest("A");
     LoggingEvent copy = new(CreateFixedEvent().GetLoggingEventData());
 
-    Assert.That(Render(copy), Is.EqualTo("A"));
+    Assert.Equal("A", Render(copy));
     HttpContext.Current = CreateRequest("B");
-    Assert.That(Render(copy), Is.EqualTo(SystemInfo.NotAvailableText));
+    Assert.Equal(SystemInfo.NotAvailableText, Render(copy));
   }
 
   /// <summary>
   /// An event built from <see cref="LoggingEventData"/> counts as fixed without a token: it shows
   /// <c>NOT AVAILABLE</c> even in the request it was built in.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnEventBuiltFromDataShowsNotAvailableInItsOwnRequest()
   {
     HttpContext.Current = CreateRequest("A");
     LoggingEvent loggingEvent = new(new LoggingEventData { LoggerName = "test", Level = Level.Info, Message = "built" });
 
-    Assert.That(Render(loggingEvent), Is.EqualTo(SystemInfo.NotAvailableText));
+    Assert.Equal(SystemInfo.NotAvailableText, Render(loggingEvent));
   }
 
   /// <summary>
   /// The capture gives one token per request, none outside a request, and prints nothing.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheCaptureGivesOneTokenPerRequest()
   {
     _ = new PatternLayout("%aspnet-context{who}");
@@ -253,39 +249,43 @@ public sealed class AspNetRequestIdentityTest
     HttpContext.Current = null;
     object? outside = capture.GetFixedObject();
 
-    Assert.That(first, Is.Not.Null.And.SameAs(second));
-    Assert.That(other, Is.Not.Null.And.Not.SameAs(first));
-    Assert.That(outside, Is.Null);
-    Assert.That(capture.ToString(), Is.Empty);
-    Assert.That(first!.ToString(), Is.Empty);
+    Assert.NotNull(first);
+    Assert.Same(second, first);
+    Assert.NotNull(other);
+    Assert.NotSame(first, other);
+    Assert.Null(outside);
+    Assert.Empty(capture.ToString());
+    Assert.Empty(first!.ToString());
   }
 
   /// <summary>
   /// System.Web is not loaded by a process whose patterns use no <c>%aspnet-*</c> converter, and is
   /// by one that does. Each runs in a fresh application domain, the event through a buffer.
   /// </summary>
-  [TestCase("%message", false)]
-  [TestCase("%aspnet-context{who}", true)]
+  [Theory]
+  [InlineData("%message", false)]
+  [InlineData("%aspnet-context{who}", true)]
   public void SystemWebIsLoadedOnlyForAnAspNetPattern(string pattern, bool loaded)
-    => Assert.That(InFreshDomain<DomainStateProbe, bool>(probe => probe.LogsAndReportsSystemWeb(pattern)), Is.EqualTo(loaded));
+    => Assert.Equal(loaded, InFreshDomain<DomainStateProbe, bool>(probe => probe.LogsAndReportsSystemWeb(pattern)));
 
   /// <summary>
   /// The three request converters register the capture when they are created; the cache converter does not.
   /// </summary>
-  [TestCase("%aspnet-cache", false)]
-  [TestCase("%aspnet-context", true)]
-  [TestCase("%aspnet-request", true)]
-  [TestCase("%aspnet-session", true)]
+  [Theory]
+  [InlineData("%aspnet-cache", false)]
+  [InlineData("%aspnet-context", true)]
+  [InlineData("%aspnet-request", true)]
+  [InlineData("%aspnet-session", true)]
   public void OnlyTheRequestConvertersRegisterTheCapture(string pattern, bool registered)
-    => Assert.That(InFreshDomain<DomainStateProbe, bool>(probe => probe.ParsesAndReportsTheCapture(pattern)), Is.EqualTo(registered));
+    => Assert.Equal(registered, InFreshDomain<DomainStateProbe, bool>(probe => probe.ParsesAndReportsTheCapture(pattern)));
 
   /// <summary>
   /// An event fixed before any request converter was created carries no token: <c>NOT AVAILABLE</c>.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnEventFixedBeforeRegistrationShowsNotAvailable()
-    => Assert.That(InFreshDomain<DomainRequestProbe, string>(probe => probe.FixesBeforeRegistrationAndRenders()),
-      Is.EqualTo(SystemInfo.NotAvailableText));
+    => Assert.Equal(SystemInfo.NotAvailableText,
+      InFreshDomain<DomainRequestProbe, string>(probe => probe.FixesBeforeRegistrationAndRenders()));
 
   private static HttpContext CreateRequest(string who)
   {

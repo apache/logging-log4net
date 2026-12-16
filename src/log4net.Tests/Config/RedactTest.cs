@@ -23,15 +23,13 @@ using System.Xml;
 using log4net.Config;
 using log4net.Repository;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Config;
 
 /// <summary>
 /// Tests that the configurator keeps secrets out of its own messages.
 /// </summary>
-[TestFixture]
-[NonParallelizable]
 public sealed class RedactTest
 {
   private const string Password = "Sup3rS3cretPw";
@@ -41,7 +39,7 @@ public sealed class RedactTest
   /// Internal debugging is the documented first troubleshooting step, and it used to echo every
   /// configured value, secrets included.
   /// </summary>
-  [Test]
+  [Fact]
   public void SecretValuesAreNotEchoedByInternalDebugging()
   {
     string reported = Configure($"""
@@ -57,14 +55,15 @@ public sealed class RedactTest
       </log4net>
       """);
 
-    Assert.That(reported, Does.Contain("Setting Property [Password]"), "internal debugging was off");
-    Assert.That(reported, !Contains.Substring(Password).Using(StringComparison.Ordinal));
+    // internal debugging was off
+    Assert.Contains("Setting Property [Password]", reported, StringComparison.Ordinal);
+    Assert.DoesNotContain(Password, reported, StringComparison.Ordinal);
     // A value that is not a secret is still echoed, so the output stays useful.
-    Assert.That(reported, Does.Contain("dest@example.invalid"));
+    Assert.Contains("dest@example.invalid", reported, StringComparison.Ordinal);
   }
 
   /// <summary>A connection string keeps the server it names, so it can still be checked.</summary>
-  [Test]
+  [Fact]
   public void AConnectionStringKeepsOnlyTheKeywordsThatNameTheServer()
   {
     string reported = Configure($"""
@@ -79,15 +78,15 @@ public sealed class RedactTest
       </log4net>
       """);
 
-    Assert.That(reported, !Contains.Substring(Password).Using(StringComparison.Ordinal));
-    Assert.That(reported, Does.Contain("db.example.invalid"));
+    Assert.DoesNotContain(Password, reported, StringComparison.Ordinal);
+    Assert.Contains("db.example.invalid", reported, StringComparison.Ordinal);
   }
 
   /// <summary>
   /// The provider type and the lookup key are the first things read when configuration fails, so
   /// neither may be hidden by the connection string rule.
   /// </summary>
-  [Test]
+  [Fact]
   public void AParameterOfTheConnectionFamilyThatIsNoSecretSurvives()
   {
     string reported = Configure("""
@@ -103,8 +102,8 @@ public sealed class RedactTest
       </log4net>
       """);
 
-    Assert.That(reported, Does.Contain("System.Data.SqlClient.SqlConnection, System.Data"));
-    Assert.That(reported, Does.Contain("myDatabase"));
+    Assert.Contains("System.Data.SqlClient.SqlConnection, System.Data", reported, StringComparison.Ordinal);
+    Assert.Contains("myDatabase", reported, StringComparison.Ordinal);
   }
 
   /// <summary>Configures a repository from <paramref name="xml"/> and returns what log4net reported.</summary>

@@ -24,20 +24,19 @@ using System.Xml;
 using log4net.Config;
 using log4net.Repository;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Config;
 
 /// <summary>
 /// Tests for <see cref="XmlConfigurator"/> class.
 /// </summary>
-[TestFixture]
 public class XmlConfiguratorTest
 {
   /// <summary>
   /// Show config file path in error message
   /// </summary>
-  [Test]
+  [Fact]
   public void ConfigureWithUnkownConfigFile()
   {
     Func<XmlElement?> getConfigSection = () => null;
@@ -52,8 +51,8 @@ public class XmlConfiguratorTest
       LogLog.ExecuteWithoutEmittingInternalMessages(
         () => typeof(XmlConfigurator).Invoke("InternalConfigure", [repository, getConfigSection]));
 
-      Assert.That(configurationMessages, Has.Count.EqualTo(1));
-      Assert.That(configurationMessages[0].Message, Contains.Substring(SystemInfo.EntryAssemblyLocation + ".config"));
+      Assert.Single(configurationMessages);
+      Assert.Contains(SystemInfo.EntryAssemblyLocation + ".config", configurationMessages[0].Message, StringComparison.Ordinal);
     }
     finally
     {

@@ -27,14 +27,13 @@ using log4net.Config;
 using log4net.Core;
 using log4net.Filter;
 using log4net.Repository;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Filter;
 
-[TestFixture]
 public class FilterTest
 {
-  [Test]
+  [Fact]
   public void FilterConfigurationTest()
   {
     var log4NetConfig = new XmlDocument();
@@ -64,20 +63,20 @@ public class FilterTest
     XmlConfigurator.Configure(rep, log4NetConfig["log4net"]!);
 
     IAppender[] appenders = LogManager.GetRepository(rep.Name).GetAppenders();
-    Assert.That(appenders, Has.Length.EqualTo(1));
+    Assert.Single(appenders);
 
     IAppender? appender = Array.Find(appenders, (IAppender a) => a.Name == "MemoryAppender");
-    Assert.That(appender, Is.Not.Null);
+    Assert.NotNull(appender);
 
     MultiplePropertyFilter? multiplePropertyFilter =
         ((AppenderSkeleton)appender!).FilterHead as MultiplePropertyFilter;
-    Assert.That(multiplePropertyFilter, Is.Not.Null);
+    Assert.NotNull(multiplePropertyFilter);
     MultiplePropertyFilter.Condition[] conditions = multiplePropertyFilter.GetConditions();
-    Assert.That(conditions, Has.Length.EqualTo(2));
-    Assert.That(conditions[0].Key, Is.EqualTo("ABC"));
-    Assert.That(conditions[0].StringToMatch, Is.EqualTo("123"));
-    Assert.That(conditions[1].Key, Is.EqualTo("DEF"));
-    Assert.That(conditions[1].StringToMatch, Is.EqualTo("456"));
+    Assert.Equal(2, conditions.Length);
+    Assert.Equal("ABC", conditions[0].Key);
+    Assert.Equal("123", conditions[0].StringToMatch);
+    Assert.Equal("DEF", conditions[1].Key);
+    Assert.Equal("456", conditions[1].StringToMatch);
   }
 }
 

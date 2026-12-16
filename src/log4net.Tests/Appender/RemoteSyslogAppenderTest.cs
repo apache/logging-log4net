@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using log4net.Appender;
 using log4net.Appender.Internal;
@@ -29,14 +30,13 @@ using log4net.Core;
 using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
 /// <summary>
 /// Tests for <see cref="RemoteSyslogAppender"/>
 /// </summary>
-[TestFixture]
 public sealed class RemoteSyslogAppenderTest
 {
   private sealed class RemoteAppender : RemoteSyslogAppender
@@ -56,81 +56,80 @@ public sealed class RemoteSyslogAppenderTest
   private const int FlushTimeoutMillis = 30_000;
 
   /// <summary>A configured encoding changes nothing: the appender has already escaped the content.</summary>
-  [Test]
+  [Fact]
   public void AConfiguredEncodingLeavesTheEscapesAlone()
   {
     List<byte[]> sentBytes = ExecuteAppend("a\uff1cb", encoding: Encoding.GetEncoding("iso-8859-1"));
 
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]), Is.EqualTo(@"<14>TestDomain: INFO  - a\uff1cb"));
+    Assert.Equal(@"<14>TestDomain: INFO  - a\uff1cb", Encoding.ASCII.GetString(sentBytes[0]));
   }
 
   /// <summary>
   /// Content outside the RFC 3164 range used to be deleted with no marker, so a message written
   /// in a non-Latin script reached the audit trail empty.
   /// </summary>
-  [Test]
+  [Fact]
   public void NonAsciiContentIsEscapedAndNotDeleted()
   {
     List<byte[]> sentBytes = ExecuteAppend("Sch\u00f6nwetter \u4f60\u597d");
 
-    Assert.That(sentBytes, Has.Count.EqualTo(1));
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]),
-      Is.EqualTo(@"<14>TestDomain: INFO  - Sch\u00f6nwetter \u4f60\u597d"));
+    Assert.Single(sentBytes);
+    Assert.Equal(@"<14>TestDomain: INFO  - Sch\u00f6nwetter \u4f60\u597d",
+      Encoding.ASCII.GetString(sentBytes[0]));
   }
 
   /// <summary>
   /// A datagram over the limit is rejected by the socket, which used to cost the whole record.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnOversizeRecordIsTruncatedInsteadOfLost()
   {
     List<byte[]> sentBytes = [];
     LogLog.ExecuteWithoutEmittingInternalMessages(
       () => sentBytes = ExecuteAppend(new string('a', 1000), maxDatagramSize: 512));
 
-    Assert.That(sentBytes, Has.Count.EqualTo(1));
-    Assert.That(sentBytes[0], Has.Length.EqualTo(512));
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]), Does.EndWith("...[truncated]"));
+    Assert.Single(sentBytes);
+    Assert.Equal(512, sentBytes[0].Length);
+    Assert.EndsWith("...[truncated]", Encoding.ASCII.GetString(sentBytes[0]), StringComparison.Ordinal);
   }
 
   /// <summary>A control character other than CR or LF was dropped as well.</summary>
-  [Test]
+  [Fact]
   public void OtherControlCharactersAreEscaped()
   {
     List<byte[]> sentBytes = ExecuteAppend("a\tb");
 
-    Assert.That(sentBytes, Has.Count.EqualTo(1));
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]), Is.EqualTo(@"<14>TestDomain: INFO  - a\u0009b"));
+    Assert.Single(sentBytes);
+    Assert.Equal(@"<14>TestDomain: INFO  - a\u0009b", Encoding.ASCII.GetString(sentBytes[0]));
   }
 
   /// <summary>Bounded, so an unreachable server cannot grow the queue without limit.</summary>
-  [Test]
+  [Fact]
   public void SendQueueSizeDefaultsTo500()
-    => Assert.That(new RemoteSyslogAppender().SendQueueSize, Is.EqualTo(500));
+    => Assert.Equal(500, new RemoteSyslogAppender().SendQueueSize);
 
   /// <summary>The longest a logging call waits when the queue is full.</summary>
-  [Test]
+  [Fact]
   public void EnqueueTimeoutMillisDefaultsTo5000()
-    => Assert.That(new RemoteSyslogAppender().EnqueueTimeoutMillis, Is.EqualTo(5_000));
+    => Assert.Equal(5_000, new RemoteSyslogAppender().EnqueueTimeoutMillis);
 
   /// <summary>A queue with no room for anything cannot work.</summary>
-  [TestCase(0)]
-  [TestCase(-1)]
+  [Theory]
+  [InlineData(0)]
+  [InlineData(-1)]
   public void SendQueueSizeRejectsValuesThatAreNotPositive(int value)
-    => Assert.That(() => new RemoteSyslogAppender().SendQueueSize = value,
-      Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => new RemoteSyslogAppender().SendQueueSize = value);
 
   /// <summary>0 is allowed and never waits, a negative wait is meaningless.</summary>
-  [Test]
+  [Fact]
   public void EnqueueTimeoutMillisRejectsANegativeValue()
-    => Assert.That(() => new RemoteSyslogAppender().EnqueueTimeoutMillis = -1,
-      Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => new RemoteSyslogAppender().EnqueueTimeoutMillis = -1);
 
   /// <summary>
   /// This appender sends through the connection its pump owns, so the inherited one would be a
   /// second socket, holding a second binding of LocalPort, that nothing ever uses.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheInheritedSocketIsNotOpened()
   {
     RemoteAppender appender = new()
@@ -141,7 +140,7 @@ public sealed class RemoteSyslogAppenderTest
     appender.ActivateOptions();
     try
     {
-      Assert.That(appender.InheritedClient, Is.Null);
+      Assert.Null(appender.InheritedClient);
     }
     finally
     {
@@ -153,7 +152,7 @@ public sealed class RemoteSyslogAppenderTest
   /// Connecting happens outside the send loop, so a failure there used to fault the pump with
   /// nobody watching and every later event queued behind a sender that was gone.
   /// </summary>
-  [Test]
+  [Fact]
   public void AConnectFailureIsReported()
   {
     RecordingErrorHandler errorHandler = new();
@@ -168,7 +167,7 @@ public sealed class RemoteSyslogAppenderTest
     appender.ActivateOptions();
     appender.Close();
 
-    Assert.That(errorHandler.Messages, Has.Some.Contains("Unable to connect to remote syslog"));
+    Assert.Contains(errorHandler.Messages, m => m.IndexOf("Unable to connect to remote syslog", StringComparison.Ordinal) >= 0);
   }
 
   /// <summary>
@@ -177,13 +176,13 @@ public sealed class RemoteSyslogAppenderTest
   /// <remarks>
   /// https://github.com/apache/logging-log4net/issues/255
   /// </remarks>
-  [Test]
+  [Fact]
   public void RemoteSyslogTest()
   {
     List<byte[]> sentBytes = ExecuteAppend("Test message");
     const string expectedData = @"<14>TestDomain: INFO  - Test message";
-    Assert.That(sentBytes, Has.Count.EqualTo(1));
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]), Is.EqualTo(expectedData));
+    Assert.Single(sentBytes);
+    Assert.Equal(expectedData, Encoding.ASCII.GetString(sentBytes[0]));
   }
   
   /// <summary>
@@ -193,14 +192,14 @@ public sealed class RemoteSyslogAppenderTest
   /// <remarks>
   /// https://github.com/apache/logging-log4net/issues/274
   /// </remarks>
-  [Test]
+  [Fact]
   public void RemoteSyslogNewLineHandlingEscapeTest()
   {
     List<byte[]> sentBytes = ExecuteAppend("Test\r\nmessage");
     // ReSharper disable once StringLiteralTypo
     const string expectedData = @"<14>TestDomain: INFO  - Test\r\nmessage";
-    Assert.That(sentBytes, Has.Count.EqualTo(1));
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]), Is.EqualTo(expectedData));
+    Assert.Single(sentBytes);
+    Assert.Equal(expectedData, Encoding.ASCII.GetString(sentBytes[0]));
   }
   
   /// <summary>
@@ -210,15 +209,15 @@ public sealed class RemoteSyslogAppenderTest
   /// <remarks>
   /// https://github.com/apache/logging-log4net/issues/274
   /// </remarks>
-  [Test]
+  [Fact]
   public void RemoteSyslogNewLineHandlingKeepTest()
   {
     List<byte[]> sentBytes = ExecuteAppend("Test\r\nmessage",
       SyslogNewLineHandling.Keep);
     // ReSharper disable once StringLiteralTypo
     const string expectedData = "<14>TestDomain: INFO  - Test\r\nmessage";
-    Assert.That(sentBytes, Has.Count.EqualTo(1));
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]), Is.EqualTo(expectedData));
+    Assert.Single(sentBytes);
+    Assert.Equal(expectedData, Encoding.ASCII.GetString(sentBytes[0]));
   }
   
   /// <summary>
@@ -228,44 +227,45 @@ public sealed class RemoteSyslogAppenderTest
   /// <remarks>
   /// https://github.com/apache/logging-log4net/issues/274
   /// </remarks>
-  [Test]
+  [Fact]
   public void RemoteSyslogNewLineHandlingSplitTest()
   {
     List<byte[]> sentBytes = ExecuteAppend("Test\r\nmessage",
       SyslogNewLineHandling.Split);
     // ReSharper disable once StringLiteralTypo
-    Assert.That(sentBytes, Has.Count.EqualTo(2));
+    Assert.Equal(2, sentBytes.Count);
     const string expectedData0 = "<14>TestDomain: INFO  - Test";
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]), Is.EqualTo(expectedData0));
+    Assert.Equal(expectedData0, Encoding.ASCII.GetString(sentBytes[0]));
     const string expectedData1 = "<14>TestDomain: message";
-    Assert.That(Encoding.ASCII.GetString(sentBytes[1]), Is.EqualTo(expectedData1));
+    Assert.Equal(expectedData1, Encoding.ASCII.GetString(sentBytes[1]));
   }
   
   /// <summary>
   /// <see cref="SyslogNewLineHandling.Split"/> takes an LF CR pair as one break, and a trailing break
   /// sends no empty record.
   /// </summary>
-  [TestCase("Test\r", 1, TestName = "TrailingCr")]
-  [TestCase("Test\n\rmessage", 2, TestName = "LfCrPair")]
+  [Theory]
+  [InlineData("Test\r", 1)] // TrailingCr
+  [InlineData("Test\n\rmessage", 2)] // LfCrPair
   public void SplitTakesAPairAsOneBreak(string message, int records)
-    => Assert.That(ExecuteAppend(message, SyslogNewLineHandling.Split), Has.Count.EqualTo(records));
+    => Assert.Equal(records, ExecuteAppend(message, SyslogNewLineHandling.Split).Count);
 
   /// <summary>
   /// An undefined value set after activation escapes CR and LF instead of dropping them.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnUndefinedNewLineHandlingSetLaterEscapes()
   {
     List<byte[]> sentBytes = ExecuteAppend("Test\r\nmessage", laterNewLineHandling: (SyslogNewLineHandling)5);
-    Assert.That(sentBytes, Has.Count.EqualTo(1));
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]), Is.EqualTo(@"<14>TestDomain: INFO  - Test\r\nmessage"));
+    Assert.Single(sentBytes);
+    Assert.Equal(@"<14>TestDomain: INFO  - Test\r\nmessage", Encoding.ASCII.GetString(sentBytes[0]));
   }
 
   /// <summary>
   /// The Identity becomes the TAG of the record. A control character in it would end the record,
   /// so that the rest is read as a second record with its own facility and severity.
   /// </summary>
-  [Test]
+  [Fact]
   public void IdentityCannotSplitTheRecord()
   {
     List<byte[]> sentBytes = [];
@@ -273,17 +273,16 @@ public sealed class RemoteSyslogAppenderTest
     LogLog.ExecuteWithoutEmittingInternalMessages(
       () => sentBytes = ExecuteAppend("Test message", identity: "app\r\n<34>sshd"));
 
-    Assert.That(sentBytes, Has.Count.EqualTo(1));
+    Assert.Single(sentBytes);
     const string expectedData = "<14>app<34>sshd: INFO  - Test message";
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]), Is.EqualTo(expectedData));
+    Assert.Equal(expectedData, Encoding.ASCII.GetString(sentBytes[0]));
   }
 
   /// <summary>
   /// Removing the characters is not enough on its own: a malformed structural identifier is a
   /// configuration error and has to be reported rather than quietly repaired.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void IdentityWithControlCharactersIsReported()
   {
     List<LogLog> messages = [];
@@ -293,16 +292,15 @@ public sealed class RemoteSyslogAppenderTest
       ExecuteAppend("Test message", identity: "app\r\n<34>sshd");
     });
 
-    Assert.That(messages.ConvertAll(m => m.Message),
-      Has.Some.Contains("Identity of appender"));
+    Assert.Contains(messages.ConvertAll(m => m.Message),
+      item => item.IndexOf("Identity of appender", StringComparison.Ordinal) >= 0);
   }
 
   /// <summary>
   /// An Identity without control characters has to reach the record untouched, including a space,
   /// which the application friendly name used by default may well contain.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void IdentityWithoutControlCharactersIsUnchangedAndNotReported()
   {
     List<LogLog> messages = [];
@@ -313,16 +311,16 @@ public sealed class RemoteSyslogAppenderTest
       sentBytes = ExecuteAppend("Test message", identity: "My App");
     });
 
-    Assert.That(sentBytes, Has.Count.EqualTo(1));
+    Assert.Single(sentBytes);
     const string expectedData = "<14>My App: INFO  - Test message";
-    Assert.That(Encoding.ASCII.GetString(sentBytes[0]), Is.EqualTo(expectedData));
-    Assert.That(messages.ConvertAll(m => m.Message), Has.None.Contains("Identity of appender"));
+    Assert.Equal(expectedData, Encoding.ASCII.GetString(sentBytes[0]));
+    Assert.DoesNotContain(messages.ConvertAll(m => m.Message), item => item.IndexOf("Identity of appender", StringComparison.Ordinal) >= 0);
   }
 
   /// <summary>
   /// A socket error may belong to an earlier datagram, so the record is sent once more and the error reported.
   /// </summary>
-  [Test]
+  [Fact]
   public void ASocketErrorIsAnsweredWithOneMoreSend()
   {
     RecordingErrorHandler errorHandler = new();
@@ -331,15 +329,15 @@ public sealed class RemoteSyslogAppenderTest
     appender.DoAppend(CreateEvent("record"));
     appender.Close();
 
-    Assert.That(appender.Mock.Sent, Has.Count.EqualTo(1));
-    Assert.That(errorHandler.Messages, Is.EqualTo(new[] { SentAgainMessage }));
+    Assert.Single(appender.Mock.Sent);
+    Assert.Equal(new[] { SentAgainMessage }, errorHandler.Messages);
   }
 
   /// <summary>
   /// A second error loses the record: it is counted, as any failed send. In a burst it can be the
   /// error of another datagram.
   /// </summary>
-  [Test]
+  [Fact]
   public void ASecondSocketErrorLosesTheRecord()
   {
     RecordingErrorHandler errorHandler = new();
@@ -349,14 +347,14 @@ public sealed class RemoteSyslogAppenderTest
     appender.DoAppend(CreateEvent("record"));
     appender.Close();
 
-    Assert.That(appender.Mock.Sent, Is.Empty);
-    Assert.That(errorHandler.Messages, Is.EqualTo(_lostRecordMessages));
+    Assert.Empty(appender.Mock.Sent);
+    Assert.Equal(_lostRecordMessages, errorHandler.Messages);
   }
 
   /// <summary>
   /// Only a socket error can stand for an earlier datagram.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnotherErrorIsNotAnsweredWithASecondSend()
   {
     RecordingErrorHandler errorHandler = new();
@@ -365,15 +363,14 @@ public sealed class RemoteSyslogAppenderTest
     appender.DoAppend(CreateEvent("record"));
     appender.Close();
 
-    Assert.That(appender.Mock.Sent, Is.Empty);
-    Assert.That(errorHandler.Messages, Is.EqualTo(_lostRecordMessages));
+    Assert.Empty(appender.Mock.Sent);
+    Assert.Equal(_lostRecordMessages, errorHandler.Messages);
   }
 
   /// <summary>
   /// An error handler that throws while told about the second send must not get the sent record counted as lost.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AThrowingErrorHandlerDoesNotLoseASentRecord()
   {
     ThrowingErrorHandler errorHandler = new();
@@ -385,18 +382,18 @@ public sealed class RemoteSyslogAppenderTest
       appender.Close();
     });
 
-    Assert.That(appender.Mock.Sent, Has.Count.EqualTo(1));
-    Assert.That(errorHandler.Messages, Is.EqualTo(new[] { SentAgainMessage }));
+    Assert.Single(appender.Mock.Sent);
+    Assert.Equal(new[] { SentAgainMessage }, errorHandler.Messages);
   }
 
   /// <summary>
   /// On Linux the ICMP error of a datagram to a closed port is returned by the next send, which then
   /// transmits nothing. The next record must still arrive.
   /// </summary>
-  [Test]
-  [Platform("Linux")]
+  [Fact]
   public void TheRecordAfterAnIcmpErrorArrives()
   {
+    Assert.SkipUnless(RuntimeInformation.IsOSPlatform(OSPlatform.Linux), "Runs only on Linux.");
     int port = ReserveLoopbackPort();
     RecordingErrorHandler errorHandler = new();
     RemoteSyslogAppender appender = new()
@@ -410,20 +407,17 @@ public sealed class RemoteSyslogAppenderTest
     try
     {
       appender.DoAppend(CreateEvent("earlier"));
-      Assert.That(appender.Flush(FlushTimeoutMillis), Is.True);
+      Assert.True(appender.Flush(FlushTimeoutMillis));
       Socket socket = appender.GetFieldValue<IUdpConnection>("_connection").GetFieldValue<UdpClient>("_client").Client;
-      if (!socket.Poll(5_000_000, SelectMode.SelectError))
-      {
-        Assert.Ignore("No ICMP error arrived on loopback.");
-      }
+      Assert.SkipUnless(socket.Poll(5_000_000, SelectMode.SelectError), "No ICMP error arrived on loopback.");
 
       using UdpClient collector = new(new IPEndPoint(IPAddress.Loopback, port));
       collector.Client.ReceiveTimeout = FlushTimeoutMillis;
       appender.DoAppend(CreateEvent("next"));
-      Assert.That(appender.Flush(FlushTimeoutMillis), Is.True);
+      Assert.True(appender.Flush(FlushTimeoutMillis));
 
       IPEndPoint? sender = null;
-      Assert.That(Encoding.ASCII.GetString(collector.Receive(ref sender)), Does.EndWith("next"));
+      Assert.EndsWith("next", Encoding.ASCII.GetString(collector.Receive(ref sender)), StringComparison.Ordinal);
     }
     finally
     {
@@ -534,10 +528,10 @@ public sealed class RemoteSyslogAppenderTest
       Domain = "TestDomain",
     });
     appender.DoAppend(loggingEvent);
-    Assert.That(appender.Flush(FlushTimeoutMillis), Is.True);
+    Assert.True(appender.Flush(FlushTimeoutMillis));
     appender.Close();
-    Assert.That(appender.Mock.ConnectedTo, Is.EqualTo((0, ipAddress, 514)));
-    Assert.That(appender.Mock.WasDisposed, Is.True);
+    Assert.Equal((0, ipAddress, 514), appender.Mock.ConnectedTo);
+    Assert.True(appender.Mock.WasDisposed);
     return appender.Mock.Sent.Select(item => item.Datagram).ToList();
   }
 }

@@ -24,7 +24,7 @@ using System.Runtime.Serialization.Formatters.Binary;
 
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
@@ -34,10 +34,9 @@ namespace log4net.Tests.Util;
 /// <remarks>
 /// Used for internal unit testing the <see cref="PropertiesDictionary"/> class.
 /// </remarks>
-[TestFixture]
 public class PropertiesDictionaryTest
 {
-  [Test]
+  [Fact]
   [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA2300:Do not use insecure deserializer BinaryFormatter")]
   [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA2301:Do not use insecure deserializer BinaryFormatter")]
   public void TestSerialization()
@@ -49,9 +48,11 @@ public class PropertiesDictionaryTest
       pd[i.ToString()] = i;
     }
 
-    Assert.That(pd, Has.Count.EqualTo(10), "Dictionary should have 10 items");
+    // Dictionary should have 10 items
+    Assert.Equal(10, pd.Count);
 
-    Assert.That(pd["notThere"], Is.Null, "Getter should act as IDictionary not IDictionary<TKey, TValue>");
+    // Getter should act as IDictionary not IDictionary<TKey, TValue>
+    Assert.Null(pd["notThere"]);
 
     // Serialize the properties into a memory stream
     BinaryFormatter formatter = new();
@@ -62,11 +63,12 @@ public class PropertiesDictionaryTest
     memory.Position = 0;
     PropertiesDictionary pd2 = (PropertiesDictionary)formatter.Deserialize(memory);
 
-    Assert.That(pd2, Has.Count.EqualTo(10), "Deserialized Dictionary should have 10 items");
+    // Deserialized Dictionary should have 10 items
+    Assert.Equal(10, pd2.Count);
 
     foreach (string key in pd.GetKeys())
     {
-      Assert.That(pd2[key], Is.EqualTo(pd[key]), $"Check Value Persisted for key [{key}]");
+      Assert.True(Equals(pd[key], pd2[key]), $"Check Value Persisted for key [{key}]");
     }
   }
 }

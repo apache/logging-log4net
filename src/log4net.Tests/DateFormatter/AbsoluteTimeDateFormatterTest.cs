@@ -22,17 +22,16 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using log4net.DateFormatter;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.DateFormatter;
 
-[TestFixture]
-public class AbsoluteTimeDateFormatterTest
+public sealed class AbsoluteTimeDateFormatterTest : IDisposable
 {
-  [TearDown]
-  public void ResetCounts() => FormatterOne.Invocations = 0;
+  /// <summary>Cleans up after each test.</summary>
+  public void Dispose() => FormatterOne.Invocations = 0;
 
-  [Test]
+  [Fact]
   public void CacheWorksForSameTicks()
   {
     using StringWriter sw = new();
@@ -41,10 +40,10 @@ public class AbsoluteTimeDateFormatterTest
     DateTime dt = DateTime.Now;
     f1.FormatDate(dt, sw);
     f2.FormatDate(dt, sw);
-    Assert.That(FormatterOne.Invocations, Is.EqualTo(1));
+    Assert.Equal(1, FormatterOne.Invocations);
   }
 
-  [Test]
+  [Fact]
   public void CacheWorksForSameSecond()
   {
     using StringWriter sw = new();
@@ -54,10 +53,10 @@ public class AbsoluteTimeDateFormatterTest
     DateTime dt2 = dt1.AddMilliseconds(600);
     f1.FormatDate(dt1, sw);
     f2.FormatDate(dt2, sw);
-    Assert.That(FormatterOne.Invocations, Is.EqualTo(1));
+    Assert.Equal(1, FormatterOne.Invocations);
   }
 
-  [Test]
+  [Fact]
   public void CacheExpiresWhenCrossingSecond()
   {
     using StringWriter sw = new();
@@ -67,10 +66,10 @@ public class AbsoluteTimeDateFormatterTest
     DateTime dt2 = dt1.AddMilliseconds(1100);
     f1.FormatDate(dt1, sw);
     f2.FormatDate(dt2, sw);
-    Assert.That(FormatterOne.Invocations, Is.EqualTo(2));
+    Assert.Equal(2, FormatterOne.Invocations);
   }
 
-  [Test]
+  [Fact]
   public void CacheIsLocalToSubclass()
   {
     using StringWriter sw = new();
@@ -79,10 +78,10 @@ public class AbsoluteTimeDateFormatterTest
     DateTime dt1 = DateTime.Today.AddMinutes(10);
     f1.FormatDate(dt1, sw);
     f2.FormatDate(dt1, sw);
-    Assert.That(FormatterOne.Invocations, Is.EqualTo(2));
+    Assert.Equal(2, FormatterOne.Invocations);
   }
 
-  [Test]
+  [Fact]
   public void TestFormattingResults()
   {
     AbsoluteTimeDateFormatter formatter = new();
@@ -91,12 +90,12 @@ public class AbsoluteTimeDateFormatterTest
 
     // Tests for prepended 0 characters for 2-digit and 3-digit portions.
     formatter.FormatDate(new DateTime(1970, 1, 1, 1, 1, 1).AddMilliseconds(1), writer);
-    Assert.That(sb.ToString(), Is.EqualTo("01:01:01,001"));
+    Assert.Equal("01:01:01,001", sb.ToString());
     sb.Clear();
 
     // Non-zero-prepend case.
     formatter.FormatDate(new DateTime(2100, 12, 30, 11, 59, 59).AddMilliseconds(100), writer);
-    Assert.That(sb.ToString(), Is.EqualTo("11:59:59,100"));
+    Assert.Equal("11:59:59,100", sb.ToString());
     sb.Clear();
   }
 }

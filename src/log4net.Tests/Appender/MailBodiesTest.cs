@@ -20,14 +20,13 @@
 using System;
 using System.Linq;
 using log4net.Appender;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
 /// <summary>
 /// Tests for the internal <c>MailBodies</c> helper.
 /// </summary>
-[TestFixture]
 public sealed class MailBodiesTest
 {
   private const string Euro = "€";
@@ -40,66 +39,72 @@ public sealed class MailBodiesTest
   /// <summary>
   /// RFC 5322 allows 998 octets per line, the line break excluded.
   /// </summary>
-  [TestCase(998, true)]
-  [TestCase(999, false)]
+  [Theory]
+  [InlineData(998, true)]
+  [InlineData(999, false)]
   public void AnAsciiLineFitsUpTo998Octets(int length, bool fits)
-    => Assert.That(FitsEightBit(new string('a', length)), Is.EqualTo(fits));
+    => Assert.Equal(fits, FitsEightBit(new string('a', length)));
 
   /// <summary>
   /// The line break does not count against the limit, a CR before the LF included.
   /// </summary>
-  [TestCase(998, "\n", true, TestName = "LfAfter998")]
-  [TestCase(999, "\n", false, TestName = "LfAfter999")]
-  [TestCase(998, "\r\n", true, TestName = "CrLfAfter998")]
-  [TestCase(999, "\r\n", false, TestName = "CrLfAfter999")]
+  [Theory]
+  [InlineData(998, "\n", true)] // LfAfter998
+  [InlineData(999, "\n", false)] // LfAfter999
+  [InlineData(998, "\r\n", true)] // CrLfAfter998
+  [InlineData(999, "\r\n", false)] // CrLfAfter999
   public void TheLineBreakDoesNotCount(int length, string lineBreak, bool fits)
-    => Assert.That(FitsEightBit(new string('a', length) + lineBreak + "next" + lineBreak), Is.EqualTo(fits));
+    => Assert.Equal(fits, FitsEightBit(new string('a', length) + lineBreak + "next" + lineBreak));
 
   /// <summary>
   /// A Cyrillic letter is two octets: 500 of them are 1000 octets.
   /// </summary>
-  [TestCase(499, true)]
-  [TestCase(500, false)]
+  [Theory]
+  [InlineData(499, true)]
+  [InlineData(500, false)]
   public void CyrillicLettersCountTwoOctets(int count, bool fits)
-    => Assert.That(FitsEightBit(Repeat("я", count)), Is.EqualTo(fits));
+    => Assert.Equal(fits, FitsEightBit(Repeat("я", count)));
 
   /// <summary>
   /// The limit is in UTF-8 octets, not characters: 333 euro signs are 999 octets.
   /// </summary>
-  [TestCase(332, true)]
-  [TestCase(333, false)]
+  [Theory]
+  [InlineData(332, true)]
+  [InlineData(333, false)]
   public void EuroSignsCountThreeOctets(int count, bool fits)
-    => Assert.That(FitsEightBit(Repeat(Euro, count)), Is.EqualTo(fits));
+    => Assert.Equal(fits, FitsEightBit(Repeat(Euro, count)));
 
   /// <summary>
   /// A character outside the BMP is four octets: 249 of them plus 2 are 998 octets.
   /// </summary>
-  [TestCase(249, true)]
-  [TestCase(250, false)]
+  [Theory]
+  [InlineData(249, true)]
+  [InlineData(250, false)]
   public void EmojiCountFourOctets(int count, bool fits)
-    => Assert.That(FitsEightBit(Repeat(Emoji, count) + "aa"), Is.EqualTo(fits));
+    => Assert.Equal(fits, FitsEightBit(Repeat(Emoji, count) + "aa"));
 
   /// <summary>
   /// An unpaired surrogate is written as U+FFFD, three octets: 332 euro signs, it and one more are 1000.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnUnpairedSurrogateCountsThreeOctets()
-    => Assert.That(FitsEightBit(Repeat(Euro, 332) + "\uD83D" + "a"), Is.False);
+    => Assert.False(FitsEightBit(Repeat(Euro, 332) + "\uD83D" + "a"));
 
   /// <summary>
   /// 8bit forbids a NUL (RFC 2045 2.8).
   /// </summary>
-  [Test]
+  [Fact]
   public void ANulDoesNotFit()
-    => Assert.That(FitsEightBit("a\0b"), Is.False);
+    => Assert.False(FitsEightBit("a\0b"));
 
   /// <summary>
   /// Short lines fit however long the body is.
   /// </summary>
-  [TestCase("\n", TestName = "ShortLfLinesFit")]
-  [TestCase("\r\n", TestName = "ShortCrLfLinesFit")]
+  [Theory]
+  [InlineData("\n")] // ShortLfLinesFit
+  [InlineData("\r\n")] // ShortCrLfLinesFit
   public void ShortLinesFit(string lineBreak)
-    => Assert.That(FitsEightBit(string.Join(lineBreak, Enumerable.Repeat(new string('a', 500), 3)) + lineBreak), Is.True);
+    => Assert.True(FitsEightBit(string.Join(lineBreak, Enumerable.Repeat(new string('a', 500), 3)) + lineBreak));
 
   private static string Repeat(string text, int count) => string.Concat(Enumerable.Repeat(text, count));
 

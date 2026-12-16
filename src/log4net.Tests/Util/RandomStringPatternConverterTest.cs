@@ -19,17 +19,16 @@
 
 using System.IO;
 using log4net.Util.PatternStringConverters;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
 /// <summary>
 /// Used for internal unit testing the <see cref="RandomStringPatternConverter"/> class.
 /// </summary>
-[TestFixture]
 public class RandomStringPatternConverterTest
 {
-  [Test]
+  [Fact]
   public void TestConvert()
   {
     RandomStringPatternConverter converter = new();
@@ -38,7 +37,8 @@ public class RandomStringPatternConverterTest
     using StringWriter sw = new();
     converter.Convert(sw, null);
 
-    Assert.That(sw.ToString(), Has.Length.EqualTo(4), "Default string length should be 4");
+    // Default string length should be 4
+    Assert.Equal(4, sw.ToString().Length);
 
     // Set string length to 7
     converter.Option = "7";
@@ -48,13 +48,15 @@ public class RandomStringPatternConverterTest
     converter.Convert(sw2, null);
 
     string string1 = sw2.ToString();
-    Assert.That(string1, Has.Length.EqualTo(7), "string length should be 7");
+    // string length should be 7
+    Assert.Equal(7, string1.Length);
 
     // Check for duplicate result
     using StringWriter sw3 = new();
     converter.Convert(sw3, null);
 
     string string2 = sw3.ToString();
-    Assert.That(string1, Is.Not.EqualTo(string2), "strings should be different");
+    // strings should be different
+    Assert.NotEqual(string2, string1);
   }
 }

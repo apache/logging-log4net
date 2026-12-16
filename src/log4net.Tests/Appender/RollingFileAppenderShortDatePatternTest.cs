@@ -20,12 +20,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Layout;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
@@ -35,15 +36,13 @@ namespace log4net.Tests.Appender;
 /// What <see cref="RollingFileAppender"/> does when a static name and a short date pattern name
 /// dated files like numbered backups, see #335.
 /// </summary>
-[TestFixture]
 public sealed class RollingFileAppenderShortDatePatternTest
 {
   /// <summary>
   /// With a static name, .dd names the file of the 10th like backup 10, so the appender is
   /// reported and uses the dated name instead, with its backups numbered after the date.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ShortDatePatternUsesDatedFileName()
   {
     using AutoTempFolder folder = new();
@@ -53,7 +52,7 @@ public sealed class RollingFileAppenderShortDatePatternTest
     List<string> messages = ActivateCapturingInternalMessages(appender);
     try
     {
-      Assert.That(messages, Has.Exactly(1).Contains("DatePattern [.dd]"));
+      Assert.Single(messages, m => m.IndexOf("DatePattern [.dd]", StringComparison.Ordinal) >= 0);
       for (int i = 0; i < 5; i++)
       {
         appender.DoAppend(CreateEvent(new string('a', 200)));
@@ -65,8 +64,9 @@ public sealed class RollingFileAppenderShortDatePatternTest
     }
 
     string[] files = Directory.GetFiles(folder.Path);
-    Assert.That(files, Does.Not.Contain(file));
-    Assert.That(files, Does.Contain(file + ".04").And.Contain(file + ".04.1"));
+    Assert.DoesNotContain(file, files);
+    Assert.Contains(file + ".04", files);
+    Assert.Contains(file + ".04.1", files);
   }
 
   /// <summary>
@@ -74,15 +74,15 @@ public sealed class RollingFileAppenderShortDatePatternTest
   /// a non-static name keeps its backups apart from the dated files, and five or more digits
   /// never count as a backup.
   /// </summary>
-  [TestCase(".d", true, 5, -1, true)]
-  [TestCase(".dd", true, 5, 1, true)]
-  [TestCase(".dd", true, 5, -1, false)]
-  [TestCase(".dd", true, 10, -1, true)]
-  [TestCase(".dd", true, -1, -1, true)]
-  [TestCase(".dd", false, 10, -1, false)]
-  [TestCase(".yyyyMMdd", true, 10, 1, false)]
-  [TestCase(".yyyy-MM-dd", true, 10, -1, false)]
-  [NonParallelizable]
+  [Theory]
+  [InlineData(".d", true, 5, -1, true)]
+  [InlineData(".dd", true, 5, 1, true)]
+  [InlineData(".dd", true, 5, -1, false)]
+  [InlineData(".dd", true, 10, -1, true)]
+  [InlineData(".dd", true, -1, -1, true)]
+  [InlineData(".dd", false, 10, -1, false)]
+  [InlineData(".yyyyMMdd", true, 10, 1, false)]
+  [InlineData(".yyyy-MM-dd", true, 10, -1, false)]
   public void ShortDatePatternIsReportedOnlyWhenBackupsCollide(string datePattern,
     bool staticLogFileName, int maxSizeRollBackups, int countDirection, bool reported)
   {
@@ -93,15 +93,14 @@ public sealed class RollingFileAppenderShortDatePatternTest
     List<string> messages = ActivateCapturingInternalMessages(appender);
     appender.Close();
 
-    Assert.That(messages,
-      Has.Exactly(reported ? 1 : 0).Contains("names dated files like numbered backups"));
+    Assert.Equal(reported ? 1 : 0,
+      messages.Count(m => m.IndexOf("names dated files like numbered backups", StringComparison.Ordinal) >= 0));
   }
 
   /// <summary>
   /// Date rolling that appends makes no numbered backups, so there is nothing to collide with.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void DateRollingWithAppendIsNotReported()
   {
     using AutoTempFolder folder = new();
@@ -111,15 +110,14 @@ public sealed class RollingFileAppenderShortDatePatternTest
     List<string> messages = ActivateCapturingInternalMessages(appender);
     appender.Close();
 
-    Assert.That(messages, Is.Empty);
+    Assert.Empty(messages);
   }
 
   /// <summary>
   /// Date rolling without appending rolls the existing file to .1 at startup, which with .d is the
   /// name of the file of the 1st, so the appender leaves it alone and opens the dated file.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ShortDatePatternRestartWithoutAppendKeepsExistingFile()
   {
     using AutoTempFolder folder = new();
@@ -132,16 +130,16 @@ public sealed class RollingFileAppenderShortDatePatternTest
     List<string> messages = ActivateCapturingInternalMessages(appender);
     appender.Close();
 
-    Assert.That(messages, Has.Exactly(1).Contains("DatePattern [.d]"));
-    Assert.That(Directory.GetFiles(folder.Path), Is.EquivalentTo(new[] { file, file + ".4" }));
-    Assert.That(File.ReadAllText(file), Is.EqualTo("previous run"));
+    Assert.Single(messages, m => m.IndexOf("DatePattern [.d]", StringComparison.Ordinal) >= 0);
+    Assert.Equivalent(new[] { file, file + ".4" }, Directory.GetFiles(folder.Path), strict: true);
+    Assert.Equal("previous run", File.ReadAllText(file));
   }
 
   /// <summary>
   /// With a dated name and .d, the files of the 11th start with the name of the file of the 1st
   /// and must not count as its backups.
   /// </summary>
-  [Test]
+  [Fact]
   public void DatedNameCountsOnlyItsOwnBackups()
   {
     RollingFileAppender appender = CreateShortDatePatternAppender("log.txt", ".d", 5, 1,
@@ -150,7 +148,7 @@ public sealed class RollingFileAppenderShortDatePatternTest
     appender.InitializeRollBackups("log.txt",
       ["log.txt.1", "log.txt.1.2", "log.txt.11", "log.txt.11.7"]);
 
-    Assert.That(appender.CurrentSizeRollBackups, Is.EqualTo(2));
+    Assert.Equal(2, appender.CurrentSizeRollBackups);
   }
 
   private static readonly DateTime _mockedNow = new(2026, 10, 4, 9, 0, 0);

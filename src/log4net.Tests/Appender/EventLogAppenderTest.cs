@@ -25,7 +25,7 @@ using System.Diagnostics;
 using log4net.Appender;
 using log4net.Core;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
@@ -35,51 +35,49 @@ namespace log4net.Tests.Appender;
 /// <remarks>
 /// Used for internal unit testing the <see cref="EventLogAppender"/> class.
 /// </remarks>
-[TestFixture]
 public sealed class EventLogAppenderTest
 {
   /// <summary>
   /// Verifies that for each event log level, the correct system
   /// event log enumeration is returned
   /// </summary>
-  [Test]
+  [Fact]
   public void TestGetEntryTypeForExistingApplicationName()
   {
     EventLogAppender eventAppender = new() { ApplicationName = "Winlogon" };
     eventAppender.ActivateOptions();
 
-    Assert.That(eventAppender.GetEntryType(Level.All),
-      Is.EqualTo(EventLogEntryType.Information));
+    Assert.Equal(EventLogEntryType.Information,
+      eventAppender.GetEntryType(Level.All));
 
-    Assert.That(eventAppender.GetEntryType(Level.Debug),
-      Is.EqualTo(EventLogEntryType.Information));
+    Assert.Equal(EventLogEntryType.Information,
+      eventAppender.GetEntryType(Level.Debug));
 
-    Assert.That(eventAppender.GetEntryType(Level.Info),
-      Is.EqualTo(EventLogEntryType.Information));
+    Assert.Equal(EventLogEntryType.Information,
+      eventAppender.GetEntryType(Level.Info));
 
-    Assert.That(eventAppender.GetEntryType(Level.Warn),
-      Is.EqualTo(EventLogEntryType.Warning));
+    Assert.Equal(EventLogEntryType.Warning,
+      eventAppender.GetEntryType(Level.Warn));
 
-    Assert.That(eventAppender.GetEntryType(Level.Error),
-      Is.EqualTo(EventLogEntryType.Error));
+    Assert.Equal(EventLogEntryType.Error,
+      eventAppender.GetEntryType(Level.Error));
 
-    Assert.That(eventAppender.GetEntryType(Level.Fatal),
-      Is.EqualTo(EventLogEntryType.Error));
+    Assert.Equal(EventLogEntryType.Error,
+      eventAppender.GetEntryType(Level.Fatal));
 
-    Assert.That(eventAppender.GetEntryType(Level.Off),
-      Is.EqualTo(EventLogEntryType.Error));
+    Assert.Equal(EventLogEntryType.Error,
+      eventAppender.GetEntryType(Level.Off));
   }
 
   /// <summary>
   /// ActivateOption tries to create an event source if it doesn't exist but this is going to fail on more modern Windows versions unless the code is run with local administrator privileges.
   /// </summary>
-  [Test]
-  [Ignore("seems to require administrator privileges or a specific environment when run")]
+  [Fact(Skip = "seems to require administrator privileges or a specific environment when run")]
   public void ActivateOptionsDisablesAppenderIfSourceDoesntExist()
   {
     EventLogAppender eventAppender = new();
     eventAppender.ActivateOptions();
-    Assert.That(eventAppender.Threshold, Is.EqualTo(Level.Off));
+    Assert.Equal(Level.Off, eventAppender.Threshold);
   }
 
   /// <summary>
@@ -87,15 +85,15 @@ public sealed class EventLogAppenderTest
   /// there and silently drops whatever the layout rendered after it. Measured on Windows 11
   /// 26200: WriteEntry does not throw, and only the prefix is stored.
   /// </summary>
-  [Test]
+  [Fact]
   public void NulCharactersAreEscaped()
-    => Assert.That(PrepareEventText("before\0after", 100), Is.EqualTo("before\\0after"));
+    => Assert.Equal("before\\0after", PrepareEventText("before\0after", 100));
 
   /// <summary>
   /// The escape doubles each NUL, so it has to happen before the limit is applied. Escaping
   /// afterwards would push a message near the limit back over it.
   /// </summary>
-  [Test]
+  [Fact]
   public void EscapingHappensBeforeTheLimitIsApplied()
   {
     const int maxSize = 4;
@@ -104,13 +102,13 @@ public sealed class EventLogAppenderTest
 
     // Equality is ordinal, and pins the length and the absence of a NUL in one go. Escaping the
     // three NULs gives six characters, so the limit has to cut it back to four.
-    Assert.That(prepared, Is.EqualTo(@"\0\0"));
+    Assert.Equal(@"\0\0", prepared);
   }
 
   /// <summary>A message within the limit and without a NUL comes through untouched.</summary>
-  [Test]
+  [Fact]
   public void MessagesWithinTheLimitAreUnchanged()
-    => Assert.That(PrepareEventText("field=1\tfield=2", 100), Is.EqualTo("field=1\tfield=2"));
+    => Assert.Equal("field=1\tfield=2", PrepareEventText("field=1\tfield=2", 100));
 
   private static string PrepareEventText(string rendered, int maxSize)
     => typeof(EventLogAppender).Invoke<string>(nameof(PrepareEventText), [rendered, maxSize]);
@@ -119,34 +117,34 @@ public sealed class EventLogAppenderTest
   /// The limit is a whole record budget: the source is spent from it one character for one, so a
   /// longer ApplicationName has to leave less room for the message.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheSourceNameIsSpentFromTheMessageBudget()
   {
     const int difference = 44;
     int shortSource = GetMaxMessageSize(new() { LogName = "Application", ApplicationName = "abc" });
     int longSource = GetMaxMessageSize(new() { LogName = "Application", ApplicationName = new('a', 3 + difference) });
 
-    Assert.That(shortSource - longSource, Is.EqualTo(difference));
+    Assert.Equal(difference, shortSource - longSource);
   }
 
   /// <summary>
   /// And so is the log name, which is the half of the budget that was not expected.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheLogNameIsSpentFromTheMessageBudgetToo()
   {
     const int difference = 7;
     int shortLog = GetMaxMessageSize(new() { LogName = "Application", ApplicationName = "abc" });
     int longLog = GetMaxMessageSize(new() { LogName = new('L', 11 + difference), ApplicationName = "abc" });
 
-    Assert.That(shortLog - longLog, Is.EqualTo(difference));
+    Assert.Equal(difference, shortLog - longLog);
   }
 
   /// <summary>Names long enough to exhaust the budget must not produce a negative length.</summary>
-  [Test]
+  [Fact]
   public void TheLimitNeverGoesBelowZero()
-    => Assert.That(GetMaxMessageSize(new() { LogName = new('L', 40000), ApplicationName = "abc" }),
-      Is.EqualTo(0));
+    => Assert.Equal(0,
+      GetMaxMessageSize(new() { LogName = new('L', 40000), ApplicationName = "abc" }));
 
   private static int GetMaxMessageSize(EventLogAppender appender)
     => appender.Invoke<int>(nameof(GetMaxMessageSize));

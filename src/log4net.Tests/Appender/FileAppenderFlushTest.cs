@@ -28,7 +28,7 @@ using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
@@ -39,17 +39,17 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// <see cref="FileAppender.Flush(int)"/> writes the buffered text under the file lock.
 /// </summary>
-[TestFixture]
 public sealed class FileAppenderFlushTest
 {
   /// <summary>
   /// <c>Flush(int)</c> wrote without the file lock: the locking stream refused, the flush returned
   /// <see langword="false"/> and the buffered text was lost.
   /// </summary>
-  [TestCase(typeof(FileAppender.NoLock))]
-  [TestCase(typeof(FileAppender.MinimalLock))]
-  [TestCase(typeof(FileAppender.ExclusiveLock))]
-  [TestCase(typeof(FileAppender.InterProcessLock))]
+  [Theory]
+  [InlineData(typeof(FileAppender.NoLock))]
+  [InlineData(typeof(FileAppender.MinimalLock))]
+  [InlineData(typeof(FileAppender.ExclusiveLock))]
+  [InlineData(typeof(FileAppender.InterProcessLock))]
   public void FlushWritesTheBufferedText(Type lockingModel)
   {
     using AutoTempFolder folder = new();
@@ -63,16 +63,17 @@ public sealed class FileAppenderFlushTest
     string afterFlush = ReadWhileOpen(file);
     appender.Close();
 
-    Assert.That(isFlushed, Is.True);
-    Assert.That(afterFlush, Is.EqualTo("buffered" + Environment.NewLine));
-    Assert.That(((RecordingErrorHandler)appender.ErrorHandler).Messages, Is.Empty);
+    Assert.True(isFlushed);
+    Assert.Equal("buffered" + Environment.NewLine, afterFlush);
+    Assert.Empty(((RecordingErrorHandler)appender.ErrorHandler).Messages);
   }
 
   /// <summary>
   /// Without an open file there is nothing to flush: <see langword="true"/>, nothing reported.
   /// </summary>
-  [TestCase(true)]
-  [TestCase(false)]
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
   public void FlushWithoutAnOpenFileHasNothingToDo(bool isClosed)
   {
     using AutoTempFolder folder = new();
@@ -89,8 +90,8 @@ public sealed class FileAppenderFlushTest
       appender.File = null;
     }
 
-    Assert.That(appender.Flush(0), Is.True);
-    Assert.That(((RecordingErrorHandler)appender.ErrorHandler).Messages, Is.Empty);
+    Assert.True(appender.Flush(0));
+    Assert.Empty(((RecordingErrorHandler)appender.ErrorHandler).Messages);
   }
 
   /// <summary>
@@ -98,7 +99,7 @@ public sealed class FileAppenderFlushTest
   /// The other order raised the lock count of the writer's acquisition and released it on the
   /// flushing thread.
   /// </summary>
-  [Test]
+  [Fact]
   public void FlushTakesTheAppenderLockBeforeTheFileLock()
   {
     using AutoTempFolder folder = new();
@@ -121,7 +122,7 @@ public sealed class FileAppenderFlushTest
     bool isParked;
     try
     {
-      Assert.That(entered.Wait(TimeSpan.FromSeconds(10)), Is.True, "the writer never reached the layout");
+      Assert.True(entered.Wait(TimeSpan.FromSeconds(10)), "the writer never reached the layout");
       flusher = StartWorker(() => isFlushed = appender.Flush(0), e => failure = e);
       isParked = TryWaitUntilBlocked(flusher);
     }
@@ -129,26 +130,26 @@ public sealed class FileAppenderFlushTest
     {
       gate.Set();
     }
-    Assert.That(writer.Join(TimeSpan.FromSeconds(10)), Is.True, "the writer did not finish");
-    Assert.That(flusher.Join(TimeSpan.FromSeconds(10)), Is.True, "the flusher did not finish");
+    Assert.True(writer.Join(TimeSpan.FromSeconds(10)), "the writer did not finish");
+    Assert.True(flusher.Join(TimeSpan.FromSeconds(10)), "the flusher did not finish");
     failure?.Throw();
     (int acquired, int released, int foreignReleases) = (lockingModel.Acquired, lockingModel.Released, lockingModel.ForeignReleases);
     string afterFlush = ReadWhileOpen(file);
     appender.Close();
 
-    Assert.That(isParked, Is.True, "the flusher was never seen waiting for the writer");
-    Assert.That(foreignReleases, Is.EqualTo(0));
-    Assert.That(acquired, Is.EqualTo(2));
-    Assert.That(released, Is.EqualTo(2));
-    Assert.That(isFlushed, Is.True);
-    Assert.That(afterFlush, Is.EqualTo("record" + Environment.NewLine));
-    Assert.That(((RecordingErrorHandler)appender.ErrorHandler).Messages, Is.Empty);
+    Assert.True(isParked, "the flusher was never seen waiting for the writer");
+    Assert.Equal(0, foreignReleases);
+    Assert.Equal(2, acquired);
+    Assert.Equal(2, released);
+    Assert.True(isFlushed);
+    Assert.Equal("record" + Environment.NewLine, afterFlush);
+    Assert.Empty(((RecordingErrorHandler)appender.ErrorHandler).Messages);
   }
 
   /// <summary>
   /// A flush that cannot get the file lock reports <see langword="false"/>.
   /// </summary>
-  [Test]
+  [Fact]
   public void FlushWithoutTheFileLockFails()
   {
     using AutoTempFolder folder = new();
@@ -163,14 +164,13 @@ public sealed class FileAppenderFlushTest
     lockingModel.IsRefusing = false;
     appender.Close();
 
-    Assert.That(isFlushed, Is.False);
+    Assert.False(isFlushed);
   }
 
   /// <summary>
   /// The shared locks leave nothing buffered, so a flush has nothing to wait for, even with the lock held elsewhere.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void FlushWithASharedLockDoesNotWaitForIt()
   {
     using AutoTempFolder folder = new();
@@ -190,15 +190,15 @@ public sealed class FileAppenderFlushTest
     int acquired = lockingModel.Acquired;
     appender.Close();
 
-    Assert.That(isFlushed, Is.True);
-    Assert.That(acquired, Is.EqualTo(0));
-    Assert.That(((RecordingErrorHandler)appender.ErrorHandler).Messages, Is.Empty);
+    Assert.True(isFlushed);
+    Assert.Equal(0, acquired);
+    Assert.Empty(((RecordingErrorHandler)appender.ErrorHandler).Messages);
   }
 
   /// <summary>
   /// <see cref="FileAppender.MinimalLock"/> likewise: a flush does not take the lock, so it does not open the file.
   /// </summary>
-  [Test]
+  [Fact]
   public void FlushWithTheMinimalLockDoesNotTakeIt()
   {
     using AutoTempFolder folder = new();
@@ -213,8 +213,8 @@ public sealed class FileAppenderFlushTest
     int acquired = lockingModel.Acquired;
     appender.Close();
 
-    Assert.That(isFlushed, Is.True);
-    Assert.That(acquired, Is.EqualTo(0));
+    Assert.True(isFlushed);
+    Assert.Equal(0, acquired);
   }
 
   /// <summary>Counts the calls to <see cref="FileAppender.MinimalLock.AcquireLock"/>.</summary>

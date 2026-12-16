@@ -7,7 +7,7 @@
          them elsewhere only produces assemblies that cannot be run, so skip the target. -->
 		<TargetFrameworks Condition="'$(OS)' != 'Windows_NT'">net10.0</TargetFrameworks>
 		<NoWarn>$(NoWarn);NETSDK1138;CS1701</NoWarn>
-		<OutputType>Library</OutputType>
+		<OutputType>Exe</OutputType>
 		<OutputPath>bin\$(Configuration)</OutputPath>
 		<Configurations>Debug;Release</Configurations>
 		<Platforms>AnyCPU</Platforms>
@@ -16,6 +16,8 @@
 		<DefineConstants>TRACE;DEBUG;$(DefineConstants)</DefineConstants>
 		<!-- suppress analyzer mismatch warning -->
 		<NoWarn>$(NoWarn);CS8032</NoWarn>
+		<!-- The tests block on purpose to control the order of threads, and never run in parallel. -->
+		<NoWarn>$(NoWarn);xUnit1030;xUnit1031;xUnit1051</NoWarn>
 		<VSTestLogger>quackers</VSTestLogger>
 	</PropertyGroup>
 	<ItemGroup>
@@ -31,9 +33,8 @@
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="Net4x.BaseTypes" Version="1.3.1.*" Aliases="bt"/>
-		<PackageReference Include="NUnit" Version="$(NUnitPackageVersion)" />
-		<PackageReference Include="NUnit.Analyzers" Version="$(NUnitAnalyzersPackageVersion)" />
-		<PackageReference Include="NUnit3TestAdapter" Version="$(NUnit3TestAdapterPackageVersion)" />
+		<PackageReference Include="xunit.v3.mtp-off" Version="$(XunitPackageVersion)" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="$(XunitRunnerVisualStudioPackageVersion)" />
 		<PackageReference Include="PeanutButter.Utils" Version="$(PeanutButterUtilsPackageVersion)" />
 		<PackageReference Include="Quackers.TestLogger" Version="$(QuackersTestLoggerPackageVersion)" />
 	</ItemGroup>

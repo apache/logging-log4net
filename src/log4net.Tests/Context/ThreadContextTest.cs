@@ -29,23 +29,22 @@ using log4net.Layout;
 using log4net.Repository;
 using log4net.Tests.Appender;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Context;
 
 /// <summary>
 /// Used for internal unit testing the <see cref="ThreadContext"/> class.
 /// </summary>
-[TestFixture]
-public class ThreadContextTest
+public sealed class ThreadContextTest : IDisposable
 {
-  [TearDown]
-  public void TearDown()
+  /// <summary>Cleans up after each test.</summary>
+  public void Dispose()
   {
     TestUtils.RemovePropertyFromAllContexts();
   }
 
-  [Test]
+  [Fact]
   public void TestThreadPropertiesPattern()
   {
     StringAppender stringAppender = new()
@@ -59,23 +58,26 @@ public class ThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestThreadProperiesPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no thread properties value set");
+    // Test no thread properties value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     ThreadContext.Properties[TestUtils.PropertyKey] = "val1";
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("val1"), "Test thread properties value set");
+    // Test thread properties value set
+    Assert.Equal("val1", stringAppender.GetString());
     stringAppender.Reset();
 
     ThreadContext.Properties.Remove(TestUtils.PropertyKey);
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test thread properties value removed");
+    // Test thread properties value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestThreadStackPattern()
   {
     StringAppender stringAppender = new()
@@ -89,22 +91,25 @@ public class ThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestThreadStackPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no thread stack value set");
+    // Test no thread stack value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     using (ThreadContext.Stacks[TestUtils.PropertyKey].Push("val1"))
     {
       log1.Info("TestMessage");
-      Assert.That(stringAppender.GetString(), Is.EqualTo("val1"), "Test thread stack value set");
+      // Test thread stack value set
+      Assert.Equal("val1", stringAppender.GetString());
       stringAppender.Reset();
     }
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test thread stack value removed");
+    // Test thread stack value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestThreadStackPattern2()
   {
     StringAppender stringAppender = new()
@@ -118,29 +123,33 @@ public class ThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestThreadStackPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no thread stack value set");
+    // Test no thread stack value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     using (ThreadContext.Stacks[TestUtils.PropertyKey].Push("val1"))
     {
       log1.Info("TestMessage");
-      Assert.That(stringAppender.GetString(), Is.EqualTo("val1"), "Test thread stack value set");
+      // Test thread stack value set
+      Assert.Equal("val1", stringAppender.GetString());
       stringAppender.Reset();
 
       using (ThreadContext.Stacks[TestUtils.PropertyKey].Push("val2"))
       {
         log1.Info("TestMessage");
-        Assert.That(stringAppender.GetString(), Is.EqualTo("val1 val2"), "Test thread stack value pushed 2nd val");
+        // Test thread stack value pushed 2nd val
+        Assert.Equal("val1 val2", stringAppender.GetString());
         stringAppender.Reset();
       }
     }
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test thread stack value removed");
+    // Test thread stack value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestThreadStackPatternNullVal()
   {
     StringAppender stringAppender = new()
@@ -154,22 +163,25 @@ public class ThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestThreadStackPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no thread stack value set");
+    // Test no thread stack value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     using (ThreadContext.Stacks[TestUtils.PropertyKey].Push(null))
     {
       log1.Info("TestMessage");
-      Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test thread stack value set");
+      // Test thread stack value set
+      Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
       stringAppender.Reset();
     }
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test thread stack value removed");
+    // Test thread stack value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestThreadStackPatternNullVal2()
   {
     StringAppender stringAppender = new()
@@ -183,29 +195,33 @@ public class ThreadContextTest
     ILog log1 = LogManager.GetLogger(rep.Name, "TestThreadStackPattern");
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test no thread stack value set");
+    // Test no thread stack value set
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
 
     using (ThreadContext.Stacks[TestUtils.PropertyKey].Push("val1"))
     {
       log1.Info("TestMessage");
-      Assert.That(stringAppender.GetString(), Is.EqualTo("val1"), "Test thread stack value set");
+      // Test thread stack value set
+      Assert.Equal("val1", stringAppender.GetString());
       stringAppender.Reset();
 
       using (ThreadContext.Stacks[TestUtils.PropertyKey].Push(null))
       {
         log1.Info("TestMessage");
-        Assert.That(stringAppender.GetString(), Is.EqualTo("val1 "), "Test thread stack value pushed null");
+        // Test thread stack value pushed null
+        Assert.Equal("val1 ", stringAppender.GetString());
         stringAppender.Reset();
       }
     }
 
     log1.Info("TestMessage");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(SystemInfo.NullText), "Test thread stack value removed");
+    // Test thread stack value removed
+    Assert.Equal(SystemInfo.NullText, stringAppender.GetString());
     stringAppender.Reset();
   }
 
-  [Test]
+  [Fact]
   public void TestBackgroundThreadContextProperty()
   {
     StringAppender stringAppender = new()
@@ -234,10 +250,10 @@ public class ThreadContextTest
 
     var hierarchyLoggingRepository = (Repository.Hierarchy.Hierarchy?)log.Logger.Repository;
     StringAppender stringAppender = (StringAppender)hierarchyLoggingRepository!.Root.Appenders[0];
-    Assert.That(stringAppender.GetString(), Is.EqualTo(DateTime.Today.ToString(CultureInfo.InvariantCulture)));
+    Assert.Equal(DateTime.Today.ToString(CultureInfo.InvariantCulture), stringAppender.GetString());
   }
 
-  [Test]
+  [Fact]
   public void PropertiesShouldBeThreadSafe()
   {
     // Arrange
@@ -259,7 +275,7 @@ public class ThreadContextTest
       t.Join();
     }
 
-    Assert.That(flags.All(o => !o.Flag));
+    Assert.True(flags.All(o => !o.Flag));
   }
 
   public class FlagContainer

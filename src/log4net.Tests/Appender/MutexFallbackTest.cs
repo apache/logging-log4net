@@ -28,7 +28,7 @@ using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
@@ -39,14 +39,12 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// Appenders whose named mutex cannot be created, as without a writable home directory, log without it.
 /// </summary>
-[TestFixture]
-[NonParallelizable]
 public sealed class MutexFallbackTest
 {
   /// <summary>
   /// A <see cref="RollingFileAppender"/> activates, logs and rolls, with one warning naming the roll.
   /// </summary>
-  [Test]
+  [Fact]
   public void RollingWithoutANamedMutexLogsAndRolls()
   {
     using AutoTempFolder folder = new();
@@ -70,17 +68,17 @@ public sealed class MutexFallbackTest
       appender.Close();
     });
 
-    Assert.That(File.ReadAllText(file + ".1"), Does.Contain("first event"));
-    Assert.That(File.ReadAllText(file), Does.Contain("second event"));
-    Assert.That(messages, Has.Count.EqualTo(1));
-    Assert.That(messages[0].Message, Does.Contain("other processes may roll the same files at the same time"));
-    Assert.That(errors.Messages, Is.Empty);
+    Assert.Contains("first event", File.ReadAllText(file + ".1"), StringComparison.Ordinal);
+    Assert.Contains("second event", File.ReadAllText(file), StringComparison.Ordinal);
+    Assert.Single(messages);
+    Assert.Contains("other processes may roll the same files at the same time", messages[0].Message, StringComparison.Ordinal);
+    Assert.Empty(errors.Messages);
   }
 
   /// <summary>
   /// <see cref="FileAppender.InterProcessLock"/> activates and logs, with one warning and no error report.
   /// </summary>
-  [Test]
+  [Fact]
   public void InterProcessLockWithoutANamedMutexLogs()
   {
     using AutoTempFolder folder = new();
@@ -94,10 +92,10 @@ public sealed class MutexFallbackTest
       appender.Close();
     });
 
-    Assert.That(File.ReadAllText(file), Does.Contain("written"));
-    Assert.That(messages, Has.Count.EqualTo(1));
-    Assert.That(messages[0].Message, Does.Contain("other processes may write the file at the same time"));
-    Assert.That(((RecordingErrorHandler)appender.ErrorHandler).Messages, Is.Empty);
+    Assert.Contains("written", File.ReadAllText(file), StringComparison.Ordinal);
+    Assert.Single(messages);
+    Assert.Contains("other processes may write the file at the same time", messages[0].Message, StringComparison.Ordinal);
+    Assert.Empty(((RecordingErrorHandler)appender.ErrorHandler).Messages);
   }
 
   /// <summary>

@@ -24,7 +24,7 @@ using log4net.Filter;
 using log4net.Repository;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Filter;
 
@@ -32,7 +32,6 @@ namespace log4net.Tests.Filter;
 /// Tests for <see cref="PropertyFilter"/>, which decides a property value through the same
 /// matching as <see cref="StringMatchFilter"/>.
 /// </summary>
-[TestFixture]
 public class PropertyFilterTest
 {
   private const string Key = "user";
@@ -48,33 +47,34 @@ public class PropertyFilterTest
   /// A property value is content too, so an ignorable character must not force a match here
   /// either.
   /// </summary>
-  [TestCase("\0", TestName = "ANulDoesNotForceAPropertyMatch")]
-  [TestCase("­", TestName = "ASoftHyphenDoesNotForceAPropertyMatch")]
+  [Theory]
+  [InlineData("\0")] // ANulDoesNotForceAPropertyMatch
+  [InlineData("­")] // ASoftHyphenDoesNotForceAPropertyMatch
   public void AnIgnorableCharacterDoesNotForceAPropertyMatch(string ignorable)
   {
     PropertyFilter filter = new() { Key = Key, StringToMatch = "admin", AcceptOnMatch = true };
     filter.ActivateOptions();
 
-    Assert.That(filter.Decide(CreateEvent($"adm{ignorable}in")), Is.EqualTo(FilterDecision.Neutral));
+    Assert.Equal(FilterDecision.Neutral, filter.Decide(CreateEvent($"adm{ignorable}in")));
   }
 
   /// <summary>
   /// The exact value still decides, so the ordinal comparison has not broken the filter.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnExactPropertyValueStillMatches()
   {
     PropertyFilter filter = new() { Key = Key, StringToMatch = "admin", AcceptOnMatch = false };
     filter.ActivateOptions();
 
-    Assert.That(filter.Decide(CreateEvent("admin")), Is.EqualTo(FilterDecision.Deny));
-    Assert.That(filter.Decide(CreateEvent("guest")), Is.EqualTo(FilterDecision.Neutral));
+    Assert.Equal(FilterDecision.Deny, filter.Decide(CreateEvent("admin")));
+    Assert.Equal(FilterDecision.Neutral, filter.Decide(CreateEvent("guest")));
   }
 
   /// <summary>
   /// An abandoned match is decided the same way as in the base filter.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnAbandonedPropertyMatchHonoursTimeoutDecision()
   {
     PropertyFilter filter = new()
@@ -89,19 +89,19 @@ public class PropertyFilterTest
     FilterDecision decision = FilterDecision.Neutral;
     LogLog.ExecuteWithoutEmittingInternalMessages(() => decision = filter.Decide(CreateEvent(CraftedValue)));
 
-    Assert.That(decision, Is.EqualTo(FilterDecision.Accept));
+    Assert.Equal(FilterDecision.Accept, decision);
   }
 
   /// <summary>
   /// Without a key there is nothing to look up, so the chain continues.
   /// </summary>
-  [Test]
+  [Fact]
   public void AFilterWithoutAKeyIsNeutral()
   {
     PropertyFilter filter = new() { StringToMatch = "admin" };
     filter.ActivateOptions();
 
-    Assert.That(filter.Decide(CreateEvent("admin")), Is.EqualTo(FilterDecision.Neutral));
+    Assert.Equal(FilterDecision.Neutral, filter.Decide(CreateEvent("admin")));
   }
 
   /// <summary>

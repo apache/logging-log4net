@@ -23,17 +23,15 @@ using System;
 using System.Threading.Tasks;
 using System.Xml;
 using log4net.Config;
-using log4net.Core;
 using log4net.Repository;
 using log4net.Tests.Appender;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Hierarchy;
 
-[TestFixture]
 public class HierarchyTest
 {
-  [Test]
+  [Fact]
   public void SetRepositoryPropertiesInConfigFile()
   {
     // LOG4NET-53: Allow repository properties to be set in the config file
@@ -58,11 +56,11 @@ public class HierarchyTest
     ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
     XmlConfigurator.Configure(rep, log4NetConfig["log4net"]!);
 
-    Assert.That(rep.Properties["two-plus-two"], Is.EqualTo("4"));
-    Assert.That(rep.Properties["one-plus-one"], Is.Null);
+    Assert.Equal("4", rep.Properties["two-plus-two"]);
+    Assert.Null(rep.Properties["one-plus-one"]);
   }
 
-  [Test]
+  [Fact]
   public void AddingMultipleAppenders()
   {
     CountingAppender alpha = new();
@@ -77,11 +75,11 @@ public class HierarchyTest
     ILog log = LogManager.GetLogger(GetType());
     log.Debug("Hello World");
 
-    Assert.That(alpha.Counter, Is.EqualTo(1));
-    Assert.That(beta.Counter, Is.EqualTo(1));
+    Assert.Equal(1, alpha.Counter);
+    Assert.Equal(1, beta.Counter);
   }
 
-  [Test]
+  [Fact]
   public void AddingMultipleAppenders2()
   {
     CountingAppender alpha = new();
@@ -92,11 +90,11 @@ public class HierarchyTest
     ILog log = LogManager.GetLogger(GetType());
     log.Debug("Hello World");
 
-    Assert.That(alpha.Counter, Is.EqualTo(1));
-    Assert.That(beta.Counter, Is.EqualTo(1));
+    Assert.Equal(1, alpha.Counter);
+    Assert.Equal(1, beta.Counter);
   }
 
-  [Test]
+  [Fact]
   // LOG4NET-343
   public void LoggerNameCanConsistOfASingleDot()
   {
@@ -121,7 +119,7 @@ public class HierarchyTest
     XmlConfigurator.Configure(rep, log4NetConfig["log4net"]!);
   }
 
-  [Test]
+  [Fact]
   public void LoggerNameCanConsistOfASingleNonDot()
   {
     XmlDocument log4NetConfig = new();
@@ -145,7 +143,7 @@ public class HierarchyTest
     XmlConfigurator.Configure(rep, log4NetConfig["log4net"]!);
   }
 
-  [Test]
+  [Fact]
   public void LoggerNameCanContainSequenceOfDots()
   {
     XmlDocument log4NetConfig = new();
@@ -173,7 +171,7 @@ public class HierarchyTest
   /// https://github.com/apache/logging-log4net/issues/156
   /// Regression: Creating nested loggers in reverse order fails in 3.0.0-preview.1
   /// </summary>
-  [Test]
+  [Fact]
   public void CreateNestedLoggersInReverseOrder()
   {
     XmlDocument log4NetConfig = new();
@@ -192,15 +190,15 @@ public class HierarchyTest
 
     ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
     XmlConfigurator.Configure(rep, log4NetConfig["log4net"]!);
-    Assert.That(rep.GetLogger("A.B.C").Name, Is.EqualTo("A.B.C"));
-    Assert.That(rep.GetLogger("A.B").Name, Is.EqualTo("A.B"));
+    Assert.Equal("A.B.C", rep.GetLogger("A.B.C").Name);
+    Assert.Equal("A.B", rep.GetLogger("A.B").Name);
   }
 
   /// <summary>
   /// https://github.com/apache/logging-log4net/issues/197
   /// IndexOutOfRangeException when creating child loggers multithreaded
   /// </summary>
-  [Test]
+  [Fact]
   public void CreateChildLoggersMultiThreaded()
   {
     XmlDocument log4NetConfig = new();
@@ -220,18 +218,18 @@ public class HierarchyTest
     ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
     XmlConfigurator.Configure(rep, log4NetConfig["log4net"]!);
 
-    Parallel.For(0, 100, i => Assert.That(rep.GetLogger($"A.{i}").Name, Is.EqualTo($"A.{i}")));
+    Parallel.For(0, 100, i => Assert.Equal($"A.{i}", rep.GetLogger($"A.{i}").Name));
   }
 
-  [Test]
+  [Fact]
   public void GetCurrentLoggers_EmptyHierarchy_ReturnsEmptyArray()
   {
     ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
 
-    Assert.That(rep.GetCurrentLoggers(), Is.Empty);
+    Assert.Empty(rep.GetCurrentLoggers());
   }
 
-  [Test]
+  [Fact]
   public void GetCurrentLoggers_ReturnsCreatedLoggers()
   {
     ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
@@ -239,19 +237,19 @@ public class HierarchyTest
     rep.GetLogger("Bar");
 
     string[] names = Array.ConvertAll(rep.GetCurrentLoggers(), l => l.Name);
-    Assert.That(names, Is.EquivalentTo(new[] { "Foo", "Bar" }));
+    Assert.Equivalent(new[] { "Foo", "Bar" }, names, strict: true);
   }
 
-  [Test]
+  [Fact]
   public void GetCurrentLoggers_DoesNotIncludeRoot()
   {
     ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
     rep.GetLogger("Foo");
 
-    Assert.That(rep.GetCurrentLoggers(), Has.None.Property(nameof(ILogger.Name)).EqualTo("root"));
+    Assert.DoesNotContain(rep.GetCurrentLoggers(), logger => logger.Name == "root");
   }
 
-  [Test]
+  [Fact]
   public void GetCurrentLoggers_DoesNotIncludeProvisionNodes()
   {
     // Creating "A.B.C" before "A" and "A.B" causes provision nodes to be inserted for the ancestors.
@@ -259,6 +257,6 @@ public class HierarchyTest
     rep.GetLogger("A.B.C");
 
     string[] names = Array.ConvertAll(rep.GetCurrentLoggers(), l => l.Name);
-    Assert.That(names, Is.EquivalentTo(new[] { "A.B.C" }));
+    Assert.Equivalent(new[] { "A.B.C" }, names, strict: true);
   }
 }

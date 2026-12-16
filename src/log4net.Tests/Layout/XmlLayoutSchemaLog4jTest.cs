@@ -17,27 +17,28 @@
 //
 #endregion
 
+using System.Collections.Generic;
 using System;
 using System.IO;
+using System.Linq;
 using log4net.Config;
 using log4net.Core;
 using log4net.Layout;
 using log4net.Repository;
 using log4net.Tests.Appender;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Layout
 {
   /// <summary>
   /// Tests for <see cref="XmlLayoutSchemaLog4J"/>
   /// </summary>
-  [TestFixture]
   public class XmlLayoutSchemaLog4JTest
   {
     /// <summary>
     /// Tests a regression from 3.0.0 (log4j:data instead of log4j:throwable)
     /// </summary>
-    [Test]
+    [Fact]
     public void LogExceptionTest()
     {
       StringAppender stringAppender = new() { Layout = new XmlLayoutSchemaLog4J() };
@@ -49,7 +50,7 @@ namespace log4net.Tests.Layout
       ThrowAndLog(42);
 
       string logEventXml = stringAppender.GetString();
-      Assert.That(logEventXml, Does.Contain("log4j:throwable"));
+      Assert.Contains("log4j:throwable", logEventXml, StringComparison.Ordinal);
       
       void ThrowAndLog(int foo)
       {
@@ -67,7 +68,7 @@ namespace log4net.Tests.Layout
     /// <summary>
     /// Tests the serialization of invalid characters in the Properties dictionary
     /// </summary>
-    [Test]
+    [Fact]
     public void InvalidCharacterTest()
     {
       StringAppender stringAppender = new() { Layout = new XmlLayoutSchemaLog4J() };
@@ -79,15 +80,15 @@ namespace log4net.Tests.Layout
       Log();
 
       string logEventXml = stringAppender.GetString();
-      Assert.That(logEventXml, Does.Contain("us?er"));
-      Assert.That(logEventXml, Does.Contain("A?B"));
-      Assert.That(logEventXml, Does.Contain("Log?ger"));
-      Assert.That(logEventXml, Does.Contain("Thread?Name"));
-      Assert.That(logEventXml, Does.Contain("Do?main"));
-      Assert.That(logEventXml, Does.Contain("Ident?ity"));
-      Assert.That(logEventXml, Does.Contain("User?Name"));
-      Assert.That(logEventXml, Does.Contain("Mess?age"));
-      Assert.That(logEventXml, Does.Contain("oh?my"));
+      Assert.Contains("us?er", logEventXml, StringComparison.Ordinal);
+      Assert.Contains("A?B", logEventXml, StringComparison.Ordinal);
+      Assert.Contains("Log?ger", logEventXml, StringComparison.Ordinal);
+      Assert.Contains("Thread?Name", logEventXml, StringComparison.Ordinal);
+      Assert.Contains("Do?main", logEventXml, StringComparison.Ordinal);
+      Assert.Contains("Ident?ity", logEventXml, StringComparison.Ordinal);
+      Assert.Contains("User?Name", logEventXml, StringComparison.Ordinal);
+      Assert.Contains("Mess?age", logEventXml, StringComparison.Ordinal);
+      Assert.Contains("oh?my", logEventXml, StringComparison.Ordinal);
 
       void Log()
       {
@@ -117,9 +118,10 @@ namespace log4net.Tests.Layout
     /// <summary>
     /// Message, NDC and throwable keep their CR LF line ends as character references.
     /// </summary>
-    [TestCase("NDC")]
-    [TestCase("message")]
-    [TestCase("throwable")]
+    [Theory]
+    [InlineData("NDC")]
+    [InlineData("message")]
+    [InlineData("throwable")]
     public void LineEndsInElementTextReadBackExactly(string element)
     {
       StringAppender stringAppender = new() { Layout = new XmlLayoutSchemaLog4J() };
@@ -140,14 +142,14 @@ namespace log4net.Tests.Layout
       log.Logger.Log(new(null, repository, data));
 
       string record = stringAppender.GetString();
-      Assert.That(XmlRecords.RawContent(record, element), Is.EqualTo("a&#xD;&#xA;b"));
-      Assert.That(XmlRecords.ElementText(record, element), Is.EqualTo("a\r\nb"));
+      Assert.Equal("a&#xD;&#xA;b", XmlRecords.RawContent(record, element));
+      Assert.Equal("a\r\nb", XmlRecords.ElementText(record, element));
     }
 
     /// <summary>
     /// A tab in a property name, a property value and the identity reads back as a tab.
     /// </summary>
-    [Test]
+    [Fact]
     public void ATabInAnAttributeReadsBackExactly()
     {
       StringAppender stringAppender = new() { Layout = new XmlLayoutSchemaLog4J() };
@@ -168,17 +170,18 @@ namespace log4net.Tests.Layout
       log.Logger.Log(new(null, repository, data));
 
       string record = stringAppender.GetString();
-      Assert.That(record, Contains.Substring("name=\"alice&#x9;admin\" value=\"alice&#x9;admin\"").Using(StringComparison.Ordinal));
-      Assert.That(record, Contains.Substring("name=\"log4net:Identity\" value=\"alice&#x9;admin\"").Using(StringComparison.Ordinal));
-      Assert.That(XmlRecords.AttributeValues(record, "name"), Has.Member("alice\tadmin"));
-      Assert.That(XmlRecords.AttributeValues(record, "value"), Has.Exactly(2).EqualTo("alice\tadmin"));
+      Assert.Contains("name=\"alice&#x9;admin\" value=\"alice&#x9;admin\"", record, StringComparison.Ordinal);
+      Assert.Contains("name=\"log4net:Identity\" value=\"alice&#x9;admin\"", record, StringComparison.Ordinal);
+      Assert.Contains("alice\tadmin", XmlRecords.AttributeValues(record, "name"));
+      Assert.Equal(2, XmlRecords.AttributeValues(record, "value").Count(value => value == "alice\tadmin"));
     }
 
     /// <summary>
     /// Formatting leaves the event's properties as they were: the event is shared with other appenders.
     /// </summary>
-    [TestCase(true, TestName = "FixedEvent")]
-    [TestCase(false, TestName = "UnfixedEvent")]
+    [Theory]
+    [InlineData(true)] // FixedEvent
+    [InlineData(false)] // UnfixedEvent
     public void FormattingLeavesTheEventsPropertiesAlone(bool isFixed)
     {
       ILoggerRepository repository = LogManager.CreateRepository(Guid.NewGuid().ToString());
@@ -190,14 +193,14 @@ namespace log4net.Tests.Layout
 
       new XmlLayoutSchemaLog4J().Format(writer, loggingEvent);
 
-      Assert.That(loggingEvent.GetProperties().GetKeys(), Is.EquivalentTo(keys));
-      Assert.That(loggingEvent.LookupProperty("log4japp"), Is.Null);
+      Assert.Equivalent(keys, loggingEvent.GetProperties().GetKeys(), strict: true);
+      Assert.Null(loggingEvent.LookupProperty("log4japp"));
     }
 
     /// <summary>
     /// The translated properties still reach the output.
     /// </summary>
-    [Test]
+    [Fact]
     public void TheTranslatedPropertiesAreWritten()
     {
       ILoggerRepository repository = LogManager.CreateRepository(Guid.NewGuid().ToString());
@@ -206,16 +209,16 @@ namespace log4net.Tests.Layout
       new XmlLayoutSchemaLog4J().Format(writer, new(null, repository, CreateData()));
 
       string record = writer.ToString();
-      Assert.That(record, Does.Contain("name=\"log4jmachinename\" value=\"host\""));
-      Assert.That(record, Does.Contain("name=\"log4japp\" value=\"domain\""));
-      Assert.That(record, Does.Contain("name=\"log4net:Identity\" value=\"alice\""));
-      Assert.That(record, Does.Contain("name=\"log4net:UserName\" value=\"bob\""));
+      Assert.Contains("name=\"log4jmachinename\" value=\"host\"", record, StringComparison.Ordinal);
+      Assert.Contains("name=\"log4japp\" value=\"domain\"", record, StringComparison.Ordinal);
+      Assert.Contains("name=\"log4net:Identity\" value=\"alice\"", record, StringComparison.Ordinal);
+      Assert.Contains("name=\"log4net:UserName\" value=\"bob\"", record, StringComparison.Ordinal);
     }
 
     /// <summary>
     /// A property the event already has wins over the translated value.
     /// </summary>
-    [Test]
+    [Fact]
     public void AnExistingPropertyWins()
     {
       ILoggerRepository repository = LogManager.CreateRepository(Guid.NewGuid().ToString());
@@ -225,13 +228,15 @@ namespace log4net.Tests.Layout
 
       new XmlLayoutSchemaLog4J().Format(writer, new(null, repository, data));
 
-      Assert.That(XmlRecords.AttributeValues(writer.ToString(), "value"), Has.Member("mine").And.No.Member("domain"));
+      IEnumerable<string> values = XmlRecords.AttributeValues(writer.ToString(), "value");
+      Assert.Contains("mine", values);
+      Assert.DoesNotContain("domain", values);
     }
 
     /// <summary>
     /// An empty identity is not translated.
     /// </summary>
-    [Test]
+    [Fact]
     public void AnEmptyValueIsNotTranslated()
     {
       ILoggerRepository repository = LogManager.CreateRepository(Guid.NewGuid().ToString());
@@ -241,7 +246,7 @@ namespace log4net.Tests.Layout
 
       new XmlLayoutSchemaLog4J().Format(writer, new(null, repository, data));
 
-      Assert.That(XmlRecords.AttributeValues(writer.ToString(), "name"), Has.No.Member(LoggingEvent.IdentityProperty));
+      Assert.DoesNotContain(LoggingEvent.IdentityProperty, XmlRecords.AttributeValues(writer.ToString(), "name"));
     }
 
     private static LoggingEventData CreateData() => new()

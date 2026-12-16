@@ -29,14 +29,13 @@ using log4net.Layout.Pattern;
 using log4net.Repository;
 using log4net.Tests.Appender;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
-[TestFixture]
 public class PatternConverterTest
 {
-  [Test]
+  [Fact]
   public void PatternLayoutConverterProperties()
   {
     XmlDocument log4NetConfig = new();
@@ -75,17 +74,17 @@ public class PatternConverterTest
 
     PropertyKeyCountPatternLayoutConverter? converter =
         PropertyKeyCountPatternLayoutConverter.MostRecentInstance;
-    Assert.That(converter, Is.Not.Null);
-    Assert.That(converter.Properties, Is.Not.Null);
-    Assert.That(converter.Properties, Has.Count.EqualTo(2));
-    Assert.That(converter.Properties["two-plus-two"], Is.EqualTo("4"));
+    Assert.NotNull(converter);
+    Assert.NotNull(converter.Properties);
+    Assert.Equal(2, converter.Properties.Count);
+    Assert.Equal("4", converter.Properties["two-plus-two"]);
 
     StringAppender appender =
         (StringAppender)LogManager.GetRepository(rep.Name).GetAppenders()[0];
-    Assert.That(appender.GetString(), Is.EqualTo("2"));
+    Assert.Equal("2", appender.GetString());
   }
 
-  [Test]
+  [Fact]
   public void PatternConverterProperties()
   {
     XmlDocument log4NetConfig = new();
@@ -125,15 +124,15 @@ public class PatternConverterTest
 
     PropertyKeyCountPatternConverter? converter =
         PropertyKeyCountPatternConverter.MostRecentInstance;
-    Assert.That(converter, Is.Not.Null);
-    Assert.That(converter.Properties, Is.Not.Null);
-    Assert.That(converter.Properties, Has.Count.EqualTo(2));
-    Assert.That(converter.Properties["two-plus-two"], Is.EqualTo("4"));
+    Assert.NotNull(converter);
+    Assert.NotNull(converter.Properties);
+    Assert.Equal(2, converter.Properties.Count);
+    Assert.Equal("4", converter.Properties["two-plus-two"]);
 
     PatternStringAppender appender =
         (PatternStringAppender)LogManager.GetRepository(rep.Name).GetAppenders()[0];
-    Assert.That(appender.Setting, Is.Not.Null);
-    Assert.That(appender.Setting.Format(), Is.EqualTo("2"));
+    Assert.NotNull(appender.Setting);
+    Assert.Equal("2", appender.Setting.Format());
   }
 }
 

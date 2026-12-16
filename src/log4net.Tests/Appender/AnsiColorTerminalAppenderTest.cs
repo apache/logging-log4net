@@ -25,7 +25,7 @@ using log4net.Core;
 using log4net.Tests.Appender.Internal;
 using log4net.Layout;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
@@ -33,26 +33,23 @@ namespace log4net.Tests.Appender;
 /// Tests for <see cref="AnsiColorTerminalAppender"/>, which places the terminal reset codes
 /// before any trailing line break so the colour ends with the text.
 /// </summary>
-[TestFixture]
-[NonParallelizable]
 public class AnsiColorTerminalAppenderTest
 {
   /// <summary>Matches the appender's private PostEventCodes.</summary>
   private const string Reset = "\x1b[0m";
 
   /// <summary>The reset codes belong before the line break, whichever one it is.</summary>
-  // Explicit names: two arguments where one holds an escape character make the whole fixture
-  // invisible to "dotnet test --filter", reproduced with [TestCase("one", "\x1b[0m")].
-  [TestCase("", Reset, TestName = "AnEmptyRender")]
-  [TestCase("x", "x" + Reset, TestName = "ASingleCharacter")]
-  [TestCase("\n", Reset + "\n", TestName = "NothingButALineFeed")]
-  [TestCase("text", "text" + Reset, TestName = "NoTrailingLineBreak")]
-  [TestCase("\r", Reset + "\r", TestName = "NothingButACarriageReturn")]
-  [TestCase("text\n", "text" + Reset + "\n", TestName = "TrailingLineFeed")]
-  [TestCase("text\r", "text" + Reset + "\r", TestName = "TrailingCarriageReturn")]
-  [TestCase("text\r\n", "text" + Reset + "\r\n", TestName = "TrailingCarriageReturnLineFeed")]
-  [TestCase("text\n\r", "text" + Reset + "\n\r", TestName = "TrailingLineFeedCarriageReturn")]
-  [TestCase("text\n\n", "text\n" + Reset + "\n", TestName = "TrailingDoubledLineFeedCountsAsOne")]
+  [Theory]
+  [InlineData("", Reset)] // AnEmptyRender
+  [InlineData("x", "x" + Reset)] // ASingleCharacter
+  [InlineData("\n", Reset + "\n")] // NothingButALineFeed
+  [InlineData("text", "text" + Reset)] // NoTrailingLineBreak
+  [InlineData("\r", Reset + "\r")] // NothingButACarriageReturn
+  [InlineData("text\n", "text" + Reset + "\n")] // TrailingLineFeed
+  [InlineData("text\r", "text" + Reset + "\r")] // TrailingCarriageReturn
+  [InlineData("text\r\n", "text" + Reset + "\r\n")] // TrailingCarriageReturnLineFeed
+  [InlineData("text\n\r", "text" + Reset + "\n\r")] // TrailingLineFeedCarriageReturn
+  [InlineData("text\n\n", "text\n" + Reset + "\n")] // TrailingDoubledLineFeedCountsAsOne
   public void TheResetCodesGoBeforeATrailingLineBreak(string message, string expected)
   {
     RecordingErrorHandler errorHandler = new();
@@ -83,8 +80,9 @@ public class AnsiColorTerminalAppenderTest
       Console.SetOut(previous);
     }
 
-    Assert.That(errorHandler.Messages, Is.Empty, "the event must not be dropped");
-    Assert.That(captured.ToString(), Is.EqualTo(expected));
+    // the event must not be dropped
+    Assert.Empty(errorHandler.Messages);
+    Assert.Equal(expected, captured.ToString());
   }
 
 }

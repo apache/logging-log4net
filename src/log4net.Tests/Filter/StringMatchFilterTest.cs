@@ -29,14 +29,13 @@ using log4net.Filter;
 using log4net.Repository;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Filter;
 
 /// <summary>
 /// Tests for <see cref="StringMatchFilter"/>
 /// </summary>
-[TestFixture]
 public class StringMatchFilterTest
 {
   /// <summary>
@@ -51,7 +50,7 @@ public class StringMatchFilterTest
   /// The match runs while the appender lock is held, so one that backtracks has to be abandoned
   /// rather than holding the thread. The event is then left to the rest of the filter chain.
   /// </summary>
-  [Test]
+  [Fact]
   public void AMatchThatBacktracksIsAbandoned()
   {
     StringMatchFilter filter = new() { RegexToMatch = CatastrophicPattern, MatchTimeoutMillis = 50 };
@@ -62,16 +61,15 @@ public class StringMatchFilterTest
     LogLog.ExecuteWithoutEmittingInternalMessages(() => decision = filter.Decide(CreateEvent(CraftedMessage)));
     stopwatch.Stop();
 
-    Assert.That(decision, Is.EqualTo(FilterDecision.Neutral));
-    Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(30)));
+    Assert.Equal(FilterDecision.Neutral, decision);
+    Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30));
   }
 
   /// <summary>
   /// Abandoning the match must not be silent, but it must also not report once per event: the
   /// condition repeats for every event that reaches the filter.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AnAbandonedMatchIsReportedOnce()
   {
     StringMatchFilter filter = new() { RegexToMatch = CatastrophicPattern, MatchTimeoutMillis = 50 };
@@ -86,48 +84,47 @@ public class StringMatchFilterTest
       filter.Decide(CreateEvent(CraftedMessage));
     });
 
-    Assert.That(
-      messages.ConvertAll(m => m.Message).FindAll(m => m.IndexOf("was abandoned", StringComparison.Ordinal) >= 0),
-      Has.Count.EqualTo(1));
+    Assert.Single(messages.ConvertAll(m => m.Message).FindAll(m => m.IndexOf("was abandoned", StringComparison.Ordinal) >= 0));
   }
 
   /// <summary>
   /// A pattern that does not backtrack has to keep working, with the decision unchanged.
   /// </summary>
-  [Test]
+  [Fact]
   public void AMatchingPatternStillDecides()
   {
     StringMatchFilter filter = new() { RegexToMatch = "cat", AcceptOnMatch = true };
     filter.ActivateOptions();
 
-    Assert.That(filter.Decide(CreateEvent("the cat sat")), Is.EqualTo(FilterDecision.Accept));
-    Assert.That(filter.Decide(CreateEvent("the dog sat")), Is.EqualTo(FilterDecision.Neutral));
+    Assert.Equal(FilterDecision.Accept, filter.Decide(CreateEvent("the cat sat")));
+    Assert.Equal(FilterDecision.Neutral, filter.Decide(CreateEvent("the dog sat")));
   }
 
   /// <summary>
   /// The deadline bounds how long one crafted event holds the appender lock, so it has to be
   /// finite by default and short enough to matter.
   /// </summary>
-  [Test]
+  [Fact]
   public void MatchTimeoutMillisDefaultsToAFiniteValue()
-    => Assert.That(new StringMatchFilter().MatchTimeoutMillis, Is.EqualTo(50));
+    => Assert.Equal(50, new StringMatchFilter().MatchTimeoutMillis);
 
   /// <summary>
   /// An abandoned match leaves the chain to decide unless the operator says otherwise, so the
   /// default has to stay Neutral.
   /// </summary>
-  [Test]
+  [Fact]
   public void TimeoutDecisionDefaultsToNeutral()
-    => Assert.That(new StringMatchFilter().TimeoutDecision, Is.EqualTo(FilterDecision.Neutral));
+    => Assert.Equal(FilterDecision.Neutral, new StringMatchFilter().TimeoutDecision);
 
   /// <summary>
   /// The content decides whether the deadline is reached, so an allowlist that treats an abandoned
   /// match as a non-match lets content suppress its own record. TimeoutDecision is how such a
   /// chain fails towards logging instead.
   /// </summary>
-  [TestCase(FilterDecision.Deny, TestName = "AnAbandonedMatchIsDecidedByTimeoutDecisionDeny")]
-  [TestCase(FilterDecision.Accept, TestName = "AnAbandonedMatchIsDecidedByTimeoutDecisionAccept")]
-  [TestCase(FilterDecision.Neutral, TestName = "AnAbandonedMatchIsDecidedByTimeoutDecisionNeutral")]
+  [Theory]
+  [InlineData(FilterDecision.Deny)] // AnAbandonedMatchIsDecidedByTimeoutDecisionDeny
+  [InlineData(FilterDecision.Accept)] // AnAbandonedMatchIsDecidedByTimeoutDecisionAccept
+  [InlineData(FilterDecision.Neutral)] // AnAbandonedMatchIsDecidedByTimeoutDecisionNeutral
   public void AnAbandonedMatchIsDecidedByTimeoutDecision(FilterDecision timeoutDecision)
   {
     StringMatchFilter filter = new()
@@ -141,64 +138,64 @@ public class StringMatchFilterTest
     FilterDecision decision = FilterDecision.Accept;
     LogLog.ExecuteWithoutEmittingInternalMessages(() => decision = filter.Decide(CreateEvent(CraftedMessage)));
 
-    Assert.That(decision, Is.EqualTo(timeoutDecision));
+    Assert.Equal(timeoutDecision, decision);
   }
 
   /// <summary>
   /// A linguistic search skips ignorable characters, so content could otherwise force a substring
   /// match that no ordinal reader of the same log would make.
   /// </summary>
-  [TestCase("\0", TestName = "ANulDoesNotForceASubstringMatch")]
-  [TestCase("­", TestName = "ASoftHyphenDoesNotForceASubstringMatch")]
-  [TestCase("​", TestName = "AZeroWidthSpaceDoesNotForceASubstringMatch")]
+  [Theory]
+  [InlineData("\0")] // ANulDoesNotForceASubstringMatch
+  [InlineData("­")] // ASoftHyphenDoesNotForceASubstringMatch
+  [InlineData("​")] // AZeroWidthSpaceDoesNotForceASubstringMatch
   public void AnIgnorableCharacterDoesNotForceASubstringMatch(string ignorable)
   {
     StringMatchFilter filter = new() { StringToMatch = "password", AcceptOnMatch = true };
     filter.ActivateOptions();
 
-    Assert.That(filter.Decide(CreateEvent($"pass{ignorable}word")), Is.EqualTo(FilterDecision.Neutral));
+    Assert.Equal(FilterDecision.Neutral, filter.Decide(CreateEvent($"pass{ignorable}word")));
   }
 
   /// <summary>
   /// The ordinal comparison must not break the match it exists to protect.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnExactSubstringStillMatches()
   {
     StringMatchFilter filter = new() { StringToMatch = "password", AcceptOnMatch = true };
     filter.ActivateOptions();
 
-    Assert.That(filter.Decide(CreateEvent("a password here")), Is.EqualTo(FilterDecision.Accept));
-    Assert.That(filter.Decide(CreateEvent("nothing here")), Is.EqualTo(FilterDecision.Neutral));
+    Assert.Equal(FilterDecision.Accept, filter.Decide(CreateEvent("a password here")));
+    Assert.Equal(FilterDecision.Neutral, filter.Decide(CreateEvent("nothing here")));
   }
 
   /// <summary>
   /// 0 is the documented opt-out that restores unbounded matching; a negative deadline has no
   /// meaning and is rejected rather than being reinterpreted.
   /// </summary>
-  [Test]
+  [Fact]
   public void MatchTimeoutMillisRejectsNegativeValuesButAllowsZero()
   {
     StringMatchFilter filter = new();
 
-    Assert.That(() => filter.MatchTimeoutMillis = -1, Throws.TypeOf<ArgumentOutOfRangeException>());
+    Assert.Throws<ArgumentOutOfRangeException>(() => filter.MatchTimeoutMillis = -1);
 
     filter.MatchTimeoutMillis = 0;
-    Assert.That(filter.MatchTimeoutMillis, Is.EqualTo(0));
+    Assert.Equal(0, filter.MatchTimeoutMillis);
   }
 
   /// <summary>
   /// A decision outside the enum would leave the appender's filter loop without a way forward.
   /// </summary>
-  [Test]
+  [Fact]
   public void TimeoutDecisionRejectsAnUndefinedValue()
-    => Assert.That(() => new StringMatchFilter().TimeoutDecision = (FilterDecision)5,
-      Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => new StringMatchFilter().TimeoutDecision = (FilterDecision)5);
 
   /// <summary>
   /// From configuration an undefined decision is reported and the default kept.
   /// </summary>
-  [Test]
+  [Fact]
   public void TimeoutDecisionFromConfigurationKeepsNeutralForAnUndefinedValue()
   {
     XmlDocument config = new();
@@ -225,18 +222,19 @@ public class StringMatchFilterTest
     }
 
     StringMatchFilter filter = (StringMatchFilter)((AppenderSkeleton)repository.GetAppenders()[0]).FilterHead!;
-    Assert.That(filter.TimeoutDecision, Is.EqualTo(FilterDecision.Neutral));
-    Assert.That(internalLog.Exists(entry => entry.Message.IndexOf("timeoutDecision", StringComparison.OrdinalIgnoreCase) >= 0), Is.True);
+    Assert.Equal(FilterDecision.Neutral, filter.TimeoutDecision);
+    Assert.True(internalLog.Exists(entry => entry.Message.IndexOf("timeoutDecision", StringComparison.OrdinalIgnoreCase) >= 0));
   }
 
   /// <summary>
   /// The three defined decisions are accepted.
   /// </summary>
-  [TestCase(FilterDecision.Deny)]
-  [TestCase(FilterDecision.Accept)]
-  [TestCase(FilterDecision.Neutral)]
+  [Theory]
+  [InlineData(FilterDecision.Deny)]
+  [InlineData(FilterDecision.Accept)]
+  [InlineData(FilterDecision.Neutral)]
   public void TimeoutDecisionAcceptsTheDefinedValues(FilterDecision decision)
-    => Assert.That(new StringMatchFilter { TimeoutDecision = decision }.TimeoutDecision, Is.EqualTo(decision));
+    => Assert.Equal(decision, new StringMatchFilter { TimeoutDecision = decision }.TimeoutDecision);
 
   private static LoggingEvent CreateEvent(string message)
     => new(new LoggingEventData { Level = Level.Info, Message = message, LoggerName = "TestLogger" });

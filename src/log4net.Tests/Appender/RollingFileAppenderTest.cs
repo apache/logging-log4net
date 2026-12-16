@@ -30,7 +30,7 @@ using log4net.Core;
 using log4net.Layout;
 using log4net.Repository.Hierarchy;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 using System.Globalization;
 using System.Linq;
 using ILogger = log4net.Core.ILogger;
@@ -40,10 +40,9 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// Used for internal unit testing the <see cref="RollingFileAppender"/> class.
 /// </summary>
-[TestFixture]
-public class RollingFileAppenderTest
+public sealed class RollingFileAppenderTest : IDisposable
 {
-  protected string FileName = "test_41d3d834_4320f4da.log";
+  private const string FileName = "test_41d3d834_4320f4da.log";
 
   private const string TestMessage98Chars =
     "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567";
@@ -100,7 +99,7 @@ public class RollingFileAppenderTest
   /// with all appenders, and deletes any test files used
   /// for logging.
   /// </summary>
-  private void ResetAndDeleteTestFiles()
+  private static void ResetAndDeleteTestFiles()
   {
     // Regular users should not use the clear method lightly!
     LogManager.GetRepository().ResetConfiguration();
@@ -114,8 +113,7 @@ public class RollingFileAppenderTest
   /// Any initialization that happens before each test can
   /// go here
   /// </summary>
-  [SetUp]
-  public void SetUp()
+  public RollingFileAppenderTest()
   {
     ResetAndDeleteTestFiles();
     InitializeVariables();
@@ -131,8 +129,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Any steps that happen after each test go here
   /// </summary>
-  [TearDown]
-  public void TearDown()
+  public void Dispose()
   {
     ResetAndDeleteTestFiles();
 
@@ -145,17 +142,17 @@ public class RollingFileAppenderTest
   /// Finds the number of files that match the base file name,
   /// and matches the result against an expected count
   /// </summary>
-  private void VerifyFileCount(int expectedCount, bool preserveLogFileNameExtension = false)
+  private static void VerifyFileCount(int expectedCount, bool preserveLogFileNameExtension = false)
   {
     List<string> files = GetExistingFiles(FileName, preserveLogFileNameExtension);
-    Assert.That(files, Is.Not.Null);
-    Assert.That(files, Has.Count.EqualTo(expectedCount));
+    Assert.NotNull(files);
+    Assert.Equal(expectedCount, files.Count);
   }
 
   /// <summary>
   /// Creates a file with the given number, and the shared base file name
   /// </summary>
-  private void CreateFile(int fileNumber)
+  private static void CreateFile(int fileNumber)
   {
     FileInfo fileInfo = new(MakeFileName(FileName, fileNumber));
 
@@ -183,7 +180,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Verifies that the code correctly loads all filenames
   /// </summary>
-  [Test]
+  [Fact]
   public void TestGetExistingFiles()
   {
     VerifyFileCount(0);
@@ -193,7 +190,7 @@ public class RollingFileAppenderTest
     VerifyFileCount(2);
   }
 
-  [Test]
+  [Fact]
   public void RollingCombinedWithPreserveExtension()
   {
     _root = ((Repository.Hierarchy.Hierarchy)LogManager.GetRepository()).Root;
@@ -235,14 +232,14 @@ public class RollingFileAppenderTest
       _root.Log(Level.Debug, s.ToString(), null);
     }
 
-    Assert.That(roller.AppendToFile, Is.True, "an ordinary roll replaced the configured value");
+    Assert.True(roller.AppendToFile, "an ordinary roll replaced the configured value");
     VerifyFileCount(2, true);
   }
 
   /// <summary>
   /// Removes all test files that exist
   /// </summary>
-  private void DeleteTestFiles()
+  private static void DeleteTestFiles()
   {
     List<string> files = GetExistingFiles(FileName);
     files.AddRange(GetExistingFiles(FileName, true));
@@ -341,8 +338,9 @@ public class RollingFileAppenderTest
   private static void VerifyExistenceAndRemoveFromList(List<string> existing,
     string fileName, FileInfo file, RollFileEntry entry)
   {
-    Assert.That(existing, Does.Contain(fileName), $"filename {fileName} not found in test directory");
-    Assert.That(file.Length, Is.EqualTo(entry.FileLength), "file length mismatch");
+    Assert.True(existing.Contains(fileName), $"filename {fileName} not found in test directory");
+    // file length mismatch
+    Assert.Equal(entry.FileLength, file.Length);
     // Remove this file from the list
     existing.Remove(fileName);
   }
@@ -360,12 +358,12 @@ public class RollingFileAppenderTest
     foreach (RollFileEntry rollFile in fileEntries)
     {
       string fileName = rollFile.FileName;
-      Assert.That(fileName, Is.Not.Null);
+      Assert.NotNull(fileName);
       FileInfo file = new(fileName);
 
       if (rollFile.FileLength > 0)
       {
-        Assert.That(file.Exists, $"file {fileName} does not exist");
+        Assert.True(file.Exists, $"file {fileName} does not exist");
         VerifyExistenceAndRemoveFromList(existingFiles, fileName, file, rollFile);
       }
       else
@@ -382,7 +380,7 @@ public class RollingFileAppenderTest
 
     // This check ensures no extra files matching the wildcard pattern exist.
     // We only want the files we expect, and no others
-    Assert.That(existingFiles, Is.Empty);
+    Assert.Empty(existingFiles);
   }
 
   /// <summary>
@@ -411,11 +409,11 @@ public class RollingFileAppenderTest
   /// </summary>
   private void LogMessage(string messageToLog)
   {
-    Assert.That(_caRoot, Is.Not.Null);
-    Assert.That(_messagesLogged++, Is.EqualTo(_caRoot.Counter));
-    Assert.That(_root, Is.Not.Null);
+    Assert.NotNull(_caRoot);
+    Assert.Equal(_caRoot.Counter, _messagesLogged++);
+    Assert.NotNull(_root);
     _root.Log(Level.Debug, messageToLog, null);
-    Assert.That(_messagesLogged, Is.EqualTo(_caRoot.Counter));
+    Assert.Equal(_caRoot.Counter, _messagesLogged);
   }
 
   /// <summary>
@@ -471,7 +469,7 @@ public class RollingFileAppenderTest
   /// Current file name is always the base file name when counting. Dates will need a different approach.
   /// </summary>
   /// <returns></returns>
-  private string GetCurrentFile() => FileName;
+  private static string GetCurrentFile() => FileName;
 
   /// <summary>
   /// Turns a group of file names into an array of file entries that include the name
@@ -606,7 +604,7 @@ public class RollingFileAppenderTest
   /// <param name="rollingStats"></param>
   /// <param name="currentNext"></param>
   /// <returns></returns>
-  private RollFileEntry MoveNextEntry(RollingStats rollingStats, RollFileEntry currentNext)
+  private static RollFileEntry MoveNextEntry(RollingStats rollingStats, RollFileEntry currentNext)
   {
     rollingStats.MessagesThisFile++;
     if (rollingStats.MessagesThisFile >= rollingStats.MessagesPerFile)
@@ -662,7 +660,7 @@ public class RollingFileAppenderTest
   /// <param name="messagesToLog">How many times the test message will be repeatedly logged</param>
   /// <param name="evaluator">Function that can turn a number into a filename</param>
   /// <returns></returns>
-  private RollConditions[] MakeTestEntries(
+  private static RollConditions[] MakeTestEntries(
     string testMessage,
     string backupInfo,
     int messagesToLog,
@@ -730,7 +728,7 @@ public class RollingFileAppenderTest
   /// Newest = N, Oldest = N-K, where K is the number of backups to allow
   /// and N is the number of times rolling has occurred.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestRollingCountUpFixedBackups()
   {
     //
@@ -759,7 +757,7 @@ public class RollingFileAppenderTest
   /// Newest = N, Oldest = 1, where N is the number of times rolling has 
   /// occurred.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestRollingCountUpInfiniteBackups()
   {
     //
@@ -792,7 +790,7 @@ public class RollingFileAppenderTest
   /// Only the current file should be present, wrapping to 0 bytes once the
   /// previous file fills up.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestRollingCountUpZeroBackups()
   {
     //
@@ -826,7 +824,7 @@ public class RollingFileAppenderTest
   /// count direction set to down, so that older files have higher counts.
   /// Newest = 1, Oldest = N, where N is the number of backups to allow
   /// </summary>
-  [Test]
+  [Fact]
   public void TestRollingCountDownFixedBackups()
   {
     //
@@ -855,7 +853,7 @@ public class RollingFileAppenderTest
   /// Newest = 1, Oldest = N, where N is the number of times rolling has
   /// occurred
   /// </summary>
-  [Test]
+  [Fact]
   public void TestRollingCountDownInfiniteBackups()
   {
     //
@@ -888,7 +886,7 @@ public class RollingFileAppenderTest
   /// Only the current file should be present, wrapping to 0 bytes once the
   /// previous file fills up.
   /// </summary>
-  [Test]
+  [Fact]
   public void TestRollingCountDownZeroBackups()
   {
     //
@@ -925,7 +923,7 @@ public class RollingFileAppenderTest
     _root.Level = Level.Debug;
     _caRoot = new CountingAppender();
     _root.AddAppender(_caRoot);
-    Assert.That(_caRoot.Counter, Is.EqualTo(0));
+    Assert.Equal(0, _caRoot.Counter);
 
     //
     // Set the root appender with a RollingFileAppender
@@ -953,7 +951,7 @@ public class RollingFileAppenderTest
   /// Tests that the current backup index is 0 when no
   /// existing files are seen
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeRollBackups1()
   {
     const string baseFile = "LogFile.log";
@@ -984,7 +982,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Verifies that count goes to the highest when counting up
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountUpFixed()
   {
     List<string> files = MakeTestDataFromString("3,4,5");
@@ -995,7 +993,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Verifies that count goes to the highest when counting up
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountUpFixed2()
   {
     List<string> files = MakeTestDataFromString("0,3");
@@ -1007,7 +1005,7 @@ public class RollingFileAppenderTest
   /// Verifies that count stays at 0 for the zero backups case
   /// when counting up
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountUpZeroBackups()
   {
     List<string> files = MakeTestDataFromString("0,3");
@@ -1019,7 +1017,7 @@ public class RollingFileAppenderTest
   /// Verifies that count stays at 0 for the zero backups case
   /// when counting down
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownZeroBackups()
   {
     List<string> files = MakeTestDataFromString("0,3");
@@ -1031,7 +1029,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Verifies that count goes to the highest when counting up
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownFixed()
   {
     List<string> files = MakeTestDataFromString("4,5,6");
@@ -1041,7 +1039,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Verifies that count goes to the highest when counting up
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownFixed2()
   {
     List<string> files = MakeTestDataFromString("1,5,6");
@@ -1051,7 +1049,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Verifies that count goes to the highest when counting up
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownFixed3()
   {
     List<string> files = MakeTestDataFromString("2,5,6");
@@ -1061,7 +1059,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Verifies that count goes to the highest when counting up
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownFixed4()
   {
     List<string> files = MakeTestDataFromString("3,5,6");
@@ -1071,7 +1069,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Verifies that count goes to the highest when counting up
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownFixed5()
   {
     List<string> files = MakeTestDataFromString("1,2,3");
@@ -1081,7 +1079,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Verifies that count goes to the highest when counting up
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownFixed6()
   {
     List<string> files = MakeTestDataFromString("1,2");
@@ -1091,7 +1089,7 @@ public class RollingFileAppenderTest
   /// <summary>
   /// Verifies that count goes to the highest when counting up
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownFixed7()
   {
     List<string> files = MakeTestDataFromString("2,3");
@@ -1102,7 +1100,7 @@ public class RollingFileAppenderTest
     RollingFileAppender rfa, int expectedValue)
   {
     rfa.InitializeRollBackups(baseFile, files);
-    Assert.That(rfa.CurrentSizeRollBackups, Is.EqualTo(expectedValue));
+    Assert.Equal(expectedValue, rfa.CurrentSizeRollBackups);
   }
 
   /// <summary>
@@ -1146,7 +1144,7 @@ public class RollingFileAppenderTest
   /// Verifies that count goes to the highest when counting down
   /// and infinite backups are selected
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownInfinite()
   {
     List<string> files = MakeTestDataFromString("2,3");
@@ -1157,7 +1155,7 @@ public class RollingFileAppenderTest
   /// Verifies that count goes to the highest when counting down
   /// and infinite backups are selected
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownInfinite2()
   {
     List<string> files = MakeTestDataFromString("2,3,4,5,6,7,8,9,10");
@@ -1168,7 +1166,7 @@ public class RollingFileAppenderTest
   /// Verifies that count goes to the highest when counting down
   /// and infinite backups are selected
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountDownInfinite3()
   {
     List<string> files = MakeTestDataFromString("9,10,3,4,5,7,9,6,1,2,8");
@@ -1179,7 +1177,7 @@ public class RollingFileAppenderTest
   /// Verifies that count goes to the highest when counting up
   /// and infinite backups are selected
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountUpInfinite()
   {
     List<string> files = MakeTestDataFromString("2,3");
@@ -1190,7 +1188,7 @@ public class RollingFileAppenderTest
   /// Verifies that count goes to the highest when counting up
   /// and infinite backups are selected
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountUpInfinite2()
   {
     List<string> files = MakeTestDataFromString("2,3,4,5,6,7,8,9,10");
@@ -1201,7 +1199,7 @@ public class RollingFileAppenderTest
   /// Verifies that count goes to the highest when counting up
   /// and infinite backups are selected
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeCountUpInfinite3()
   {
     List<string> files = MakeTestDataFromString("9,10,3,4,5,7,9,6,1,2,8");
@@ -1271,14 +1269,15 @@ public class RollingFileAppenderTest
   private static void AssertFileEquals(string filename, string contents)
   {
     string logContent = File.ReadAllText(filename);
-    Assert.That(logContent, Is.EqualTo(contents), "Log contents is not what is expected");
+    // Log contents is not what is expected
+    Assert.Equal(contents, logContent);
     File.Delete(filename);
   }
 
   /// <summary>
   /// Verifies that logging a message actually produces output
   /// </summary>
-  [Test]
+  [Fact]
   public void TestLogOutput()
   {
     const string filename = "test_simple.log";
@@ -1290,13 +1289,14 @@ public class RollingFileAppenderTest
 
     AssertFileEquals(filename,
       "This is a message" + Environment.NewLine + "This is a message 2" + Environment.NewLine);
-    Assert.That(sh.Message, Is.EqualTo(""), "Unexpected error message");
+    // Unexpected error message
+    Assert.Equal("", sh.Message);
   }
 
   /// <summary>
   /// Verifies that attempting to log to a locked file fails gracefully
   /// </summary>
-  [Test]
+  [Fact]
   public void TestExclusiveLockFails()
   {
     const string filename = "test_exclusive_lock_fails.log";
@@ -1312,13 +1312,14 @@ public class RollingFileAppenderTest
     fs.Close();
 
     AssertFileEquals(filename, "Test");
-    Assert.That(sh.Message, Does.StartWith("Unable to acquire lock on file"), "Expecting an error message");
+    // Expecting an error message
+    Assert.StartsWith("Unable to acquire lock on file", sh.Message, StringComparison.Ordinal);
   }
 
   /// <summary>
   /// Verifies that attempting to log to a locked file recovers if the lock is released
   /// </summary>
-  [Test]
+  [Fact]
   public void TestExclusiveLockRecovers()
   {
     const string filename = "test_exclusive_lock_recovers.log";
@@ -1335,14 +1336,14 @@ public class RollingFileAppenderTest
 
     // The retry appends to what the lock holder wrote.
     AssertFileEquals(filename, "Test" + "This is a message 2" + Environment.NewLine);
-    Assert.That(sh.Message, Does.StartWith("Unable to acquire lock on file"),
-      "Expecting an error message");
+    // Expecting an error message
+    Assert.StartsWith("Unable to acquire lock on file", sh.Message, StringComparison.Ordinal);
   }
 
   /// <summary>
   /// Verifies that attempting to log to a file with ExclusiveLock really locks the file
   /// </summary>
-  [Test]
+  [Fact]
   public void TestExclusiveLockLocks()
   {
     const string filename = "test_exclusive_lock_locks.log";
@@ -1360,25 +1361,26 @@ public class RollingFileAppenderTest
     }
     catch (IOException e1)
     {
-      Assert.That(e1.Message.Substring(0, 35), Is.EqualTo("The process cannot access the file "),
-      "Unexpected exception");
+      // Unexpected exception
+      Assert.Equal("The process cannot access the file ", e1.Message.Substring(0, 35));
       locked = true;
     }
 
     log.Log(GetType(), Level.Info, "This is a message 2", null);
     DestroyLogger();
 
-    Assert.That(locked, "File was not locked");
+    Assert.True(locked, "File was not locked");
     AssertFileEquals(filename,
       "This is a message" + Environment.NewLine + "This is a message 2" + Environment.NewLine);
-    Assert.That(sh.Message, Is.EqualTo(""), "Unexpected error message");
+    // Unexpected error message
+    Assert.Equal("", sh.Message);
   }
 
 
   /// <summary>
   /// Verifies that attempting to log to a locked file fails gracefully
   /// </summary>
-  [Test]
+  [Fact]
   public void TestMinimalLockFails()
   {
     const string filename = "test_minimal_lock_fails.log";
@@ -1394,14 +1396,14 @@ public class RollingFileAppenderTest
     fs.Close();
 
     AssertFileEquals(filename, "Test");
-    Assert.That(sh.Message.Substring(0, 30), Is.EqualTo("Unable to acquire lock on file"),
-        "Expecting an error message");
+    // Expecting an error message
+    Assert.Equal("Unable to acquire lock on file", sh.Message.Substring(0, 30));
   }
 
   /// <summary>
   /// Verifies that attempting to log to a locked file recovers if the lock is released
   /// </summary>
-  [Test]
+  [Fact]
   public void TestMinimalLockRecovers()
   {
     const string filename = "test_minimal_lock_recovers.log";
@@ -1418,14 +1420,14 @@ public class RollingFileAppenderTest
 
     // The retry appends to what the lock holder wrote.
     AssertFileEquals(filename, "Test" + "This is a message 2" + Environment.NewLine);
-    Assert.That(sh.Message.Substring(0, 30), Is.EqualTo("Unable to acquire lock on file"),
-      "Expecting an error message");
+    // Expecting an error message
+    Assert.Equal("Unable to acquire lock on file", sh.Message.Substring(0, 30));
   }
 
   /// <summary>
   /// Verifies that attempting to log to a file with MinimalLock doesn't lock the file
   /// </summary>
-  [Test]
+  [Fact]
   public void TestMinimalLockUnlocks()
   {
     const string filename = "test_minimal_lock_unlocks.log";
@@ -1444,13 +1446,14 @@ public class RollingFileAppenderTest
     AssertFileEquals(filename,
       "This is a message" + Environment.NewLine + "Test" + Environment.NewLine + "This is a message 2" +
       Environment.NewLine);
-    Assert.That(sh.Message, Is.EqualTo(""), "Unexpected error message");
+    // Unexpected error message
+    Assert.Equal("", sh.Message);
   }
 
   /// <summary>
   /// Verifies that attempting to log to a locked file fails gracefully
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInterProcessLockFails()
   {
     const string filename = "test_interprocess_lock_fails.log";
@@ -1466,14 +1469,14 @@ public class RollingFileAppenderTest
     fs.Close();
 
     AssertFileEquals(filename, "Test");
-    Assert.That(sh.Message.Substring(0, 30), Is.EqualTo("Unable to acquire lock on file"),
-        "Expecting an error message");
+    // Expecting an error message
+    Assert.Equal("Unable to acquire lock on file", sh.Message.Substring(0, 30));
   }
 
   /// <summary>
   /// Verifies that attempting to log to a locked file recovers if the lock is released
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInterProcessLockRecovers()
   {
     const string filename = "test_interprocess_lock_recovers.log";
@@ -1490,14 +1493,14 @@ public class RollingFileAppenderTest
 
     // The retry appends to what the lock holder wrote.
     AssertFileEquals(filename, "Test" + "This is a message 2" + Environment.NewLine);
-    Assert.That(sh.Message.Substring(0, 30), Is.EqualTo("Unable to acquire lock on file"),
-      "Expecting an error message");
+    // Expecting an error message
+    Assert.Equal("Unable to acquire lock on file", sh.Message.Substring(0, 30));
   }
 
   /// <summary>
   /// Verifies that attempting to log to a file with InterProcessLock really locks the file
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInterProcessLockUnlocks()
   {
     const string filename = "test_interprocess_lock_unlocks.log";
@@ -1516,13 +1519,14 @@ public class RollingFileAppenderTest
     AssertFileEquals(filename,
       "This is a message" + Environment.NewLine + "Test" + Environment.NewLine + "This is a message 2" +
       Environment.NewLine);
-    Assert.That(sh.Message, Is.EqualTo(""), "Unexpected error message");
+    // Unexpected error message
+    Assert.Equal("", sh.Message);
   }
 
   /// <summary>
   /// Verifies that rolling file works
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInterProcessLockRoll()
   {
     const string filename = "test_interprocess_lock_roll.log";
@@ -1530,20 +1534,20 @@ public class RollingFileAppenderTest
     SilentErrorHandler sh = new();
     ILogger log = CreateLogger(filename, new FileAppender.InterProcessLock(), sh, 1, 2);
 
-    Assert.DoesNotThrow(() => log.Log(GetType(), Level.Info, "A", null));
-    Assert.DoesNotThrow(() => log.Log(GetType(), Level.Info, "A", null));
+    Assert.Null(Record.Exception(() => log.Log(GetType(), Level.Info, "A", null)));
+    Assert.Null(Record.Exception(() => log.Log(GetType(), Level.Info, "A", null)));
 
     DestroyLogger();
 
     AssertFileEquals(filename, "A" + Environment.NewLine);
     AssertFileEquals(filename + ".1", "A" + Environment.NewLine);
-    Assert.That(sh.Message, Is.Empty);
+    Assert.Empty(sh.Message);
   }
 
   /// <summary>
   /// Verify that the default LockModel is ExclusiveLock, to maintain backwards compatibility with previous behaviour
   /// </summary>
-  [Test]
+  [Fact]
   public void TestDefaultLockingModel()
   {
     const string filename = "test_default.log";
@@ -1552,12 +1556,13 @@ public class RollingFileAppenderTest
     ILogger log = CreateLogger(filename, null, sh);
 
     IAppender[]? appenders = log.Repository?.GetAppenders();
-    Assert.That(appenders, Is.Not.Null);
-    Assert.That(appenders!, Has.Length.EqualTo(1), "The wrong number of appenders are configured");
+    Assert.NotNull(appenders);
+    // The wrong number of appenders are configured
+    Assert.Single(appenders!);
 
     RollingFileAppender rfa = (RollingFileAppender)(appenders[0]);
-    Assert.That(rfa.LockingModel.GetType(), Is.EqualTo(typeof(FileAppender.ExclusiveLock)),
-        "The LockingModel is of an unexpected type");
+    // The LockingModel is of an unexpected type
+    Assert.Equal(typeof(FileAppender.ExclusiveLock), rfa.LockingModel.GetType());
 
     DestroyLogger();
   }
@@ -1587,7 +1592,7 @@ public class RollingFileAppenderTest
   /// 
   /// </summary>
   /// <param name="fileNumbers">Comma separated list of numbers for counted file names</param>
-  private List<string> MakeTestDataFromString(string fileNumbers)
+  private static List<string> MakeTestDataFromString(string fileNumbers)
     => MakeTestDataFromString(FileName, fileNumbers);
 
   /// <summary>
@@ -1607,14 +1612,14 @@ public class RollingFileAppenderTest
   /// Tests that the current backup index is correctly detected
   /// for a file with no extension
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeRollBackups2() => VerifyInitializeRollBackupsFromBaseFile("LogFile");
 
   /// <summary>
   /// Tests that the current backup index is correctly detected
   /// for a file with a .log extension
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeRollBackups3() => VerifyInitializeRollBackupsFromBaseFile("LogFile.log");
 
   /// <summary>
@@ -1643,16 +1648,14 @@ public class RollingFileAppenderTest
     // 1 = file.log
     // 2 = file.log.1
     // 3 = file.log.2
-    Assert.That(rfa.CurrentSizeRollBackups, backups is 0 or 1 
-      ? Is.EqualTo(0) 
-      : Is.EqualTo(Math.Min(backups - 1, maxSizeRollBackups)));
+    Assert.Equal(backups is 0 or 1 ? 0 : Math.Min(backups - 1, maxSizeRollBackups), rfa.CurrentSizeRollBackups);
   }
 
   /// <summary>
   /// Tests that the current backup index is correctly detected,
   /// and gets no bigger than the max backups setting
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeRollBackups4()
   {
     const int maxRollBackups = 5;
@@ -1672,10 +1675,11 @@ public class RollingFileAppenderTest
   /// Tests that a date roll file using a date pattern without "-" (yyyyMMdd)
   /// is not mistaken for a backup index, whatever the backup limit
   /// </summary>
-  [TestCase(5, 1)]
-  [TestCase(5, -1)]
-  [TestCase(-1, 1)]
-  [TestCase(-1, -1)]
+  [Theory]
+  [InlineData(5, 1)]
+  [InlineData(5, -1)]
+  [InlineData(-1, 1)]
+  [InlineData(-1, -1)]
   public void TestInitializeRollBackupsIgnoresDateWithoutDashes(int maxSizeRollBackups,
     int countDirection)
   {
@@ -1692,14 +1696,14 @@ public class RollingFileAppenderTest
     };
     rfa.InitializeRollBackups(baseFile, files);
 
-    Assert.That(rfa.CurrentSizeRollBackups, Is.EqualTo(2));
+    Assert.Equal(2, rfa.CurrentSizeRollBackups);
   }
 
   /// <summary>
   /// Tests that counting up continues from the highest index, even when
   /// the oldest backups were deleted and the indexes passed the backup limit
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeRollBackupsCountsUpPastLimit()
   {
     const string baseFile = "LogFile.log";
@@ -1714,14 +1718,14 @@ public class RollingFileAppenderTest
     };
     rfa.InitializeRollBackups(baseFile, files);
 
-    Assert.That(rfa.CurrentSizeRollBackups, Is.EqualTo(7));
+    Assert.Equal(7, rfa.CurrentSizeRollBackups);
   }
 
   /// <summary>
   /// Tests that backups already rolled to an earlier date are not counted
   /// as backups of the current date
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeRollBackupsIgnoresOtherDatePeriods()
   {
     const string baseFile = "LogFile.log";
@@ -1744,14 +1748,14 @@ public class RollingFileAppenderTest
     };
     rfa.InitializeRollBackups(baseFile, files);
 
-    Assert.That(rfa.CurrentSizeRollBackups, Is.EqualTo(1));
+    Assert.Equal(1, rfa.CurrentSizeRollBackups);
   }
 
   /// <summary>
   /// Tests that backups of the current date are found when the date pattern
   /// supplies the extension and the extension is preserved
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeRollBackupsDatePatternWithExtension()
   {
     const string baseFile = "log4net";
@@ -1776,15 +1780,16 @@ public class RollingFileAppenderTest
     };
     rfa.InitializeRollBackups(baseFile, files);
 
-    Assert.That(rfa.CurrentSizeRollBackups, Is.EqualTo(2));
+    Assert.Equal(2, rfa.CurrentSizeRollBackups);
   }
 
   /// <summary>
   /// Tests that the current date's file of a non-static name is not mistaken for a backup index
   /// when the date pattern has no separators
   /// </summary>
-  [TestCase("log.txt", ".yyyyMMdd", false, "log.txt.20261004", "log.txt.20261004.1")]
-  [TestCase("log", ".yyyyMMdd'.log'", true, "log.20261004.log", "log.20261004.1.log")]
+  [Theory]
+  [InlineData("log.txt", ".yyyyMMdd", false, "log.txt.20261004", "log.txt.20261004.1")]
+  [InlineData("log", ".yyyyMMdd'.log'", true, "log.20261004.log", "log.20261004.1.log")]
   public void TestInitializeRollBackupsNotStaticDateWithoutDashes(string baseFile,
     string datePattern, bool preserveExtension, string datedFile, string backupFile)
   {
@@ -1800,17 +1805,18 @@ public class RollingFileAppenderTest
     };
     rfa.InitializeRollBackups(baseFile, [datedFile, backupFile]);
 
-    Assert.That(rfa.CurrentSizeRollBackups, Is.EqualTo(1));
+    Assert.Equal(1, rfa.CurrentSizeRollBackups);
   }
 
   /// <summary>
   /// Tests that without date rolling a sibling such as log.txt.errors.3 is not counted as a backup
   /// of a non-static name
   /// </summary>
-  [TestCase(true, "log.5.txt", 5)]
-  [TestCase(false, "log.txt.5", 5)]
-  [TestCase(true, "log.errors.3.txt", 0)]
-  [TestCase(false, "log.txt.errors.3", 0)]
+  [Theory]
+  [InlineData(true, "log.5.txt", 5)]
+  [InlineData(false, "log.txt.5", 5)]
+  [InlineData(true, "log.errors.3.txt", 0)]
+  [InlineData(false, "log.txt.errors.3", 0)]
   public void TestInitializeRollBackupsSizeIgnoresPrefixSibling(bool preserveExtension,
     string file, int expected)
   {
@@ -1824,14 +1830,14 @@ public class RollingFileAppenderTest
     };
     rfa.InitializeRollBackups("log.txt", [file]);
 
-    Assert.That(rfa.CurrentSizeRollBackups, Is.EqualTo(expected));
+    Assert.Equal(expected, rfa.CurrentSizeRollBackups);
   }
 
   /// <summary>
   /// Tests that with a short date pattern the suffixes of a static file name count as backup
   /// indexes, as a date like .10 cannot be told apart from backup 10
   /// </summary>
-  [Test]
+  [Fact]
   public void TestInitializeRollBackupsShortDatePatternCountsIndexes()
   {
     const string baseFile = "log.txt";
@@ -1846,14 +1852,14 @@ public class RollingFileAppenderTest
     };
     rfa.InitializeRollBackups(baseFile, files);
 
-    Assert.That(rfa.CurrentSizeRollBackups, Is.EqualTo(10));
+    Assert.Equal(10, rfa.CurrentSizeRollBackups);
   }
 
   /// <summary>
   /// Ensures that no problems result from creating and then closing the appender
   /// when it has not also been initialized with ActivateOptions().
   /// </summary>
-  [Test]
+  [Fact]
   public void TestCreateCloseNoActivateOptions() => new RollingFileAppender().Close();
 
   //
@@ -1878,19 +1884,24 @@ public class RollingFileAppenderTest
   };
 }
 
-[TestFixture]
 public sealed class RollingFileAppenderSubClassTest : RollingFileAppender
 {
-  [Test]
+  [Fact]
   public void TestComputeCheckPeriod()
   {
-    Assert.That(ComputeCheckPeriod(".yyyy-MM-dd HH:mm"), Is.EqualTo(RollPoint.TopOfMinute), "TopOfMinute pattern");
-    Assert.That(ComputeCheckPeriod(".yyyy-MM-dd HH"), Is.EqualTo(RollPoint.TopOfHour), "TopOfHour pattern");
-    Assert.That(ComputeCheckPeriod(".yyyy-MM-dd tt"), Is.EqualTo(RollPoint.HalfDay), "HalfDay pattern");
-    Assert.That(ComputeCheckPeriod(".yyyy-MM-dd"), Is.EqualTo(RollPoint.TopOfDay), "TopOfDay pattern");
-    Assert.That(ComputeCheckPeriod(".yyyy-MM"), Is.EqualTo(RollPoint.TopOfMonth), "TopOfMonth pattern");
+    // TopOfMinute pattern
+    Assert.Equal(RollPoint.TopOfMinute, ComputeCheckPeriod(".yyyy-MM-dd HH:mm"));
+    // TopOfHour pattern
+    Assert.Equal(RollPoint.TopOfHour, ComputeCheckPeriod(".yyyy-MM-dd HH"));
+    // HalfDay pattern
+    Assert.Equal(RollPoint.HalfDay, ComputeCheckPeriod(".yyyy-MM-dd tt"));
+    // TopOfDay pattern
+    Assert.Equal(RollPoint.TopOfDay, ComputeCheckPeriod(".yyyy-MM-dd"));
+    // TopOfMonth pattern
+    Assert.Equal(RollPoint.TopOfMonth, ComputeCheckPeriod(".yyyy-MM"));
 
     // Test invalid roll point
-    Assert.That(ComputeCheckPeriod("..."), Is.EqualTo(RollPoint.InvalidRollPoint), "TopOfMonth pattern");
+    // TopOfMonth pattern
+    Assert.Equal(RollPoint.InvalidRollPoint, ComputeCheckPeriod("..."));
   }
 }

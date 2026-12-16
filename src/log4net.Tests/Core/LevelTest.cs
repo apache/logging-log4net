@@ -17,23 +17,23 @@
 //
 #endregion
 
+using System;
 using System.Runtime.CompilerServices;
 using log4net.Core;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Core;
 
 /// <summary>
 /// Used for internal unit testing the <see cref="Level"/> class.
 /// </summary>
-[TestFixture]
 public sealed class LevelTest
 {
   /// <summary>
   /// Tests the comparison between two <see cref="Level"/>s
   /// </summary>
-  [Test]
+  [Fact]
   public void LevelCompare()
   {
     Level? nullLevel = null;
@@ -49,22 +49,22 @@ public sealed class LevelTest
     [CallerArgumentExpression(nameof(left))] string leftName = "",
     [CallerArgumentExpression(nameof(right))] string rightName = "")
   {
-    Assert.That(left < right, Is.EqualTo(leftInt < rightInt), $"{leftName} < {rightName}");
-    Assert.That(left > right, Is.EqualTo(leftInt > rightInt), $"{leftName} > {rightName}");
-    Assert.That(left <= right, Is.EqualTo(leftInt <= rightInt), $"{leftName} <= {rightName}");
-    Assert.That(left >= right, Is.EqualTo(leftInt >= rightInt), $"{leftName} >= {rightName}");
-    Assert.That(left == right, Is.EqualTo(leftInt == rightInt), $"{leftName} == {rightName}");
-    Assert.That(left != right, Is.EqualTo(leftInt != rightInt), $"{leftName} != {rightName}");
-    Assert.That(left?.Equals(right), Is.EqualTo(leftInt?.Equals(rightInt)), $"{leftName}?.Equals({rightName})");
+    Assert.True((left < right) == (leftInt < rightInt), $"{leftName} < {rightName}");
+    Assert.True((left > right) == (leftInt > rightInt), $"{leftName} > {rightName}");
+    Assert.True((left <= right) == (leftInt <= rightInt), $"{leftName} <= {rightName}");
+    Assert.True((left >= right) == (leftInt >= rightInt), $"{leftName} >= {rightName}");
+    Assert.True((left == right) == (leftInt == rightInt), $"{leftName} == {rightName}");
+    Assert.True((left != right) == (leftInt != rightInt), $"{leftName} != {rightName}");
+    Assert.True(left?.Equals(right) == leftInt?.Equals(rightInt), $"{leftName}?.Equals({rightName})");
     if (leftInt is not null)
     {
       if (rightInt is not null)
       {
-        Assert.That(left?.CompareTo(right!), Is.EqualTo(leftInt?.CompareTo(rightInt)), $"{leftName}?.CompareTo({rightName})");
+        Assert.True(left?.CompareTo(right!) == leftInt?.CompareTo(rightInt), $"{leftName}?.CompareTo({rightName})");
       }
       else
       {
-        Assert.That(() => left!.CompareTo(right!), Throws.ArgumentNullException);
+        Assert.Throws<ArgumentNullException>(() => left!.CompareTo(right!));
       }
     }
   }

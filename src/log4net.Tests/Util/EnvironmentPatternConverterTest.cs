@@ -21,13 +21,13 @@
 
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using log4net.Util.PatternStringConverters;
-using NUnit.Framework;
+using Xunit;
 using PeanutButter.Utils;
 
 namespace log4net.Tests.Util;
 
-[TestFixture]
 public sealed class EnvironmentPatternConverterTest
 {
   /// <summary>
@@ -41,10 +41,11 @@ public sealed class EnvironmentPatternConverterTest
   /// <summary>
   /// .NET implementations on Unix-like systems only support variables in the process environment block
   /// </summary>
-  [Test]
-  [Platform(Include = "Win", Reason = @"https://learn.microsoft.com/en-us/dotnet/api/system.environment.setenvironmentvariable")]
+  [Fact]
+  // https://learn.microsoft.com/en-us/dotnet/api/system.environment.setenvironmentvariable
   public void SystemLevelEnvironmentVariable()
   {
+    Assert.SkipUnless(RuntimeInformation.IsOSPlatform(OSPlatform.Windows), "Runs only on Windows.");
     EnvironmentPatternConverter converter = new();
     try
     {
@@ -52,7 +53,7 @@ public sealed class EnvironmentPatternConverterTest
     }
     catch (System.Security.SecurityException)
     {
-      Assert.Ignore("Test skipped as current user must not set system level environment variables");
+      Assert.Skip("Test skipped as current user must not set system level environment variables");
     }
 
     converter.Option = EnvironmentVariableName;
@@ -62,14 +63,15 @@ public sealed class EnvironmentPatternConverterTest
 
     Environment.SetEnvironmentVariable(EnvironmentVariableName, null, EnvironmentVariableTarget.Machine);
 
-    Assert.That(sw.ToString(), Is.EqualTo(SystemLevelValue), "System level environment variable not expended correctly.");
+    // System level environment variable not expended correctly.
+    Assert.Equal(SystemLevelValue, sw.ToString());
   }
 
   /// <summary>
   /// .NET implementations on Unix-like systems only support variables in the process environment block
   /// </summary>
-  [Test]
-  [Platform(Include = "Win", Reason = @"https://learn.microsoft.com/en-us/dotnet/api/system.environment.setenvironmentvariable")]
+  [PlatformFact(TestPlatforms.Windows)]
+  // https://learn.microsoft.com/en-us/dotnet/api/system.environment.setenvironmentvariable
   public void UserLevelEnvironmentVariable()
   {
     EnvironmentPatternConverter converter = new();
@@ -82,10 +84,11 @@ public sealed class EnvironmentPatternConverterTest
 
     Environment.SetEnvironmentVariable(EnvironmentVariableName, null, EnvironmentVariableTarget.User);
 
-    Assert.That(sw.ToString(), Is.EqualTo(UserLevelValue), "User level environment variable not expended correctly.");
+    // User level environment variable not expended correctly.
+    Assert.Equal(UserLevelValue, sw.ToString());
   }
 
-  [Test]
+  [Fact]
   public void ProcessLevelEnvironmentVariable()
   {
     EnvironmentPatternConverter converter = new();
@@ -96,6 +99,7 @@ public sealed class EnvironmentPatternConverterTest
     using StringWriter sw = new();
     converter.Convert(sw, null);
 
-    Assert.That(sw.ToString(), Is.EqualTo(ProcessLevelValue), "Process level environment variable not expended correctly.");
+    // Process level environment variable not expended correctly.
+    Assert.Equal(ProcessLevelValue, sw.ToString());
   }
 }

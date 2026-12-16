@@ -18,6 +18,10 @@
 #endregion
 
 using System.Reflection;
+
+using Xunit.Sdk;
+using Xunit.v3;
+
 //
 // General Information about an assembly is controlled through the following 
 // set of attributes. Change these attribute values to modify the information
@@ -30,3 +34,6 @@ using System.Reflection;
 [assembly: AssemblyProduct("log4net")]
 [assembly: AssemblyDefaultAlias("log4net")]
 [assembly: AssemblyCulture("")]
+
+// Many tests change static state: LogLog, the global contexts, the default repository, the environment.
+[assembly: Parallelization(Mode = ParallelMode.None)]

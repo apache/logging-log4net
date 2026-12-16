@@ -23,12 +23,11 @@ using System.Text;
 
 using log4net.Appender;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
 /// <summary>The recursion counter inside the private <c>FileAppender.LockingStream</c>.</summary>
-[TestFixture]
 public sealed class LockingStreamTest
 {
   /// <summary>Hands out a stream only when told to, so a failed acquisition can be staged.</summary>
@@ -68,45 +67,47 @@ public sealed class LockingStreamTest
   /// An unmatched release drove the counter below zero, after which every later acquisition failed
   /// and the model lock was never released.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnUnmatchedReleaseDoesNotBreakTheNextAcquisition()
   {
     SwitchableLock model = new() { CanAcquire = false };
     object stream = NewLockingStream(model);
 
     // What the footer, close and open paths used to do.
-    Assert.That(stream.Invoke<bool>("AcquireLock"), Is.False, "the model was set up to refuse");
+    Assert.False(stream.Invoke<bool>("AcquireLock"), "the model was set up to refuse");
     stream.Invoke("ReleaseLock");
 
     model.CanAcquire = true;
 
-    Assert.That(stream.Invoke<bool>("AcquireLock"), Is.True,
+    Assert.True(stream.Invoke<bool>("AcquireLock"),
       "the counter went negative, so the stream could never be locked again");
     stream.Invoke("ReleaseLock");
-    Assert.That(model.ReleaseCount, Is.EqualTo(1), "the model lock must be released exactly once");
+    // the model lock must be released exactly once
+    Assert.Equal(1, model.ReleaseCount);
   }
 
   /// <summary>Nesting still locks and releases the model once.</summary>
-  [Test]
+  [Fact]
   public void NestedAcquisitionsReleaseTheModelOnce()
   {
     SwitchableLock model = new() { CanAcquire = true };
     object stream = NewLockingStream(model);
 
-    Assert.That(stream.Invoke<bool>("AcquireLock"), Is.True);
-    Assert.That(stream.Invoke<bool>("AcquireLock"), Is.True);
+    Assert.True(stream.Invoke<bool>("AcquireLock"));
+    Assert.True(stream.Invoke<bool>("AcquireLock"));
     stream.Invoke("ReleaseLock");
-    Assert.That(model.ReleaseCount, Is.EqualTo(0), "still held by the outer acquisition");
+    // still held by the outer acquisition
+    Assert.Equal(0, model.ReleaseCount);
 
     stream.Invoke("ReleaseLock");
-    Assert.That(model.ReleaseCount, Is.EqualTo(1));
+    Assert.Equal(1, model.ReleaseCount);
   }
 
   /// <summary>
   /// The footer, close and open paths run through one helper. The work has to happen either way,
   /// because closing is what releases the OS handle, but only a lock that was taken may be released.
   /// </summary>
-  [Test]
+  [Fact]
   public void RunWithBestEffortLockRunsTheWorkButReleasesOnlyWhatItTook()
   {
     SwitchableLock model = new() { CanAcquire = false };
@@ -115,33 +116,35 @@ public sealed class LockingStreamTest
 
     bool ran = false;
     RunWithBestEffortLock(appender, () => ran = true);
-    Assert.That(ran, Is.True, "the work must run even without the lock, or the file is never closed");
-    Assert.That(model.ReleaseCount, Is.EqualTo(0), "released a lock it never took");
+    Assert.True(ran, "the work must run even without the lock, or the file is never closed");
+    // released a lock it never took
+    Assert.Equal(0, model.ReleaseCount);
 
     model.CanAcquire = true;
     ran = false;
 
     RunWithBestEffortLock(appender, () => ran = true);
-    Assert.That(ran, Is.True);
-    Assert.That(model.ReleaseCount, Is.EqualTo(1), "the counter went negative, so nothing locked again");
+    Assert.True(ran);
+    // the counter went negative, so nothing locked again
+    Assert.Equal(1, model.ReleaseCount);
   }
 
 
   /// <summary>
   /// An acquire that throws must not leave the next call running unlocked without trying.
   /// </summary>
-  [Test]
+  [Fact]
   public void RunWithBestEffortLockTriesAgainAfterAnAcquireThatThrew()
   {
     SwitchableLock model = new() { CanAcquire = true, IsAcquireThrowing = true };
     FileAppender appender = new();
     SetStream(appender, NewLockingStream(model));
 
-    Assert.That(() => RunWithBestEffortLock(appender, () => { }), Throws.Exception);
+    Assert.ThrowsAny<Exception>(() => RunWithBestEffortLock(appender, () => { }));
     model.IsAcquireThrowing = false;
     RunWithBestEffortLock(appender, () => { });
 
-    Assert.That(model.ReleaseCount, Is.EqualTo(1));
+    Assert.Equal(1, model.ReleaseCount);
   }
 
   private static void SetStream(FileAppender appender, object stream)

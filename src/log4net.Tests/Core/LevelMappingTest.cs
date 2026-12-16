@@ -21,14 +21,13 @@ using System.Collections.Generic;
 using System.Linq;
 using log4net.Core;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Core;
 
 /// <summary>
 /// Used for internal unit testing the <see cref="LevelMapping"/> class.
 /// </summary>
-[TestFixture]
 public sealed class LevelMappingTest
 {
   /// <inheritdoc/>
@@ -44,7 +43,7 @@ public sealed class LevelMappingTest
   /// <summary>
   /// Tests the sorting of the entries
   /// </summary>
-  [Test]
+  [Fact]
   public void SortEntriesTest()
   {
     MappingEntry[] unsorted = [
@@ -78,22 +77,22 @@ public sealed class LevelMappingTest
 
     List<LevelMappingEntry> sorted = mapping.Invoke<List<LevelMappingEntry>>("SortEntries");
 
-    Assert.That(sorted, Is.EquivalentTo(withoutDuplicates));
-    Assert.That(sorted, Is.Not.EqualTo(withoutDuplicates).AsCollection);
+    Assert.Equivalent(withoutDuplicates, sorted, strict: true);
+    Assert.NotEqual(withoutDuplicates, sorted);
 
     int lowestLevelSeen = int.MaxValue;
     foreach (LevelMappingEntry entry in sorted)
     {
-      Assert.That(lowestLevelSeen, Is.GreaterThanOrEqualTo(entry.Level!.Value), entry.Level.Name);
+      Assert.True(lowestLevelSeen >= entry.Level!.Value, entry.Level.Name);
       lowestLevelSeen = entry.Level!.Value;
     }
-    Assert.That(lowestLevelSeen, Is.EqualTo(Level.All.Value));
+    Assert.Equal(Level.All.Value, lowestLevelSeen);
   }
 
   /// <summary>
   /// Tests the <see cref="LevelMapping.Lookup(Level?)"/> method
   /// </summary>
-  [Test]
+  [Fact]
   public void LookupTest()
   {
     LevelMapping mapping = new();
@@ -102,19 +101,19 @@ public sealed class LevelMappingTest
     mapping.Add(new MappingEntry(Level.Emergency));
     mapping.Add(new MappingEntry(Level.Warn));
 
-    Assert.That(mapping.Lookup(Level.Info)?.Level, Is.Null);
+    Assert.Null(mapping.Lookup(Level.Info)?.Level);
 
     mapping.ActivateOptions();
 
-    Assert.That(mapping.Lookup(Level.Info)?.Level, Is.EqualTo(Level.Info));
-    Assert.That(mapping.Lookup(Level.Off)?.Level, Is.EqualTo(Level.Off));
-    Assert.That(mapping.Lookup(Level.Emergency)?.Level, Is.EqualTo(Level.Emergency));
-    Assert.That(mapping.Lookup(Level.Warn)?.Level, Is.EqualTo(Level.Warn));
-    Assert.That(mapping.Lookup(Level.Error)?.Level, Is.EqualTo(Level.Warn));
-    Assert.That(mapping.Lookup(Level.Fine)?.Level, Is.Null);
-    Assert.That(mapping.Lookup(Level.Log4Net_Debug)?.Level, Is.EqualTo(Level.Emergency));
-    Assert.That(mapping.Lookup(Level.Trace)?.Level, Is.Null);
-    Assert.That(mapping.Lookup(Level.Alert)?.Level, Is.EqualTo(Level.Warn));
-    Assert.That(mapping.Lookup(Level.All)?.Level, Is.Null);
+    Assert.Equal(Level.Info, mapping.Lookup(Level.Info)?.Level);
+    Assert.Equal(Level.Off, mapping.Lookup(Level.Off)?.Level);
+    Assert.Equal(Level.Emergency, mapping.Lookup(Level.Emergency)?.Level);
+    Assert.Equal(Level.Warn, mapping.Lookup(Level.Warn)?.Level);
+    Assert.Equal(Level.Warn, mapping.Lookup(Level.Error)?.Level);
+    Assert.Null(mapping.Lookup(Level.Fine)?.Level);
+    Assert.Equal(Level.Emergency, mapping.Lookup(Level.Log4Net_Debug)?.Level);
+    Assert.Null(mapping.Lookup(Level.Trace)?.Level);
+    Assert.Equal(Level.Warn, mapping.Lookup(Level.Alert)?.Level);
+    Assert.Null(mapping.Lookup(Level.All)?.Level);
   }
 }

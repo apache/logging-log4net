@@ -27,7 +27,7 @@ using log4net.Core;
 using log4net.Layout;
 using log4net.Repository;
 using log4net.Repository.Hierarchy;
-using NUnit.Framework;
+using Xunit;
 using LoggerHierarchy = log4net.Repository.Hierarchy.Hierarchy;
 
 namespace log4net.Tests.Integration
@@ -39,21 +39,22 @@ namespace log4net.Tests.Integration
   /// <list type="bullet">
   /// <item>Test log files may be placed directly in the test directory with names starting with <see cref="TestLogFilePrefix"/>,
   /// or inside directories whose names start with <see cref="TestLogDirectoryPrefix"/> and may have arbitrary file names.</item>
-  /// <item>Each test run starts with a clean environment: any files or directories from previous runs matching these prefixes are deleted in <see cref="SetUp"/>.</item>
+  /// <item>Each test run starts with a clean environment: any files or directories from previous runs matching these prefixes are deleted in <see cref="Log4NetIntegrationTests(ITestOutputHelper)"/>.</item>
   /// <item>Tests assert the existence, count, and content of log files and directories as part of their validation.</item>
   /// </list>
   /// </para>
   /// </summary>
-  [TestFixture]
   public class Log4NetIntegrationTests
   {
+    private readonly ITestOutputHelper _output;
+
     /// <summary>
     /// Runs before each test to remove log files and directories from previous test runs.
     /// Ensures a clean environment for integration tests.
     /// </summary>
-    [SetUp]
-    public void SetUp()
+    public Log4NetIntegrationTests(ITestOutputHelper output)
     {
+      _output = output;
       RemoveFilesFromPreviousRuns();
       RemoveDirsFromPreviousRuns();
     }
@@ -66,7 +67,7 @@ namespace log4net.Tests.Integration
     /// 3. Content is preserved exactly as logged
     /// Catch: Validates end-to-end logging pipeline works correctly.
     /// </summary>
-    [Test]
+    [Fact]
     public void Log4Net_WritesLogFile_AndContentIsCorrect()
     {
       (ILog log, ILoggerRepository repo) = ArrangeLogger("log4net.integration.basic.config");
@@ -76,9 +77,9 @@ namespace log4net.Tests.Integration
 
       // Assert: log file exists and contains expected content
       string[] logLines = File.ReadAllLines("integrationTestLogFile_integration.log");
-      Assert.That(logLines, Has.Length.EqualTo(2));
-      Assert.That(logLines[0], Does.Contain("Hello integration test"));
-      Assert.That(logLines[1], Does.Contain("This is an error"));
+      Assert.Equal(2, logLines.Length);
+      Assert.Contains("Hello integration test", logLines[0], StringComparison.Ordinal);
+      Assert.Contains("This is an error", logLines[1], StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -89,7 +90,7 @@ namespace log4net.Tests.Integration
     /// 3. No log entries are lost during the restart process
     /// Catch: This tests persistence and append behavior - critical for applications that restart logging frequently.
     /// </summary>
-    [Test]
+    [Fact]
     public void Log4Net_WritesLogFile_AndContentIsCorrectAfterRestart()
     {
       for (int i = 0; i < 10; i++)
@@ -101,11 +102,11 @@ namespace log4net.Tests.Integration
       }
       // Assert: log file exists and contains expected content
       string[] logLines = File.ReadAllLines("integrationTestLogFile_integration.log");
-      Assert.That(logLines, Has.Length.EqualTo(20));
+      Assert.Equal(20, logLines.Length);
       for (int i = 0; i < 10; i++)
       {
-        Assert.That(logLines[i * 2], Does.Contain("Hello integration test"));
-        Assert.That(logLines[i * 2 + 1], Does.Contain("This is an error"));
+        Assert.Contains("Hello integration test", logLines[i * 2], StringComparison.Ordinal);
+        Assert.Contains("This is an error", logLines[i * 2 + 1], StringComparison.Ordinal);
       }
     }
 
@@ -118,7 +119,7 @@ namespace log4net.Tests.Integration
     /// Catch: Tests rolling without append - ensuring each restart creates new files rather than appending to existing ones.
     /// The expected file count (13) includes the current log file plus rolled files from previous iterations.
     /// </summary>
-    [Test]
+    [Fact]
     public void Log4Net_WritesLogFile_WithRollAndNoAppend_AndContentIsCorrectAfterRestart()
     {
       for (int i = 0; i < 20; i++)
@@ -132,7 +133,7 @@ namespace log4net.Tests.Integration
       }
       // Assert: log file exists and contains expected content
       string[] logFiles = Directory.GetFiles("integrationTestLogDir_roll");
-      Assert.That(logFiles, Has.Length.EqualTo(12 + 1));
+      Assert.Equal(12 + 1, logFiles.Length);
     }
 
     /// <summary>
@@ -144,7 +145,7 @@ namespace log4net.Tests.Integration
     /// Catch: Tests size-based rolling policy - critical for preventing log files from growing indefinitely.
     /// Expected: 1 current file + 3 backup files = 4 total files.
     /// </summary>
-    [Test]
+    [Fact]
     public void Log4Net_WritesLogFile_WithMaxSizeRoll_Config_Works()
     {
       DirectoryInfo logDir = CreateLogDirectory("integrationTestLogDir_maxsizeroll");
@@ -156,10 +157,10 @@ namespace log4net.Tests.Integration
       repo.Shutdown();
       // Assert: rolled files exist
       FileInfo[] logFiles = logDir.GetFiles("*.log");
-      Assert.That(logFiles, Has.Length.EqualTo(4)); // 1 current + 3 backups
+      Assert.Equal(4, logFiles.Length); // 1 current + 3 backups
       // Check that each file is <= 10KB
       foreach (FileInfo file in logFiles)
-        Assert.That(file.Length, Is.LessThanOrEqualTo(10 * 1024 + 100));
+        Assert.True(file.Length <= 10 * 1024 + 100);
     }
 
     /// <summary>
@@ -172,7 +173,7 @@ namespace log4net.Tests.Integration
     /// Catch: Tests composite rolling policy - ensures both date and size triggers work together correctly.
     /// Expected: Multiple files grouped by date, with size-based rolling within each date group.
     /// </summary>
-    [Test]
+    [Fact]
     public void Log4Net_WritesLogFile_WithDateAndSizeRoll_Config_Works()
     {
       DirectoryInfo logDir = CreateLogDirectory("integrationTestLogDir_maxsizerolldate");
@@ -198,7 +199,7 @@ namespace log4net.Tests.Integration
       repo.Shutdown();
       // Assert: rolled files exist (date+size pattern)
       FileInfo[] logFiles = logDir.GetFiles("*.log");
-      Assert.That(logFiles, Has.Length.EqualTo(8));
+      Assert.Equal(8, logFiles.Length);
       // Group files by date part in the filename (yyyy-MM-dd-mm)
       Dictionary<string, int> dateGroups = logFiles
         .Select(f => Path.GetFileNameWithoutExtension(f.Name))
@@ -206,10 +207,10 @@ namespace log4net.Tests.Integration
         .GroupBy(date => date)
         .ToDictionary(g => g.Key, g => g.Count());
       // Assert that at least one group exists and print group counts
-      Assert.That(dateGroups, Has.Count.EqualTo(2));
+      Assert.Equal(2, dateGroups.Count);
       foreach (KeyValuePair<string, int> group in dateGroups)
       {
-        TestContext.Out.WriteLine($"Date group: {group.Key}, file count: {group.Value}");
+        _output.WriteLine($"Date group: {group.Key}, file count: {group.Value}");
       }
     }
 
@@ -222,7 +223,7 @@ namespace log4net.Tests.Integration
     /// Catch: Tests the framework's ability to handle missing file name configuration gracefully.
     /// Expected: A single log file with name matching today's date pattern.
     /// </summary>
-    [Test]
+    [Fact]
     public void Log4Net_ConfigWithoutFileName_CreatesOneFile()
     {
       DirectoryInfo logDir = CreateLogDirectory("integrationTestLogDir_no_file_name");
@@ -231,16 +232,17 @@ namespace log4net.Tests.Integration
       repo.Shutdown();
       // Assert: exactly one log file was created in the directory
       FileInfo[] files = logDir.GetFiles("*", SearchOption.AllDirectories);
-      Assert.That(files, Has.Length.EqualTo(1), "Should create exactly one log file");
-      TestContext.Out.WriteLine($"Created file: {files[0].Name}");
+      // Should create exactly one log file
+      Assert.Single(files);
+      _output.WriteLine($"Created file: {files[0].Name}");
       // Assert the file name matches the date pattern yyyy-MM-dd.log
       string todayPattern = DateTime.Now.ToString("yyyy-MM-dd") + ".log";
-      Assert.That(files[0].Name, Is.EqualTo(todayPattern), $"File name should match pattern: {todayPattern}");
+      Assert.Equal(todayPattern, files[0].Name);
     }
 
     private static DirectoryInfo CreateLogDirectory(string name)
     {
-      DirectoryInfo logDir = new(Path.Combine(TestContext.CurrentContext.TestDirectory, name));
+      DirectoryInfo logDir = new(Path.Combine(AppContext.BaseDirectory, name));
       if (logDir.Exists)
       {
         logDir.Delete(true);
@@ -254,7 +256,7 @@ namespace log4net.Tests.Integration
 
     private static void RemoveDirsFromPreviousRuns()
     {
-      List<DirectoryInfo> directoriesFromPreviousRuns = new DirectoryInfo(TestContext.CurrentContext.TestDirectory)
+      List<DirectoryInfo> directoriesFromPreviousRuns = new DirectoryInfo(AppContext.BaseDirectory)
         .EnumerateDirectories()
         .Where(directory => directory.Name.StartsWith(TestLogDirectoryPrefix, StringComparison.InvariantCultureIgnoreCase))
         .ToList();
@@ -263,7 +265,7 @@ namespace log4net.Tests.Integration
 
     private static void RemoveFilesFromPreviousRuns()
     {
-      List<FileInfo> filesFromPreviousRuns = new DirectoryInfo(TestContext.CurrentContext.TestDirectory)
+      List<FileInfo> filesFromPreviousRuns = new DirectoryInfo(AppContext.BaseDirectory)
         .EnumerateFiles()
         .Where(filePath => filePath.Name.StartsWith(TestLogFilePrefix, StringComparison.InvariantCultureIgnoreCase))
         .ToList();
@@ -271,7 +273,7 @@ namespace log4net.Tests.Integration
     }
 
     private static string GetConfigPath(string configFile)
-        => Path.Combine(TestContext.CurrentContext.TestDirectory, "Integration", configFile);
+        => Path.Combine(AppContext.BaseDirectory, "Integration", configFile);
 
     private static (ILog log, ILoggerRepository repo) ArrangeLogger(string configFile)
     {

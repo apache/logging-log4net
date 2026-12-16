@@ -25,14 +25,13 @@ using System.Threading;
 
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
 /// <summary>
 /// Tests for <see cref="CompositeProperties"/>.
 /// </summary>
-[TestFixture]
 public sealed class CompositePropertiesTest
 {
   private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
@@ -41,7 +40,7 @@ public sealed class CompositePropertiesTest
   /// <see cref="CompositeProperties.Flatten"/> used to publish its dictionary before filling it, so a
   /// second caller during the build got a half-filled one.
   /// </summary>
-  [Test]
+  [Fact]
   public void ASecondFlattenDuringTheBuildGetsTheSameCompleteDictionary()
   {
     using ManualResetEventSlim halfway = new();
@@ -63,16 +62,16 @@ public sealed class CompositePropertiesTest
     })
     { IsBackground = true };
     builder.Start();
-    Assert.That(halfway.Wait(_timeout), Is.True, "the first build did not start");
+    Assert.True(halfway.Wait(_timeout), "the first build did not start");
 
     PropertiesDictionary second = composite.Flatten();
     int secondCount = second.Count;
     release.Set();
-    Assert.That(builder.Join(_timeout), Is.True, "the first build did not finish");
+    Assert.True(builder.Join(_timeout), "the first build did not finish");
     failure?.Throw();
 
-    Assert.That(secondCount, Is.EqualTo(3));
-    Assert.That(first, Is.SameAs(second));
+    Assert.Equal(3, secondCount);
+    Assert.Same(second, first);
   }
 
   /// <summary>

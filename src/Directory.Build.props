@@ -31,13 +31,13 @@
     <MicrosoftNetAnalyzersPackageVersion>10.0.114</MicrosoftNetAnalyzersPackageVersion>
     <!-- Test Packages -->
     <MicrosoftNetTestSdkPackageVersion>17.11.1</MicrosoftNetTestSdkPackageVersion>
-    <NUnitAnalyzersPackageVersion>4.3.0</NUnitAnalyzersPackageVersion>
-    <NUnitPackageVersion>4.2.2</NUnitPackageVersion>
-    <NUnit3TestAdapterPackageVersion>4.6.0</NUnit3TestAdapterPackageVersion>
     <PeanutButterUtilsPackageVersion>3.0.437</PeanutButterUtilsPackageVersion>
     <QuackersTestLoggerPackageVersion>1.0.25</QuackersTestLoggerPackageVersion>
-    <XunitPackageVersion>2.9.3</XunitPackageVersion>
-    <XunitRunnerVisualStudioPackageVersion>3.1.4</XunitRunnerVisualStudioPackageVersion>
+    <SystemMemoryPackageVersion>4.5.5</SystemMemoryPackageVersion>
+    <SystemValueTuplePackageVersion>4.5.0</SystemValueTuplePackageVersion>
+    <!-- The mtp-off flavour: Microsoft.Testing.Platform rejects the VSTest mode of dotnet test that CI and quackers use. -->
+    <XunitPackageVersion>4.0.4</XunitPackageVersion>
+    <XunitRunnerVisualStudioPackageVersion>4.0.2</XunitRunnerVisualStudioPackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)log4net.globalconfig" />

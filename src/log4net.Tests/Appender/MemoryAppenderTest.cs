@@ -22,7 +22,7 @@
 using System;
 using System.Linq;
 using System.Threading;
-using NUnit.Framework;
+using Xunit;
 using log4net.Appender;
 using log4net.Config;
 using log4net.Layout;
@@ -30,7 +30,6 @@ using log4net.Repository;
 
 namespace log4net.Tests.Appender;
 
-[TestFixture]
 public class MemoryAppenderTest
 {
   // ReSharper disable once InconsistentNaming
@@ -39,7 +38,7 @@ public class MemoryAppenderTest
   private const int LogEntriesPerThread = 100;
   private const long EventsExpected = LogEntriesPerThread * MaxThreads;
 
-  [Test]
+  [Fact]
   public void TestThreadSafety()
   {
     ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
@@ -70,7 +69,8 @@ public class MemoryAppenderTest
       thread.Join();
     }
     cEventsRead += memoryAppender.PopAllEvents().Length;
-    Assert.That(cEventsRead, Is.EqualTo(EventsExpected), "Log events were lost.");
+    // Log events were lost.
+    Assert.Equal(EventsExpected, cEventsRead);
   }
 
   private static ThreadStart LogMessages(string repository)

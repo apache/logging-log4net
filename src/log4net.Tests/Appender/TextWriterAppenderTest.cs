@@ -25,14 +25,13 @@ using log4net.Core;
 using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
 /// <summary>
 /// Tests for <see cref="TextWriterAppender"/>
 /// </summary>
-[TestFixture]
 public class TextWriterAppenderTest
 {
   /// <summary>
@@ -68,42 +67,42 @@ public class TextWriterAppenderTest
   /// Flush reported success whatever happened. Its contract is to say whether the events were
   /// flushed, and a caller such as a shutdown hook relies on that.
   /// </summary>
-  [Test]
+  [Fact]
   public void FlushReportsFailure()
-    => Assert.That(CreateAppender(new UnflushableWriter()).Flush(1000), Is.False);
+    => Assert.False(CreateAppender(new UnflushableWriter()).Flush(1000));
 
   /// <summary>
   /// A writer that flushes cleanly still has to report success.
   /// </summary>
-  [Test]
+  [Fact]
   public void FlushReportsSuccess()
-    => Assert.That(CreateAppender(new StringWriter()).Flush(1000), Is.True);
+    => Assert.True(CreateAppender(new StringWriter()).Flush(1000));
 
   /// <summary>
   /// A failing flush must not escape to the caller. QuietTextWriter routes failing writes to the
   /// ErrorHandler but does not override Flush, so the appender has to catch it.
   /// </summary>
-  [Test]
+  [Fact]
   public void FlushDoesNotThrow()
-    => Assert.That(() => CreateAppender(new UnflushableWriter()).Flush(1000), Throws.Nothing);
+    => Assert.Null(Record.Exception(() => CreateAppender(new UnflushableWriter()).Flush(1000)));
 
   /// <summary>
   /// With ImmediateFlush there is nothing buffered, so the writer is never touched.
   /// </summary>
-  [Test]
+  [Fact]
   public void FlushIsANoOpWhenImmediateFlushIsSet()
   {
     TextWriterAppender appender = CreateAppender(new UnflushableWriter());
     appender.ImmediateFlush = true;
 
-    Assert.That(appender.Flush(1000), Is.True);
+    Assert.True(appender.Flush(1000));
   }
 
   /// <summary>
   /// A batch is written by <c>Append(LoggingEvent[])</c>: one flush, and an event whose layout throws
   /// costs only that event.
   /// </summary>
-  [Test]
+  [Fact]
   public void BatchFlushesOnceAndSkipsAnEventThatFailsToRender()
   {
     FlushCountingWriter writer = new();
@@ -124,8 +123,8 @@ public class TextWriterAppenderTest
       new(typeof(TextWriterAppenderTest), null, "test", Level.Info, "c", null)
     ]);
 
-    Assert.That(writer.ToString(), Is.EqualTo("a\nc\n"));
-    Assert.That(writer.Flushes, Is.EqualTo(1));
+    Assert.Equal("a\nc\n", writer.ToString());
+    Assert.Equal(1, writer.Flushes);
   }
 
   /// <summary>Counts the calls to <see cref="Flush"/>.</summary>

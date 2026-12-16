@@ -22,20 +22,19 @@ using System.Collections.Generic;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
 /// <summary>
 /// Tests for <see cref="AppenderAttachedImpl"/>.
 /// </summary>
-[TestFixture]
 public sealed class AppenderAttachedImplTest
 {
   /// <summary>
   /// A plain <see cref="IAppender"/> that throws for one event of a batch loses only that event.
   /// </summary>
-  [Test]
+  [Fact]
   public void BatchToAPlainAppenderKeepsTheEventsAfterOneThatThrows()
   {
     PlainAppender appender = new();
@@ -53,8 +52,8 @@ public sealed class AppenderAttachedImplTest
       ]));
     }
 
-    Assert.That(appender.Messages, Is.EqualTo(new[] { "1", "3" }));
-    Assert.That(internalLog, Has.Count.EqualTo(1));
+    Assert.Equal(new[] { "1", "3" }, appender.Messages);
+    Assert.Single(internalLog);
   }
 
   /// <summary>An <see cref="IAppender"/> without bulk support that throws for the message "2".</summary>

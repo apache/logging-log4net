@@ -24,20 +24,19 @@ using log4net.Layout;
 using log4net.Repository;
 using log4net.Tests.Appender;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Core;
 
 /// <summary>
 /// Tests shutting log4net down.
 /// </summary>
-[TestFixture]
 public class ShutdownTest
 {
   /// <summary>
   /// Test that a repository can be shutdown and reconfigured
   /// </summary>
-  [Test]
+  [Fact]
   public void TestShutdownAndReconfigure()
   {
     // Create unique repository
@@ -54,13 +53,15 @@ public class ShutdownTest
     ILog log1 = LogManager.GetLogger(rep.Name, "logger1");
 
     log1.Info("TestMessage1");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("TestMessage1"), "Test logging configured");
+    // Test logging configured
+    Assert.Equal("TestMessage1", stringAppender.GetString());
     stringAppender.Reset();
 
     rep.Shutdown();
 
     log1.Info("TestMessage2");
-    Assert.That(stringAppender.GetString(), Is.EqualTo(""), "Test not logging while shutdown");
+    // Test not logging while shutdown
+    Assert.Equal("", stringAppender.GetString());
     stringAppender.Reset();
 
     // Create new appender and configure
@@ -71,7 +72,8 @@ public class ShutdownTest
     BasicConfigurator.Configure(rep, stringAppender);
 
     log1.Info("TestMessage3");
-    Assert.That(stringAppender.GetString(), Is.EqualTo("TestMessage3"), "Test logging re-configured");
+    // Test logging re-configured
+    Assert.Equal("TestMessage3", stringAppender.GetString());
     stringAppender.Reset();
   }
 }

@@ -26,44 +26,43 @@ using log4net.ObjectRenderer;
 using log4net.Plugin;
 using log4net.Repository;
 using log4net.Util;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Core;
 
-[TestFixture]
 public class DefaultRepositorySelectorTest
 {
   private const string RepositoryName = "MyRepository";
 
-  [Test]
+  [Fact]
   public void CreateRepository_ExplicitType()
   {
     DefaultRepositorySelector selector = new(typeof(MockLoggerRepository));
     int numCreatedCallbacks = 0;
     selector.LoggerRepositoryCreatedEvent += (_, _) => numCreatedCallbacks++;
 
-    Assert.That(selector.ExistsRepository(RepositoryName), Is.False);
+    Assert.False(selector.ExistsRepository(RepositoryName));
     ILoggerRepository[] allRepositories = selector.GetAllRepositories();
-    Assert.That(allRepositories, Is.Empty);
-    Assert.That(numCreatedCallbacks, Is.EqualTo(0));
-    Assert.That(() => selector.GetRepository(RepositoryName), Throws.TypeOf<LogException>());
+    Assert.Empty(allRepositories);
+    Assert.Equal(0, numCreatedCallbacks);
+    Assert.Throws<LogException>(() => selector.GetRepository(RepositoryName));
 
     ILoggerRepository logRep = selector.CreateRepository(RepositoryName, typeof(MockLoggerRepository));
-    Assert.That(selector.ExistsRepository(RepositoryName));
+    Assert.True(selector.ExistsRepository(RepositoryName));
     allRepositories = selector.GetAllRepositories();
-    Assert.That(allRepositories, Has.Length.EqualTo(1));
-    Assert.That(allRepositories[0], Is.SameAs(logRep));
-    Assert.That(numCreatedCallbacks, Is.EqualTo(1));
-    Assert.That(logRep, Is.InstanceOf<MockLoggerRepository>());
+    Assert.Single(allRepositories);
+    Assert.Same(logRep, allRepositories[0]);
+    Assert.Equal(1, numCreatedCallbacks);
+    Assert.IsAssignableFrom<MockLoggerRepository>(logRep);
     ILoggerRepository rep2 = selector.GetRepository(RepositoryName);
-    Assert.That(rep2, Is.SameAs(logRep));
+    Assert.Same(logRep, rep2);
 
-    Assert.That(() => selector.CreateRepository(RepositoryName, typeof(MockLoggerRepository)),
-      Throws.TypeOf<LogException>().With.Message.Contains("already defined"),
-      "Should have thrown exception on redefinition.");
+    // Should have thrown exception on redefinition.
+    Assert.Contains("already defined",
+      Assert.Throws<LogException>(() => selector.CreateRepository(RepositoryName, typeof(MockLoggerRepository))).Message, StringComparison.Ordinal);
   }
 
-  [Test]
+  [Fact]
   public void CreateRepository_AssemblyAndType_NoReadAssemblyAttributes()
   {
     DefaultRepositorySelector selector = new(typeof(MockLoggerRepository));
@@ -72,36 +71,38 @@ public class DefaultRepositorySelectorTest
 
     ILoggerRepository logRep = selector.CreateRepository(typeof(MockLoggerRepository).Assembly,
       typeof(MockLoggerRepository), RepositoryName, readAssemblyAttributes: false);
-    Assert.That(selector.ExistsRepository(RepositoryName));
+    Assert.True(selector.ExistsRepository(RepositoryName));
     ILoggerRepository[] allRepositories = selector.GetAllRepositories();
-    Assert.That(allRepositories, Has.Length.EqualTo(1));
-    Assert.That(allRepositories[0], Is.SameAs(logRep));
-    Assert.That(numCreatedCallbacks, Is.EqualTo(1));
-    Assert.That(logRep, Is.InstanceOf<MockLoggerRepository>());
+    Assert.Single(allRepositories);
+    Assert.Same(logRep, allRepositories[0]);
+    Assert.Equal(1, numCreatedCallbacks);
+    Assert.IsAssignableFrom<MockLoggerRepository>(logRep);
   }
 
-  [Test]
+  [Fact]
   public void CreateRepository_AssemblyWithNullType_NoReadAssemblyAttributes()
   {
     DefaultRepositorySelector selector = new(typeof(MockLoggerRepository));
 
     ILoggerRepository logRep = selector.CreateRepository(typeof(MockLoggerRepository2).Assembly, repositoryType: null,
       RepositoryName, readAssemblyAttributes: false);
-    Assert.That(logRep, Is.InstanceOf<MockLoggerRepository>(), "Should have instantiated the default logger type specified in the selector constructor");
+    // Should have instantiated the default logger type specified in the selector constructor
+    Assert.IsAssignableFrom<MockLoggerRepository>(logRep);
   }
 
-  [Test]
+  [Fact]
   public void CreateRepository_AssemblyWithNullType_ReadAssemblyAttributes()
   {
     DefaultRepositorySelector selector = new(typeof(MockLoggerRepository));
 
     ILoggerRepository logRep = selector.CreateRepository(typeof(MockLoggerRepository2).Assembly, repositoryType: null,
       RepositoryName, readAssemblyAttributes: true);
-    Assert.That(logRep, Is.InstanceOf<MockLoggerRepository>(), "Should have instantiated default logger type");
-    Assert.That(logRep.Name, Is.EqualTo("MyRepository"));
+    // Should have instantiated default logger type
+    Assert.IsAssignableFrom<MockLoggerRepository>(logRep);
+    Assert.Equal("MyRepository", logRep.Name);
   }
 
-  [Test]
+  [Fact]
   public void CreateRepositoryAndAlias()
   {
     DefaultRepositorySelector selector = new(typeof(MockLoggerRepository));
@@ -112,15 +113,15 @@ public class DefaultRepositorySelectorTest
     selector.AliasRepository("alias1", logRep);
 
     MockLoggerRepository2 otherTypeLogRep = new();
-    Assert.That(() => selector.AliasRepository("alias1", otherTypeLogRep), Throws.InvalidOperationException);
-    Assert.That(() => selector.AliasRepository(RepositoryName, otherTypeLogRep), Throws.InvalidOperationException);
+    Assert.Throws<InvalidOperationException>(() => selector.AliasRepository("alias1", otherTypeLogRep));
+    Assert.Throws<InvalidOperationException>(() => selector.AliasRepository(RepositoryName, otherTypeLogRep));
 
-    Assert.That(selector.ExistsRepository(RepositoryName));
-    Assert.That(selector.ExistsRepository("alias1"), Is.False);
+    Assert.True(selector.ExistsRepository(RepositoryName));
+    Assert.False(selector.ExistsRepository("alias1"));
     ILoggerRepository[] allRepositories = selector.GetAllRepositories();
-    Assert.That(allRepositories, Has.Length.EqualTo(1));
-    Assert.That(allRepositories[0], Is.SameAs(logRep));
-    Assert.That(numCreatedCallbacks, Is.EqualTo(1));
+    Assert.Single(allRepositories);
+    Assert.Same(logRep, allRepositories[0]);
+    Assert.Equal(1, numCreatedCallbacks);
   }
 }
 

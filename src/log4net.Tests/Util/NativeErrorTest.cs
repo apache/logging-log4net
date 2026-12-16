@@ -21,7 +21,7 @@ using System.ComponentModel;
 
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Util;
 
@@ -29,8 +29,6 @@ namespace log4net.Tests.Util;
 /// Tests for <see cref="NativeError"/>, which formats a Win32 error code through
 /// <c>FormatMessage</c> and releases its buffer itself.
 /// </summary>
-[TestFixture]
-[Platform("Win")]
 public sealed class NativeErrorTest
 {
   /// <summary>ERROR_FILE_NOT_FOUND, a code every Windows has a message for.</summary>
@@ -40,40 +38,41 @@ public sealed class NativeErrorTest
   /// The framework formats the same code through the same API, so it is the text oracle. Only the
   /// trailing period differs: .NET Framework strips it, log4net and .NET do not.
   /// </summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void TheMessageIsTheOneWindowsReports()
-    => Assert.That(NativeError.GetErrorMessage(FileNotFound)?.TrimEnd('.'),
-      Is.EqualTo(new Win32Exception(FileNotFound).Message.TrimEnd('.')));
+    => Assert.Equal(new Win32Exception(FileNotFound).Message.TrimEnd('.'),
+      NativeError.GetErrorMessage(FileNotFound)?.TrimEnd('.'));
 
   /// <summary>The message arrives without the newlines <c>FormatMessage</c> appends.</summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void TheMessageCarriesNoTrailingNewLine()
-    => Assert.That(NativeError.GetErrorMessage(FileNotFound), Does.Not.Match("[\r\n]$"));
+    => Assert.DoesNotMatch("[\r\n]$", NativeError.GetErrorMessage(FileNotFound));
 
   /// <summary>Zero is "no error", which has no message rather than an empty one.</summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void ThereIsNoMessageForErrorZero()
-    => Assert.That(NativeError.GetErrorMessage(0), Is.Null);
+    => Assert.Null(NativeError.GetErrorMessage(0));
 
   /// <summary>
   /// Driven hard enough that a heap the wrong release had corrupted would show up here.
   /// </summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void RepeatedUseKeepsReturningTheSameMessage()
   {
     string? first = NativeError.GetErrorMessage(FileNotFound);
 
     for (int i = 0; i < 500; i++)
     {
-      Assert.That(NativeError.GetErrorMessage(FileNotFound), Is.EqualTo(first));
+      Assert.Equal(first, NativeError.GetErrorMessage(FileNotFound));
     }
 
-    Assert.That(first, Is.Not.Null.And.Not.Empty);
+    Assert.NotNull(first);
+    Assert.NotEmpty(first);
   }
 
   /// <summary>The number and the message both reach the formatted text.</summary>
-  [Test]
+  [PlatformFact(TestPlatforms.Windows)]
   public void ToStringCarriesTheNumberAndTheMessage()
-    => Assert.That(NativeError.GetError(FileNotFound).ToString(),
-      Is.EqualTo($"0x00000002: {NativeError.GetErrorMessage(FileNotFound)}"));
+    => Assert.Equal($"0x00000002: {NativeError.GetErrorMessage(FileNotFound)}",
+      NativeError.GetError(FileNotFound).ToString());
 }

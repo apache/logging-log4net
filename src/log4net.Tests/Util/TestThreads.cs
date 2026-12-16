@@ -24,7 +24,7 @@ using System.Threading;
 
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests;
 
@@ -57,7 +57,7 @@ internal static class TestThreads
     })
     { Name = user, IsBackground = true };
     thread.Start();
-    Assert.That(thread.Join(TimeSpan.FromSeconds(10)), Is.True, $"{user} did not finish");
+    Assert.True(thread.Join(TimeSpan.FromSeconds(10)), $"{user} did not finish");
     failure?.Throw();
   }
 }

@@ -23,7 +23,7 @@ using System.Xml;
 using System.Collections.Generic;
 using System;
 using log4net.Appender;
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 using log4net.Repository;
@@ -47,8 +47,7 @@ namespace log4net.Tests.Appender;
 /// <summary>
 /// Used for internal unit testing the <see cref="FileAppender"/> class.
 /// </summary>
-[TestFixture]
-public sealed class FileAppenderTest
+public sealed class FileAppenderTest : IDisposable
 {
   /// <summary>
   /// Shuts down any loggers in the hierarchy, along with all appenders
@@ -65,19 +64,17 @@ public sealed class FileAppenderTest
   /// Any initialization that happens before each test can
   /// go here
   /// </summary>
-  [SetUp]
-  public void SetUp() => Reset();
+  public FileAppenderTest() => Reset();
 
   /// <summary>
   /// Any steps that happen after each test go here
   /// </summary>
-  [TearDown]
-  public void TearDown() => Reset();
+  public void Dispose() => Reset();
 
   /// <summary>
   /// Verifies that the <see cref="FileAppender.File"/> property accepts a <see cref="PatternString"/>
   /// </summary>
-  [Test]
+  [Fact]
   public void FilenameWithPatternStringTest()
   {
     List<LogLog> messages = [];
@@ -110,15 +107,14 @@ public sealed class FileAppenderTest
       XmlConfigurator.Configure(rep, log4NetConfig["log4net"]!);
     }
 
-    Assert.That(messages.ConvertAll(m => m.Message), Is.Empty);
+    Assert.Empty(messages.ConvertAll(m => m.Message));
   }
 
   /// <summary>
   /// Verifies that the <see cref="FileAppender.File"/> property accepts a <see cref="PatternString"/> with a <see cref="GlobalContext"/>
   /// </summary>
   /// <remarks>see https://github.com/apache/logging-log4net/issues/193</remarks>
-  [Test]
-  [Platform(Include = "Win")]
+  [PlatformFact(TestPlatforms.Windows)]
   public void FilenameWithGlobalContextPatternStringTest()
   {
     DirectoryInfo logs = new("./Logs");
@@ -157,15 +153,14 @@ public sealed class FileAppenderTest
     ILogger logger = rep.GetLogger(nameof(FilenameWithGlobalContextPatternStringTest));
     logger.Log(GetType(), Level.Info, nameof(FilenameWithGlobalContextPatternStringTest), null);
     logs.Refresh();
-    Assert.That(logs.GetFiles().Any(file => file.Name.StartsWith("file_custom_log_issue_193")));
+    Assert.Contains(logs.GetFiles(), file => file.Name.StartsWith("file_custom_log_issue_193", StringComparison.Ordinal));
   }
 
   /// <summary>
   /// A file that was truncated in place makes the seek to its end fail. The appender then kept the mutex,
   /// and every other writer of the file waited for the lock timeout and lost its event.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AFailedSeekReleasesTheInterProcessLock()
   {
     using AutoTempFolder folder = new();
@@ -189,18 +184,18 @@ public sealed class FileAppenderTest
     Task.Run(() => other.DoAppend(CreateEvent("written"))).Wait();
     other.Close();
 
-    Assert.That(ReadWhileOpen(file), Is.EqualTo("written" + Environment.NewLine));
+    Assert.Equal("written" + Environment.NewLine, ReadWhileOpen(file));
     // A failed acquire leaves nothing to release. With a count that was not taken back this throws.
     lockingModel.ReleaseLock();
     appender.Close();
-    Assert.That(errors.Messages[0], Is.EqualTo("Unable to move to the end of the log file, so the logging event was not written."));
+    Assert.Equal("Unable to move to the end of the log file, so the logging event was not written.", errors.Messages[0]);
   }
 
   /// <summary>
   /// Verifies that <see cref="FileAppender.InterProcessLock"/> releases the mutex
   /// when the underlying file stream is null.
   /// </summary>
-  [Test]
+  [Fact]
   public void InterProcessLock_AcquireLock_ReleasesMutexWhenStreamIsNull()
   {
     using AutoTempFolder folder = new();
@@ -213,11 +208,11 @@ public sealed class FileAppenderTest
     try
     {
       Stream? stream = lockingModel.AcquireLock();
-      Assert.That(stream, Is.Null);
+      Assert.Null(stream);
 
       // if the mutex was released, a second thread can acquire the lock without blocking
       Task task = Task.Run(lockingModel.AcquireLock);
-      Assert.That(task.Wait(TimeSpan.FromSeconds(2)), Is.True,
+      Assert.True(task.Wait(TimeSpan.FromSeconds(2)),
         "Mutex was not released by AcquireLock when stream is null");
     }
     finally
@@ -230,7 +225,7 @@ public sealed class FileAppenderTest
   /// <summary>
   /// A batch takes the inter process lock once, through <c>FileAppender.Append(LoggingEvent[])</c>.
   /// </summary>
-  [Test]
+  [Fact]
   public void BatchTakesTheInterProcessLockOnce()
   {
     using AutoTempFolder folder = new();
@@ -253,15 +248,14 @@ public sealed class FileAppenderTest
     int acquired = lockingModel.Acquired;
     appender.Close();
 
-    Assert.That(acquired, Is.EqualTo(1));
+    Assert.Equal(1, acquired);
   }
 
   /// <summary>
   /// An open that times out on the lock is retried with every event. Each attempt waits once, for
   /// the open; footer, close and header have no writer to lock for.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AnOpenThatTimesOutWaitsOnceForTheLock()
   {
     using AutoTempFolder folder = new();
@@ -282,16 +276,15 @@ public sealed class FileAppenderTest
       close = lockingModel.Acquired;
     }
 
-    Assert.That(activation, Is.EqualTo(1));
-    Assert.That(perEvent, Is.EqualTo(1));
-    Assert.That(close, Is.EqualTo(0));
+    Assert.Equal(1, activation);
+    Assert.Equal(1, perEvent);
+    Assert.Equal(0, close);
   }
 
   /// <summary>
   /// Each retried open used to leave the stream of the failed one open until garbage collection.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ARetriedOpenClosesTheStreamOfTheFailedOne()
   {
     using AutoTempFolder folder = new();
@@ -307,15 +300,14 @@ public sealed class FileAppenderTest
       appender.Close();
     }
 
-    Assert.That(lockingModel.Opened, Is.EqualTo(3));
-    Assert.That(lockingModel.Closed, Is.EqualTo(3));
+    Assert.Equal(3, lockingModel.Opened);
+    Assert.Equal(3, lockingModel.Closed);
   }
 
   /// <summary>
   /// Once the lock is free again the next event opens the file, header first.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AnOpenRecoversWithTheHeaderOnceTheLockIsFree()
   {
     using AutoTempFolder folder = new();
@@ -331,15 +323,14 @@ public sealed class FileAppenderTest
     appender.DoAppend(CreateEvent("written"));
     appender.Close();
 
-    Assert.That(File.ReadAllText(file), Is.EqualTo("header" + Environment.NewLine + "written" + Environment.NewLine));
+    Assert.Equal("header" + Environment.NewLine + "written" + Environment.NewLine, File.ReadAllText(file));
   }
 
   /// <summary>
   /// With <c>AppendToFile=false</c> only the first open of an activation truncates: a retry used to
   /// truncate again and drop what the lock holder wrote meanwhile. A new activation truncates again.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ARetriedOpenAppendsToWhatTheLockHolderWrote()
   {
     using AutoTempFolder folder = new();
@@ -362,9 +353,9 @@ public sealed class FileAppenderTest
     appender.DoAppend(CreateEvent("again"));
     appender.Close();
 
-    Assert.That(afterRetry, Is.EqualTo("theirs" + Environment.NewLine + "mine" + Environment.NewLine));
-    Assert.That(File.ReadAllText(file), Is.EqualTo("again" + Environment.NewLine));
-    Assert.That(appender.AppendToFile, Is.False);
+    Assert.Equal("theirs" + Environment.NewLine + "mine" + Environment.NewLine, afterRetry);
+    Assert.Equal("again" + Environment.NewLine, File.ReadAllText(file));
+    Assert.False(appender.AppendToFile);
   }
 
   /// <summary>
@@ -372,7 +363,7 @@ public sealed class FileAppenderTest
   /// writer closed already: footer and close of the old file together, open, header and event take
   /// one each.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnEventThatRollsTakesNoLockForTheClosedWriter()
   {
     using AutoTempFolder folder = new();
@@ -395,14 +386,13 @@ public sealed class FileAppenderTest
     int acquired = lockingModel.Acquired;
     appender.Close();
 
-    Assert.That(acquired, Is.EqualTo(4));
+    Assert.Equal(4, acquired);
   }
 
   /// <summary>
   /// A retry appends, but a roll after it still starts its new file empty with <c>AppendToFile=false</c>.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void ARollAfterARecoveredOpenStartsAnEmptyFile()
   {
     using AutoTempFolder folder = new();
@@ -428,7 +418,7 @@ public sealed class FileAppenderTest
     appender.DoAppend(CreateEvent("rolled"));
     appender.Close();
 
-    Assert.That(File.ReadAllText(file), Is.EqualTo("rolled" + Environment.NewLine));
+    Assert.Equal("rolled" + Environment.NewLine, File.ReadAllText(file));
   }
 
   /// <summary>
@@ -436,10 +426,11 @@ public sealed class FileAppenderTest
   /// past the lock used to land over, or after, the other writer's records. Each record is longer
   /// than the writer's 1024 character buffer.
   /// </summary>
-  [TestCase(true, true)]
-  [TestCase(false, true)]
-  [TestCase(true, false)]
-  [TestCase(false, false)]
+  [Theory]
+  [InlineData(true, true)]
+  [InlineData(false, true)]
+  [InlineData(true, false)]
+  [InlineData(false, false)]
   public void SharedLockWritersKeepEachOthersRecordsWhole(bool isMinimalLock, bool isBatch)
   {
     using AutoTempFolder folder = new();
@@ -464,15 +455,16 @@ public sealed class FileAppenderTest
     first.Close();
     second.Close();
 
-    Assert.That(File.ReadAllText(file),
-      Is.EqualTo(string.Concat(records.Select(r => new string(r[0], 1100) + Environment.NewLine))));
+    Assert.Equal(string.Concat(records.Select(r => new string(r[0], 1100) + Environment.NewLine)),
+      File.ReadAllText(file));
   }
 
   /// <summary>
   /// The same for <see cref="RollingFileAppender"/>, which inherits the appends.
   /// </summary>
-  [TestCase(true)]
-  [TestCase(false)]
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
   public void SharedLockRollingWritersKeepEachOthersRecordsWhole(bool isBatch)
   {
     using AutoTempFolder folder = new();
@@ -497,15 +489,15 @@ public sealed class FileAppenderTest
     writers[0].Close();
     writers[1].Close();
 
-    Assert.That(File.ReadAllText(file), Is.EqualTo(new string('a', 1100) + Environment.NewLine
-      + new string('b', 1100) + Environment.NewLine + new string('c', 1100) + Environment.NewLine));
+    Assert.Equal(new string('a', 1100) + Environment.NewLine
+      + new string('b', 1100) + Environment.NewLine + new string('c', 1100) + Environment.NewLine, File.ReadAllText(file));
   }
 
   /// <summary>
   /// A header longer than the writer's buffer, also with <c>ImmediateFlush=true</c>, used to be
   /// written after the lock was released, over the other writer's records.
   /// </summary>
-  [Test]
+  [Fact]
   public void ALongHeaderDoesNotOverwriteTheOtherWriter()
   {
     using AutoTempFolder folder = new();
@@ -522,16 +514,17 @@ public sealed class FileAppenderTest
     first.Close();
     second.Close();
 
-    Assert.That(File.ReadAllText(file), Is.EqualTo("first" + Environment.NewLine + header
-      + "again" + Environment.NewLine + "second" + Environment.NewLine));
+    Assert.Equal("first" + Environment.NewLine + header
+      + "again" + Environment.NewLine + "second" + Environment.NewLine, File.ReadAllText(file));
   }
 
   /// <summary>
   /// A footer longer than the writer's buffer is written and closed under one lock, so the other
   /// writer's records survive.
   /// </summary>
-  [TestCase(true)]
-  [TestCase(false)]
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
   public void ALongFooterDoesNotOverwriteTheOtherWriter(bool isMinimalLock)
   {
     using AutoTempFolder folder = new();
@@ -546,16 +539,17 @@ public sealed class FileAppenderTest
     second.DoAppend(CreateEvent("again"));
     second.Close();
 
-    Assert.That(File.ReadAllText(file), Is.EqualTo("first" + Environment.NewLine + "second" + Environment.NewLine
-      + footer + "again" + Environment.NewLine));
+    Assert.Equal("first" + Environment.NewLine + "second" + Environment.NewLine
+      + footer + "again" + Environment.NewLine, File.ReadAllText(file));
   }
 
   /// <summary>
   /// A layout that throws after writing more than the writer's buffer used to leave its text behind,
   /// to be written later at a stale offset over the other writer's records.
   /// </summary>
-  [TestCase(true)]
-  [TestCase(false)]
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
   public void ALayoutThrowingHalfwayDoesNotOverwriteTheOtherWriter(bool isImmediateFlush)
   {
     using AutoTempFolder folder = new();
@@ -574,14 +568,14 @@ public sealed class FileAppenderTest
     second.Close();
 
     // The broken record is cut and glued to the next one, but nothing is overwritten.
-    Assert.That(File.ReadAllText(file), Is.EqualTo(new string('x', 1500) + "second" + Environment.NewLine
-      + "first" + Environment.NewLine));
+    Assert.Equal(new string('x', 1500) + "second" + Environment.NewLine
+      + "first" + Environment.NewLine, File.ReadAllText(file));
   }
 
   /// <summary>
   /// Footer and close take the lock once; a nested attempt inside them does not take it again.
   /// </summary>
-  [Test]
+  [Fact]
   public void CloseTakesTheLockOnce()
   {
     using AutoTempFolder folder = new();
@@ -593,15 +587,14 @@ public sealed class FileAppenderTest
 
     appender.Close();
 
-    Assert.That(lockingModel.Acquired, Is.EqualTo(1));
+    Assert.Equal(1, lockingModel.Acquired);
   }
 
   /// <summary>
   /// A lock that cannot be had at close is reported, not thrown, and waited for once, not again for
   /// footer and close; the file is still closed.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void CloseWithTheLockHeldDoesNotThrow()
   {
     using AutoTempFolder folder = new();
@@ -613,19 +606,20 @@ public sealed class FileAppenderTest
 
     using (new HeldLock(file))
     {
-      Assert.DoesNotThrow(appender.Close);
+      Assert.Null(Record.Exception(appender.Close));
     }
 
-    Assert.That(lockingModel.Acquired, Is.EqualTo(1));
-    Assert.That(lockingModel.Closed, Is.EqualTo(lockingModel.Opened));
+    Assert.Equal(1, lockingModel.Acquired);
+    Assert.Equal(lockingModel.Opened, lockingModel.Closed);
   }
 
   /// <summary>
   /// <c>ImmediateFlush=false</c> has no effect with the shared locks, and says so once per activation.
   /// </summary>
-  [TestCase(typeof(FileAppender.MinimalLock), 1)]
-  [TestCase(typeof(FileAppender.ExclusiveLock), 0)]
-  [TestCase(typeof(FileAppender.InterProcessLock), 1)]
+  [Theory]
+  [InlineData(typeof(FileAppender.MinimalLock), 1)]
+  [InlineData(typeof(FileAppender.ExclusiveLock), 0)]
+  [InlineData(typeof(FileAppender.InterProcessLock), 1)]
   public void ImmediateFlushFalseIsReportedAsIgnored(Type lockingModel, int warnings)
   {
     using AutoTempFolder folder = new();
@@ -641,13 +635,13 @@ public sealed class FileAppenderTest
     });
     appender.Close();
 
-    Assert.That(messages.FindAll(m => m.Message.IndexOf("ImmediateFlush=false is ignored", StringComparison.Ordinal) >= 0), Has.Count.EqualTo(warnings));
+    Assert.Equal(warnings, messages.FindAll(m => m.Message.IndexOf("ImmediateFlush=false is ignored", StringComparison.Ordinal) >= 0).Count);
   }
 
   /// <summary>
   /// Control: <see cref="FileAppender.ExclusiveLock"/> still buffers with <c>ImmediateFlush=false</c>.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheExclusiveLockStillBuffers()
   {
     using AutoTempFolder folder = new();
@@ -660,8 +654,8 @@ public sealed class FileAppenderTest
     string beforeClose = ReadWhileOpen(file);
     appender.Close();
 
-    Assert.That(beforeClose, Is.Empty);
-    Assert.That(File.ReadAllText(file), Is.EqualTo("buffered" + Environment.NewLine));
+    Assert.Empty(beforeClose);
+    Assert.Equal("buffered" + Environment.NewLine, File.ReadAllText(file));
   }
 
   private static FileAppender CreateSharedAppender(string file, bool isMinimalLock, string? footer = null)
@@ -713,8 +707,7 @@ public sealed class FileAppenderTest
   /// <summary>
   /// Without an open writer close takes no lock, but a subclass overriding <c>CloseWriter</c> is still called.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void CloseAfterAFailedOpenStillCallsTheSubclass()
   {
     using AutoTempFolder folder = new();
@@ -735,7 +728,7 @@ public sealed class FileAppenderTest
       appender.Close();
     }
 
-    Assert.That(appender.Closes, Is.EqualTo(closes + 1));
+    Assert.Equal(closes + 1, appender.Closes);
   }
 
   /// <summary>Counts the calls to <see cref="CloseWriter"/>.</summary>
@@ -755,34 +748,33 @@ public sealed class FileAppenderTest
   /// The wait for the inter process lock happens while the appender lock is held, so it has to be
   /// bounded by default: a lock nobody releases would otherwise suspend all logging for good.
   /// </summary>
-  [Test]
+  [Fact]
   public void LockTimeoutMillisDefaultsToAFiniteValue()
-    => Assert.That(new FileAppender.InterProcessLock().LockTimeoutMillis, Is.EqualTo(10000));
+    => Assert.Equal(10000, new FileAppender.InterProcessLock().LockTimeoutMillis);
 
   /// <summary>
   /// Timeout.Infinite restores waiting indefinitely and 0 gives up at once; any other negative
   /// value has no meaning and is rejected rather than reinterpreted.
   /// </summary>
-  [Test]
+  [Fact]
   public void LockTimeoutMillisRejectsNegativeValuesExceptInfinite()
   {
     FileAppender.InterProcessLock lockingModel = new();
 
-    Assert.That(() => lockingModel.LockTimeoutMillis = -2, Throws.TypeOf<ArgumentOutOfRangeException>());
+    Assert.Throws<ArgumentOutOfRangeException>(() => lockingModel.LockTimeoutMillis = -2);
 
     lockingModel.LockTimeoutMillis = Timeout.Infinite;
-    Assert.That(lockingModel.LockTimeoutMillis, Is.EqualTo(Timeout.Infinite));
+    Assert.Equal(Timeout.Infinite, lockingModel.LockTimeoutMillis);
 
     lockingModel.LockTimeoutMillis = 0;
-    Assert.That(lockingModel.LockTimeoutMillis, Is.EqualTo(0));
+    Assert.Equal(0, lockingModel.LockTimeoutMillis);
   }
 
   /// <summary>
   /// When something else holds the lock and does not let go, the event is dropped rather than the
   /// logging thread being blocked forever.
   /// </summary>
-  [Test]
-  [NonParallelizable]
+  [Fact]
   public void AcquireLockGivesUpWhenTheLockIsHeldTooLong()
   {
     const string appenderFile = "log4net_lock_timeout_test";
@@ -811,15 +803,16 @@ public sealed class FileAppenderTest
 
     try
     {
-      Assert.That(held.Wait(TimeSpan.FromSeconds(10)), Is.True, "the contending thread never took the mutex");
+      Assert.True(held.Wait(TimeSpan.FromSeconds(10)), "the contending thread never took the mutex");
 
       Stream? stream = null;
       Stopwatch stopwatch = Stopwatch.StartNew();
       LogLog.ExecuteWithoutEmittingInternalMessages(() => stream = lockingModel.AcquireLock());
       stopwatch.Stop();
 
-      Assert.That(stream, Is.Null, "the lock was reported as acquired while another thread held it");
-      Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
+      // the lock was reported as acquired while another thread held it
+      Assert.Null(stream);
+      Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10));
     }
     finally
     {
@@ -836,8 +829,9 @@ public sealed class FileAppenderTest
   /// A best fit fallback wrote U+FF1C as <c>&lt;</c> after the layout had nothing to escape, so
   /// content could close its event and add a forged one. The root declares the prefix for net462.
   /// </summary>
-  [TestCase("iso-8859-1")]
-  [TestCase("windows-1252")]
+  [Theory]
+  [InlineData("iso-8859-1")]
+  [InlineData("windows-1252")]
   public void ContentCannotForgeAnXmlEventThroughTheEncoding(string encodingName)
   {
     using AutoTempFolder folder = new();
@@ -857,16 +851,16 @@ public sealed class FileAppenderTest
 
     XmlDocument document = new();
     document.LoadXml($"<log xmlns:log4j=\"log4net\">{File.ReadAllText(file, encoding)}</log>");
-    Assert.That(document.SelectNodes("//*[local-name()='event']")!, Has.Count.EqualTo(1));
-    Assert.That(document.SelectSingleNode("//*[local-name()='message']")!.InnerText,
-      Does.StartWith(@"mallory\uff1c/log4j:message\uff1e"));
+    Assert.Single(document.SelectNodes("//*[local-name()='event']")!);
+    Assert.StartsWith(@"mallory\uff1c/log4j:message\uff1e",
+      document.SelectSingleNode("//*[local-name()='message']")!.InnerText, StringComparison.Ordinal);
   }
 
   /// <summary>
   /// A code page without a backslash cannot write the escape, and the writer stopped at the first
   /// character the page lacks, for every later event.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnEncodingWithoutABackslashDoesNotStopTheFile()
   {
     using AutoTempFolder folder = new();
@@ -881,14 +875,14 @@ public sealed class FileAppenderTest
     }
     appender.Close();
 
-    Assert.That(File.ReadAllText(file, encoding), Is.EqualTo("alice;bob?example.org;carol;"));
+    Assert.Equal("alice;bob?example.org;carol;", File.ReadAllText(file, encoding));
   }
 
   /// <summary>
   /// An XML layout needs <c>[</c> for CDATA, which this code page lacks. The file is then not
   /// well-formed, but no event is lost.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnXmlLayoutInAnEncodingWithoutABackslashKeepsWriting()
   {
     using AutoTempFolder folder = new();
@@ -904,7 +898,7 @@ public sealed class FileAppenderTest
     appender.Close();
 
     string text = File.ReadAllText(file, encoding);
-    Assert.That(text, Contains.Substring("<!?CDATA?<<<<<&&&&&??>").Using(StringComparison.Ordinal));
-    Assert.That(text, Contains.Substring(">carol</log4j:message>").Using(StringComparison.Ordinal));
+    Assert.Contains("<!?CDATA?<<<<<&&&&&??>", text, StringComparison.Ordinal);
+    Assert.Contains(">carol</log4j:message>", text, StringComparison.Ordinal);
   }
 }

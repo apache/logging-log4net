@@ -18,7 +18,7 @@
 #endregion
 
 using log4net.Appender;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Tests.Appender;
 
@@ -29,13 +29,12 @@ namespace log4net.Tests.Appender;
 /// Used for internal unit testing the <see cref="AppenderCollection"/> class.
 /// </remarks>
 /// <author>Carlos Muñoz</author>
-[TestFixture]
 public class AppenderCollectionTest
 {
   /// <summary>
   /// Verifies that ToArray returns the elements of the <see cref="AppenderCollection"/>
   /// </summary>
-  [Test]
+  [Fact]
   public void ToArrayTest()
   {
     AppenderCollection appenderCollection = [];
@@ -44,11 +43,11 @@ public class AppenderCollectionTest
 
     IAppender[] appenderArray = appenderCollection.ToArray();
 
-    Assert.That(appenderArray, Has.Length.EqualTo(1));
-    Assert.That(appenderArray[0], Is.EqualTo(appender));
+    Assert.Single(appenderArray);
+    Assert.Equal(appender, appenderArray[0]);
   }
 
-  [Test]
+  [Fact]
   public void ReadOnlyToArrayTest()
   {
     AppenderCollection appenderCollection = [];
@@ -58,20 +57,18 @@ public class AppenderCollectionTest
 
     IAppender[] appenderArray = readonlyAppenderCollection.ToArray();
 
-    Assert.That(appenderArray, Has.Length.EqualTo(1));
-    Assert.That(appenderArray[0], Is.EqualTo(appender));
+    Assert.Single(appenderArray);
+    Assert.Equal(appender, appenderArray[0]);
   }
 
   /// <summary>
   /// An index out of range is reported under the name of the indexer's parameter.
   /// </summary>
-  [Test]
+  [Fact]
   public void AnIndexOutOfRangeNamesTheIndex()
   {
     AppenderCollection appenderCollection = [];
 
-    Assert.That(() => appenderCollection[-1],
-      Throws.TypeOf<System.ArgumentOutOfRangeException>()
-        .With.Property(nameof(System.ArgumentOutOfRangeException.ParamName)).EqualTo("index"));
+    Assert.Throws<System.ArgumentOutOfRangeException>("index", () => appenderCollection[-1]);
   }
 }

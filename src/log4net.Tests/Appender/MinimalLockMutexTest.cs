@@ -27,7 +27,7 @@ using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 using log4net.Util;
 
-using NUnit.Framework;
+using Xunit;
 
 using PeanutButter.Utils;
 
@@ -40,16 +40,13 @@ namespace log4net.Tests.Appender;
 /// <see cref="FileAppender.InterProcessLock"/> uses: a shared open let a second writer in there,
 /// and its write replaced the first one's.
 /// </summary>
-[TestFixture]
-[NonParallelizable]
 public sealed class MinimalLockMutexTest
 {
   /// <summary>
   /// A writer that cannot get the mutex in time drops the event and reports it; once the mutex is
   /// free it writes, and it releases the mutex after each write.
   /// </summary>
-  [Test]
-  [Platform(Exclude = "Win")]
+  [PlatformFact(TestPlatforms.Unix)]
   public void AHeldMutexKeepsTheWriterOut()
   {
     using AutoTempFolder folder = new();
@@ -66,15 +63,14 @@ public sealed class MinimalLockMutexTest
     { }
     appender.Close();
 
-    Assert.That(File.ReadAllText(file), Is.EqualTo("written" + Environment.NewLine));
-    Assert.That(((RecordingErrorHandler)appender.ErrorHandler).Messages, Has.Count.EqualTo(1));
+    Assert.Equal("written" + Environment.NewLine, File.ReadAllText(file));
+    Assert.Single(((RecordingErrorHandler)appender.ErrorHandler).Messages);
   }
 
   /// <summary>
   /// Control: a reader holding the file open does not keep the writer out.
   /// </summary>
-  [Test]
-  [Platform(Exclude = "Win")]
+  [PlatformFact(TestPlatforms.Unix)]
   public void AReaderDoesNotHoldUpTheWriter()
   {
     using AutoTempFolder folder = new();
@@ -90,14 +86,13 @@ public sealed class MinimalLockMutexTest
     }
     appender.Close();
 
-    Assert.That(afterAppend, Is.EqualTo("written" + Environment.NewLine));
+    Assert.Equal("written" + Environment.NewLine, afterAppend);
   }
 
   /// <summary>
   /// An open that fails after the mutex was taken releases it, as no release follows a failed acquire.
   /// </summary>
-  [Test]
-  [Platform(Exclude = "Win")]
+  [PlatformFact(TestPlatforms.Unix)]
   public void AFailedOpenReleasesTheMutex()
   {
     using AutoTempFolder folder = new();
@@ -110,15 +105,14 @@ public sealed class MinimalLockMutexTest
       appender.DoAppend(CreateEvent("lost"));
     }
     // Throws when the failed open kept the mutex.
-    Assert.DoesNotThrow(() => new HeldLock(file).Dispose());
+    Assert.Null(Record.Exception(() => new HeldLock(file).Dispose()));
     appender.Close();
   }
 
   /// <summary>
   /// Without a writable home the runtime cannot create the mutex: one warning, and the writer goes on without it.
   /// </summary>
-  [Test]
-  [Platform(Exclude = "Win")]
+  [PlatformFact(TestPlatforms.Unix)]
   public void AMutexThatCannotBeCreatedIsReportedOnce()
   {
     List<LogLog> messages = [];
@@ -131,15 +125,14 @@ public sealed class MinimalLockMutexTest
       mutex = typeof(FileAppender).Invoke<Mutex?>("TryCreateMutex", ["Global\\no/such", "nothing"]);
     });
 
-    Assert.That(mutex, Is.Null);
-    Assert.That(messages, Has.Count.EqualTo(1));
+    Assert.Null(mutex);
+    Assert.Single(messages);
   }
 
   /// <summary>
   /// A mutex whose owner ended without releasing it counts as taken: the event is written, nothing reported.
   /// </summary>
-  [Test]
-  [Platform(Exclude = "Win")]
+  [PlatformFact(TestPlatforms.Unix)]
   public void AnAbandonedMutexCountsAsTaken()
   {
     using AutoTempFolder folder = new();
@@ -148,20 +141,19 @@ public sealed class MinimalLockMutexTest
     using Mutex abandoned = new(false, typeof(FileAppender).Invoke<string>("MutexName", [file, string.Empty]));
     Thread owner = new(() => abandoned.WaitOne());
     owner.Start();
-    Assert.That(owner.Join(TimeSpan.FromSeconds(10)), Is.True, "the owner did not end");
+    Assert.True(owner.Join(TimeSpan.FromSeconds(10)), "the owner did not end");
 
     appender.DoAppend(CreateEvent("written"));
     appender.Close();
 
-    Assert.That(File.ReadAllText(file), Is.EqualTo("written" + Environment.NewLine));
-    Assert.That(((RecordingErrorHandler)appender.ErrorHandler).Messages, Is.Empty);
+    Assert.Equal("written" + Environment.NewLine, File.ReadAllText(file));
+    Assert.Empty(((RecordingErrorHandler)appender.ErrorHandler).Messages);
   }
 
   /// <summary>
   /// Windows refuses a second writer's open already, so there the mutex is not taken.
   /// </summary>
-  [Test]
-  [Platform("Win")]
+  [PlatformFact(TestPlatforms.Windows)]
   public void WindowsTakesNoMutex()
   {
     using AutoTempFolder folder = new();
@@ -174,14 +166,13 @@ public sealed class MinimalLockMutexTest
     }
     appender.Close();
 
-    Assert.That(File.ReadAllText(file), Is.EqualTo("written" + Environment.NewLine));
+    Assert.Equal("written" + Environment.NewLine, File.ReadAllText(file));
   }
 
   /// <summary>
   /// A rolling appender with a changing file name takes the mutex of its base name, as <see cref="FileAppender.InterProcessLock"/> does.
   /// </summary>
-  [Test]
-  [Platform(Exclude = "Win")]
+  [PlatformFact(TestPlatforms.Unix)]
   public void ARollingAppenderTakesTheMutexOfItsBaseName()
   {
     using AutoTempFolder folder = new();
@@ -206,14 +197,13 @@ public sealed class MinimalLockMutexTest
     }
     appender.Close();
 
-    Assert.That(((RecordingErrorHandler)appender.ErrorHandler).Messages, Has.Count.EqualTo(1));
+    Assert.Single(((RecordingErrorHandler)appender.ErrorHandler).Messages);
   }
 
   /// <summary>
   /// Without a file name there is no mutex, and closing disposes the one there was.
   /// </summary>
-  [Test]
-  [Platform(Exclude = "Win")]
+  [PlatformFact(TestPlatforms.Unix)]
   public void TheMutexLivesFromActivationToClose()
   {
     using AutoTempFolder folder = new();
@@ -225,9 +215,9 @@ public sealed class MinimalLockMutexTest
 
     appender.Close();
 
-    Assert.That(unnamed.GetFieldValue<Mutex?>("_mutex"), Is.Null);
-    Assert.That(whileOpen, Is.Not.Null);
-    Assert.That(lockingModel.GetFieldValue<Mutex?>("_mutex"), Is.Null);
+    Assert.Null(unnamed.GetFieldValue<Mutex?>("_mutex"));
+    Assert.NotNull(whileOpen);
+    Assert.Null(lockingModel.GetFieldValue<Mutex?>("_mutex"));
   }
 
   private static FileAppender CreateMinimalLockAppender(string file)
