@@ -17,10 +17,18 @@
 //
 #endregion
 
+#if LOG4NET_NET35
+extern alias bridge;
+#endif
+
 using System;
 using System.Collections.Generic;
 using System.Net;
+#if LOG4NET_NET35
+using bridge::System.Threading.Tasks;
+#else
 using System.Threading.Tasks;
+#endif
 using log4net.Appender.Internal;
 
 namespace log4net.Tests.Appender.Internal;
@@ -77,6 +85,8 @@ internal sealed class UdpMock : IUdpConnection
     }
 
     Sent.Add((datagram, bytes));
-    return Task.FromResult(bytes);
+    TaskCompletionSource<int> sent = new();
+    sent.SetResult(bytes);
+    return sent.Task;
   }
 }

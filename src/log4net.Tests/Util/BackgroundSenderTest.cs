@@ -17,6 +17,10 @@
 //
 #endregion
 
+#if LOG4NET_NET35
+extern alias bridge;
+#endif
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -27,6 +31,10 @@ using log4net.Tests.Util.Internal;
 using log4net.Util;
 
 using Xunit;
+
+#if LOG4NET_NET35
+using CancellationToken = bridge::System.Threading.CancellationToken;
+#endif
 
 namespace log4net.Tests.Util;
 
@@ -146,7 +154,7 @@ public class BackgroundSenderTest
     {
       sendEntered.Set();
       // Answers only when Close runs out of patience and cancels.
-      token.WaitHandle.WaitOne(WaitMillis);
+      token.WaitHandle!.WaitOne(WaitMillis);
       _sink.Send(item);
     });
     try

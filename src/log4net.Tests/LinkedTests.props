@@ -1,5 +1,5 @@
 <Project>
-  <!-- Shared by log4net.Tests.Net40, .Net45 and .Net462: the tests of log4net.Tests, run on net472
+  <!-- Shared by log4net.Tests.Net35, .Net40, .Net45 and .Net462: the tests of log4net.Tests, run on net472
        against the log4net assembly compiled for $(Log4NetTargetFramework). The solution builds log4net first. -->
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
@@ -14,6 +14,7 @@
     <Platforms>AnyCPU</Platforms>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <DefineConstants>TRACE;DEBUG;$(DefineConstants)</DefineConstants>
+    <DefineConstants Condition="'$(Log4NetTargetFramework)'=='net35'">LOG4NET_NET35;$(DefineConstants)</DefineConstants>
     <NoWarn>$(NoWarn);CS1701;CS8032</NoWarn>
     <!-- The tests block on purpose to control the order of threads, and never run in parallel. -->
     <NoWarn>$(NoWarn);xUnit1030;xUnit1031;xUnit1051</NoWarn>
@@ -39,6 +40,15 @@
     <Reference Include="System.Runtime.Remoting" />
     <Reference Include="System.Web" />
   </ItemGroup>
+  <ItemGroup Condition="'$(Log4NetTargetFramework)'=='net35'">
+    <!-- log4net for 3.5 takes Task and CancellationToken from these, the tests take theirs from mscorlib. -->
+    <Reference Include="Net35.CollectionsBridge" HintPath="$(Log4NetOutputPath)Net35.CollectionsBridge.dll" Aliases="bridge" />
+    <Reference Include="Net35.Threading.Tasks" HintPath="$(Log4NetOutputPath)Net35.Threading.Tasks.dll" Aliases="bridge" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(Log4NetTargetFramework)'=='net35'">
+    <!-- The analyzer exempts Task fields, but does not recognize Task when two assemblies declare it. -->
+    <NoWarn>$(NoWarn);CA2213</NoWarn>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3.mtp-off" Version="$(XunitPackageVersion)" />
     <PackageReference Include="xunit.runner.visualstudio" Version="$(XunitRunnerVisualStudioPackageVersion)" />

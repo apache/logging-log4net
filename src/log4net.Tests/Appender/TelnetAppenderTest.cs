@@ -17,6 +17,10 @@
 //
 #endregion
 
+#if LOG4NET_NET35
+extern alias bridge;
+#endif
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -27,7 +31,11 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+#if LOG4NET_NET35
+using bridge::System.Threading.Tasks;
+#else
 using System.Threading.Tasks;
+#endif
 using System.Xml;
 using log4net.Appender;
 using log4net.Config;
@@ -699,7 +707,9 @@ public sealed class TelnetAppenderTest(ITestOutputHelper output)
     using TcpClient peer = new(IPAddress.Loopback.ToString(), ((IPEndPoint)listener.LocalEndPoint!).Port);
     using Socket accepted = listener.Accept();
 
-    handler.Invoke("OnConnect", [Task.FromResult(accepted)]);
+    TaskCompletionSource<Socket> acceptTask = new();
+    acceptTask.SetResult(accepted);
+    handler.Invoke("OnConnect", [acceptTask.Task]);
 
     Assert.Throws<ObjectDisposedException>(() => accepted.Available);
     Assert.Empty(handler.GetFieldValue<IList>("_clients"));
