@@ -58,10 +58,14 @@ public class StringMatchFilter : FilterSkeleton
   {
     if (RegexToMatch is not null)
     {
+#if NET40
+      m_regexToMatch = CreateRegex(RegexToMatch, TimeSpan.FromMilliseconds(_matchTimeoutMillis == 0 ? -1 : _matchTimeoutMillis));
+#else
       m_regexToMatch = new(RegexToMatch, RegexOptions.Compiled,
         _matchTimeoutMillis == 0
           ? Regex.InfiniteMatchTimeout
           : TimeSpan.FromMilliseconds(_matchTimeoutMillis));
+#endif
     }
   }
 
@@ -88,6 +92,9 @@ public class StringMatchFilter : FilterSkeleton
   /// The default value is 50. A legitimate match over an event runs in a fraction of that; raise it
   /// if a pattern genuinely needs longer. Setting the value to 0 restores unbounded matching and is
   /// not recommended. Changing it takes effect when <see cref="ActivateOptions"/> is called.
+  /// </para>
+  /// <para>
+  /// The .NET Framework 4.0 build needs a 4.5 or later runtime for this: the 4.0 runtime has no match timeout.
   /// </para>
   /// </remarks>
   /// <exception cref="ArgumentOutOfRangeException">The value specified is negative.</exception>
@@ -179,7 +186,11 @@ public class StringMatchFilter : FilterSkeleton
       isMatch = m_regexToMatch!.IsMatch(value);
       return true;
     }
+#if NET40
+    catch (TimeoutException) // the base class of RegexMatchTimeoutException
+#else
     catch (RegexMatchTimeoutException)
+#endif
     {
       isMatch = false;
       if (!_matchTimeoutReported)
@@ -194,6 +205,19 @@ public class StringMatchFilter : FilterSkeleton
       return false;
     }
   }
+
+#if NET40
+  /// <summary>
+  /// Creates the regex with a match timeout where the runtime has one, which the 4.0 reference assembly hides.
+  /// </summary>
+  private static Regex CreateRegex(string pattern, TimeSpan matchTimeout)
+  {
+    // Reports an invalid pattern as ArgumentException, which reflection would wrap.
+    Regex withoutTimeout = new(pattern, RegexOptions.Compiled);
+    return typeof(Regex).GetConstructor([typeof(string), typeof(RegexOptions), typeof(TimeSpan)])
+      ?.Invoke([pattern, RegexOptions.Compiled, matchTimeout]) as Regex ?? withoutTimeout;
+  }
+#endif
 
   /// <summary>
   /// Decides <paramref name="value"/> on <see cref="RegexToMatch"/> or <see cref="StringToMatch"/>.

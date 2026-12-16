@@ -22,6 +22,9 @@ using System.Globalization;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+#if NET40
+using System.Threading.Tasks;
+#endif
 using log4net.Appender.Internal;
 using log4net.Core;
 using log4net.Layout;

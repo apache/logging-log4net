@@ -32,7 +32,8 @@ namespace log4net.Layout.Pattern;
 /// </summary>
 /// <remarks>
 /// Form fields appear only after the application has read the body to its end with
-/// <see cref="HttpRequest.GetBufferedInputStream"/>, so that the layout never loads the body from the client.
+/// <c>HttpRequest.GetBufferedInputStream</c>, so that the layout never loads the body from the client.
+/// The .NET Framework 4.0 runtime cannot tell, so there they never appear.
 /// </remarks>
 /// <author>Ron Grabowski</author>
 [SuppressMessage("Microsoft.Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Reflection")]

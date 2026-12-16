@@ -1,0 +1,47 @@
+<Project>
+  <!-- Shared by log4net.Tests.Net40 and log4net.Tests.Net45: the tests of log4net.Tests, run on net462
+       against the log4net assembly compiled for $(Log4NetTargetFramework). The solution builds log4net first. -->
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <!-- net462 test assemblies can only be executed on Windows, see log4net.Tests.csproj -->
+    <IsTestProject Condition="'$(OS)' == 'Windows_NT'">true</IsTestProject>
+    <!-- The configurations in the tests name their types with this assembly name. -->
+    <AssemblyName>log4net.Tests</AssemblyName>
+    <RootNamespace>log4net.Tests</RootNamespace>
+    <OutputType>Library</OutputType>
+    <OutputPath>bin\$(Configuration)</OutputPath>
+    <Configurations>Debug;Release</Configurations>
+    <Platforms>AnyCPU</Platforms>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DefineConstants>TRACE;DEBUG;$(DefineConstants)</DefineConstants>
+    <NoWarn>$(NoWarn);CS1701;CS8032</NoWarn>
+    <VSTestLogger>quackers</VSTestLogger>
+    <AppConfig>$(MSBuildThisFileDirectory)App.config</AppConfig>
+    <Log4NetOutputPath>$(MSBuildThisFileDirectory)..\..\build\$(Configuration)\$(Log4NetTargetFramework)\</Log4NetOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)**\*.cs" Exclude="$(MSBuildThisFileDirectory)bin\**;$(MSBuildThisFileDirectory)obj\**" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\log4net\Util\CallerAssembly.cs" Link="Util\CallerAssembly.cs" />
+    <Compile Include="..\log4net\Diagnostics\CodeAnalysis\CallerArgumentExpressionAttribute.cs" Link="Diagnostics\CodeAnalysis\CallerArgumentExpressionAttribute.cs" />
+    <Compile Include="..\log4net\Diagnostics\CodeAnalysis\IsExternalInit.cs" Link="Diagnostics\CodeAnalysis\IsExternalInit.cs" />
+    <Compile Include="..\log4net\Diagnostics\CodeAnalysis\NotNullAttribute.cs" Link="Diagnostics\CodeAnalysis\NotNullAttribute.cs" />
+    <Compile Include="..\log4net\Diagnostics\CodeAnalysis\ValidatedNotNullAttribute.cs" Link="Diagnostics\CodeAnalysis\ValidatedNotNullAttribute.cs" />
+    <Compile Include="..\log4net\Util\Log4NetAssert.cs" Link="Util\Log4NetAssert.cs" />
+    <None Include="$(MSBuildThisFileDirectory)Integration\*.config" Link="Integration\%(Filename)%(Extension)" CopyToOutputDirectory="Always" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The compiled assemblies, not the project or packages: those would resolve to the net462 build. -->
+    <Reference Include="log4net" HintPath="$(Log4NetOutputPath)log4net.dll" />
+    <Reference Include="Net4x.BaseTypes" HintPath="$(Log4NetOutputPath)Net4x.BaseTypes.dll" Aliases="bt" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Runtime.Remoting" />
+    <Reference Include="System.Web" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NUnit" Version="$(NUnitPackageVersion)" />
+    <PackageReference Include="NUnit.Analyzers" Version="$(NUnitAnalyzersPackageVersion)" />
+    <PackageReference Include="NUnit3TestAdapter" Version="$(NUnit3TestAdapterPackageVersion)" />
+    <PackageReference Include="PeanutButter.Utils" Version="$(PeanutButterUtilsPackageVersion)" />
+    <PackageReference Include="Quackers.TestLogger" Version="$(QuackersTestLoggerPackageVersion)" />
+  </ItemGroup>
+</Project>

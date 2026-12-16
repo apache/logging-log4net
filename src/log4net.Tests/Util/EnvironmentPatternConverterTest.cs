@@ -30,7 +30,10 @@ namespace log4net.Tests.Util;
 [TestFixture]
 public sealed class EnvironmentPatternConverterTest
 {
-  private const string EnvironmentVariableName = "LOG4NET_TEST_TEMP";
+  /// <summary>
+  /// Unique per process: the test projects run in parallel and share the user and machine variables.
+  /// </summary>
+  private static readonly string EnvironmentVariableName = $"LOG4NET_TEST_TEMP_{System.Diagnostics.Process.GetCurrentProcess().Id}";
   private const string SystemLevelValue = "SystemLevelEnvironmentValue";
   private const string UserLevelValue = "UserLevelEnvironmentValue";
   private const string ProcessLevelValue = "ProcessLevelEnvironmentValue";
@@ -57,9 +60,9 @@ public sealed class EnvironmentPatternConverterTest
     using StringWriter sw = new();
     converter.Convert(sw, null);
 
-    Assert.That(sw.ToString(), Is.EqualTo(SystemLevelValue), "System level environment variable not expended correctly.");
-
     Environment.SetEnvironmentVariable(EnvironmentVariableName, null, EnvironmentVariableTarget.Machine);
+
+    Assert.That(sw.ToString(), Is.EqualTo(SystemLevelValue), "System level environment variable not expended correctly.");
   }
 
   /// <summary>
@@ -77,9 +80,9 @@ public sealed class EnvironmentPatternConverterTest
     using StringWriter sw = new();
     converter.Convert(sw, null);
 
-    Assert.That(sw.ToString(), Is.EqualTo(UserLevelValue), "User level environment variable not expended correctly.");
-
     Environment.SetEnvironmentVariable(EnvironmentVariableName, null, EnvironmentVariableTarget.User);
+
+    Assert.That(sw.ToString(), Is.EqualTo(UserLevelValue), "User level environment variable not expended correctly.");
   }
 
   [Test]

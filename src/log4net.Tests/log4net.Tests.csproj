@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<IsTestProject>true</IsTestProject>
-		<TargetFrameworks>net462;net10.0</TargetFrameworks>
+		<TargetFrameworks>net10.0</TargetFrameworks>
 		<!-- net462 test assemblies can only be executed on Windows: VSTest hosts them through
          TestHostNetFramework/testhost.exe, which is not part of the Linux/macOS SDK. Building
          them elsewhere only produces assemblies that cannot be run, so skip the target. -->

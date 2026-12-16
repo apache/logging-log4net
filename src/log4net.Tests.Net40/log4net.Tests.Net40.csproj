@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Log4NetTargetFramework>net40</Log4NetTargetFramework>
+  </PropertyGroup>
+  <Import Project="..\log4net.Tests\LinkedTests.props" />
+</Project>

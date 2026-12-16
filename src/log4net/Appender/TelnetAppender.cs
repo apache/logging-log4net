@@ -21,7 +21,9 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
+#if !NET40
 using System.Runtime.ExceptionServices;
+#endif
 using System.Text;
 using System.IO;
 using System.Linq;
@@ -562,7 +564,11 @@ public class TelnetAppender : AppenderSkeleton
       bool failed = false;
       try
       {
+#if NET40
+        Socket socket = acceptTask.Result;
+#else
         Socket socket = acceptTask.GetAwaiter().GetResult();
+#endif
         if (_wasDisposed)
         {
           // Accepted after Dispose swept the clients: registering it would leak it.

@@ -34,17 +34,16 @@ internal static class HttpRequestExtensions
   extension(HttpRequest request)
   {
     /// <summary>
-    /// Looks <paramref name="name"/> up in the order of the <see cref="UnvalidatedRequestValues"/> indexer,
+    /// Looks <paramref name="name"/> up in the order of the <c>UnvalidatedRequestValues</c> indexer,
     /// but in the form only after a buffered read.
     /// </summary>
     /// <param name="name">The query, form, cookie or server variable name.</param>
     /// <returns>The first value found, or <see langword="null"/>.</returns>
     internal string? GetUnvalidatedValue(string name)
     {
-      UnvalidatedRequestValues unvalidated = request.Unvalidated;
-      return unvalidated.QueryString[name]
+      return request.GetUnvalidatedQueryString()[name]
         ?? request.TryGetLoadedForm()?[name]
-        ?? unvalidated.Cookies[name]?.Value
+        ?? request.GetUnvalidatedCookies()[name]?.Value
         ?? request.ServerVariables[name];
     }
 
@@ -54,15 +53,14 @@ internal static class HttpRequestExtensions
     /// <returns>Query string, the form after a buffered read, cookies and server variables.</returns>
     internal NameValueCollection GetUnvalidatedValues()
     {
-      UnvalidatedRequestValues unvalidated = request.Unvalidated;
       // As Params: a culture comparer merges names that differ only by an ignorable character.
       NameValueCollection values = new(StringComparer.OrdinalIgnoreCase);
-      values.Add(unvalidated.QueryString);
+      values.Add(request.GetUnvalidatedQueryString());
       if (request.TryGetLoadedForm() is NameValueCollection form)
       {
         values.Add(form);
       }
-      HttpCookieCollection cookies = unvalidated.Cookies;
+      HttpCookieCollection cookies = request.GetUnvalidatedCookies();
       foreach (string name in cookies.AllKeys)
       {
         values.Add(name, cookies[name]?.Value);
@@ -79,6 +77,12 @@ internal static class HttpRequestExtensions
     /// A layout runs under the appender's lock, and a read of the form that loads the body from the
     /// client would stall every thread that logs.
     /// </remarks>
+#if NET40
+    internal NameValueCollection? TryGetLoadedForm()
+      => typeof(HttpRequest).GetProperty("ReadEntityBodyMode")?.GetValue(request, null).ToString() == "Buffered"
+        ? TryGetForm(request)
+        : null;
+#else
     internal NameValueCollection? TryGetLoadedForm()
       => request.ReadEntityBodyMode switch
       {
@@ -86,6 +90,41 @@ internal static class HttpRequestExtensions
         // None: not read yet. Classic: a read that failed is made again. Bufferless: the form is never filled.
         _ => null,
       };
+#endif
+
+#if NET40
+    /// <summary>
+    /// The query string, without request validation.
+    /// </summary>
+    private NameValueCollection GetUnvalidatedQueryString()
+      => ReadUnvalidated<NameValueCollection>(request, "QueryString") ?? ParseQueryString(request);
+
+    /// <summary>
+    /// The cookies, without request validation.
+    /// </summary>
+    private HttpCookieCollection GetUnvalidatedCookies()
+      => ReadUnvalidated<HttpCookieCollection>(request, "Cookies") ?? ParseCookies(request);
+
+    /// <summary>
+    /// The form, without request validation.
+    /// </summary>
+    private NameValueCollection? GetUnvalidatedForm() => ReadUnvalidated<NameValueCollection>(request, "Form");
+#else
+    /// <summary>
+    /// The query string, without request validation.
+    /// </summary>
+    private NameValueCollection GetUnvalidatedQueryString() => request.Unvalidated.QueryString;
+
+    /// <summary>
+    /// The cookies, without request validation.
+    /// </summary>
+    private HttpCookieCollection GetUnvalidatedCookies() => request.Unvalidated.Cookies;
+
+    /// <summary>
+    /// The form, without request validation.
+    /// </summary>
+    private NameValueCollection? GetUnvalidatedForm() => request.Unvalidated.Form;
+#endif
   }
 
   /// <summary>
@@ -97,7 +136,7 @@ internal static class HttpRequestExtensions
     {
       // Throws while the stream is not read to its end and stores nothing. The form getter would store an empty form.
       _ = request.InputStream;
-      return request.Unvalidated.Form;
+      return request.GetUnvalidatedForm();
     }
     catch (Exception e) when (e is HttpException or InvalidOperationException)
     {
@@ -106,6 +145,50 @@ internal static class HttpRequestExtensions
       return null;
     }
   }
+
+#if NET40
+  /// <summary>
+  /// Reads a property of <c>HttpRequest.Unvalidated</c>, which the runtime has from 4.5 on.
+  /// </summary>
+  /// <returns>The value, or <see langword="null"/> on the 4.0 runtime.</returns>
+  private static T? ReadUnvalidated<T>(HttpRequest request, string name)
+    where T : class
+  {
+    object? unvalidated = typeof(HttpRequest).GetProperty("Unvalidated")?.GetValue(request, null);
+    // A delegate, as PropertyInfo.GetValue would wrap the exceptions that callers handle.
+    return unvalidated is null
+      ? null
+      : ((Func<T>)Delegate.CreateDelegate(typeof(Func<T>), unvalidated, unvalidated.GetType().GetProperty(name)!.GetGetMethod()))();
+  }
+
+  /// <summary>
+  /// Parses the query string for the 4.0 runtime, where the first read of <see cref="HttpRequest.QueryString"/>
+  /// would use up the request validation of the application.
+  /// </summary>
+  private static NameValueCollection ParseQueryString(HttpRequest request)
+    => HttpUtility.ParseQueryString(request.Url.Query, request.ContentEncoding);
+
+  /// <summary>
+  /// Parses the cookies from the header, for the same reason as the query string.
+  /// </summary>
+  private static HttpCookieCollection ParseCookies(HttpRequest request)
+  {
+    HttpCookieCollection cookies = new();
+    foreach (string part in (request.ServerVariables["HTTP_COOKIE"] ?? string.Empty).Split(';'))
+    {
+      string cookie = part.Trim();
+      int separator = cookie.IndexOf('=');
+      // As ASP.NET: names starting with $ are attributes of the cookie before them.
+      if (cookie.Length > 0 && cookie[0] != '$')
+      {
+        string name = separator < 0 ? cookie : cookie.Substring(0, separator);
+        string value = separator < 0 ? string.Empty : cookie.Substring(separator + 1);
+        cookies.Add(new(name, value) { HttpOnly = true });
+      }
+    }
+    return cookies;
+  }
+#endif
 }
 
 #endif // NET462_OR_GREATER

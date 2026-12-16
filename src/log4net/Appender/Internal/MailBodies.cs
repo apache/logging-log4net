@@ -137,8 +137,13 @@ internal static class MailBodies
   /// batch. A record that does not fit even alone is cut, down to the marker when header and footer
   /// leave no room.
   /// </remarks>
+#if NET40
+  internal static List<string> Split(string? header, IList<string> records, string? footer,
+    Encoding encoding, int maxBodySize, out int cutRecords)
+#else
   internal static List<string> Split(string? header, IReadOnlyList<string> records, string? footer,
     Encoding encoding, int maxBodySize, out int cutRecords)
+#endif
   {
     // The mark opens every body, so it is part of the header for the budget and for each new body.
     header = GetByteOrderMark(encoding) + header;

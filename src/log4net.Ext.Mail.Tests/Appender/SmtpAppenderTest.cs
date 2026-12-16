@@ -28,7 +28,7 @@ using log4net.Layout;
 using log4net.Tests.Appender.Internal;
 using MailKit.Security;
 using MimeKit;
-using NUnit.Framework;
+using Xunit;
 
 namespace log4net.Ext.Mail.Tests.Appender;
 
@@ -36,8 +36,7 @@ namespace log4net.Ext.Mail.Tests.Appender;
 /// Unit tests for the MailKit based <see cref="SmtpAppender"/>. No mail leaves the
 /// process: every test drives a <see cref="FakeSmtpTransport"/>.
 /// </summary>
-[TestFixture]
-public class SmtpAppenderTest
+public sealed class SmtpAppenderTest : IDisposable
 {
   /// <summary>
   /// An <see cref="IErrorHandler"/> that collects what the appender reported.
@@ -56,18 +55,11 @@ public class SmtpAppenderTest
       => _buffer.Append(message + '\n' + e?.Message + '\n');
   }
 
-  private FakeSmtpTransport _transport = null!;
-  private SilentErrorHandler _errorHandler = null!;
+  private readonly FakeSmtpTransport _transport = new();
+  private readonly SilentErrorHandler _errorHandler = new();
 
-  [SetUp]
-  public void SetUp()
-  {
-    _transport = new FakeSmtpTransport();
-    _errorHandler = new SilentErrorHandler();
-  }
-
-  [TearDown]
-  public void TearDown() => _transport.Dispose();
+  /// <inheritdoc/>
+  public void Dispose() => _transport.Dispose();
 
   /// <summary>
   /// Creates an appender wired to <see cref="_transport"/> with the minimum required options,
@@ -113,18 +105,18 @@ public class SmtpAppenderTest
 
   private const int FlushTimeoutMillis = 30_000;
 
-  [Test]
+  [Fact]
   public void SendsOneMailPerEventWhenNotBuffering()
   {
     SmtpAppender appender = CreateAppender();
 
     Append(appender);
 
-    Assert.That(_errorHandler.Message, Is.Empty);
-    Assert.That(_transport.SentMails, Has.Count.EqualTo(1));
+    Assert.Empty(_errorHandler.Message);
+    Assert.Single(_transport.SentMails);
   }
 
-  [Test]
+  [Fact]
   public void ConnectsToConfiguredHostAndPort()
   {
     SmtpAppender appender = CreateAppender();
@@ -133,21 +125,21 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.ConnectedHost, Is.EqualTo("smtp.internal"));
-    Assert.That(_transport.ConnectedPort, Is.EqualTo(2525));
+    Assert.Equal("smtp.internal", _transport.ConnectedHost);
+    Assert.Equal(2525, _transport.ConnectedPort);
   }
 
-  [Test]
+  [Fact]
   public void DefaultPortIs25()
   {
     SmtpAppender appender = CreateAppender();
 
     Append(appender);
 
-    Assert.That(_transport.ConnectedPort, Is.EqualTo(25));
+    Assert.Equal(25, _transport.ConnectedPort);
   }
 
-  [Test]
+  [Fact]
   public void ConnectAuthenticateSendDisconnectHappenInOrder()
   {
     SmtpAppender appender = CreateAppender();
@@ -157,21 +149,21 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.Calls, Is.EqualTo(new[] { "Connect", "Authenticate", "Send", "Disconnect", "Dispose" }));
+    Assert.Equal(new[] { "Connect", "Authenticate", "Send", "Disconnect", "Dispose" }, _transport.Calls);
   }
 
-  [Test]
+  [Fact]
   public void DoesNotAuthenticateWhenAuthenticationIsNone()
   {
     SmtpAppender appender = CreateAppender();
 
     Append(appender);
 
-    Assert.That(_transport.IsAuthenticated, Is.False);
-    Assert.That(_transport.Calls, Does.Not.Contain("Authenticate"));
+    Assert.False(_transport.IsAuthenticated);
+    Assert.DoesNotContain("Authenticate", _transport.Calls);
   }
 
-  [Test]
+  [Fact]
   public void BasicAuthenticationPassesUsernameAndPassword()
   {
     SmtpAppender appender = CreateAppender();
@@ -181,13 +173,13 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.SaslMechanism, Is.Null);
+    Assert.Null(_transport.SaslMechanism);
     NetworkCredential credential = (NetworkCredential)_transport.Credentials!;
-    Assert.That(credential.UserName, Is.EqualTo("user"));
-    Assert.That(credential.Password, Is.EqualTo("secret"));
+    Assert.Equal("user", credential.UserName);
+    Assert.Equal("secret", credential.Password);
   }
 
-  [Test]
+  [Fact]
   public void NtlmAuthenticationUsesTheNtlmSaslMechanism()
   {
     SmtpAppender appender = CreateAppender();
@@ -197,35 +189,35 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.Credentials, Is.Null);
-    Assert.That(_transport.SaslMechanism, Is.InstanceOf<SaslMechanismNtlm>());
-    Assert.That(_transport.SaslMechanism!.Credentials.GetCredential(null, null).UserName, Is.EqualTo("user"));
+    Assert.Null(_transport.Credentials);
+    Assert.IsAssignableFrom<SaslMechanismNtlm>(_transport.SaslMechanism);
+    Assert.Equal("user", _transport.SaslMechanism!.Credentials.GetCredential(null, null).UserName);
   }
 
   /// <summary>An operator who configures nothing must not get a cleartext session.</summary>
-  [Test]
+  [Fact]
   public void TransportSecurityDefaultsToRequired()
-    => Assert.That(CreateAppender().TransportSecurity, Is.EqualTo(SmtpTransportSecurity.Required));
+    => Assert.Equal(SmtpTransportSecurity.Required, CreateAppender().TransportSecurity);
 
   /// <summary>The shorthand follows the default of the property it stands for.</summary>
-  [Test]
+  [Fact]
   public void EnableSslDefaultsToTrue()
-    => Assert.That(CreateAppender().EnableSsl, Is.True);
+    => Assert.True(CreateAppender().EnableSsl);
 
   /// <summary>
   /// The default port is 25, so the default must mean mandatory STARTTLS, not the downgradable Auto.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheDefaultConnectionRequiresStartTls()
   {
     SmtpAppender appender = CreateAppender();
 
     Append(appender);
 
-    Assert.That(_transport.SecureSocketOptions, Is.EqualTo(SecureSocketOptions.StartTls));
+    Assert.Equal(SecureSocketOptions.StartTls, _transport.SecureSocketOptions);
   }
 
-  [Test]
+  [Fact]
   public void EnableSslOffConnectsWithoutTransportSecurity()
   {
     SmtpAppender appender = CreateAppender();
@@ -233,14 +225,14 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.SecureSocketOptions, Is.EqualTo(SecureSocketOptions.None));
+    Assert.Equal(SecureSocketOptions.None, _transport.SecureSocketOptions);
   }
 
   /// <summary>
   /// Port 465 is implicit TLS: the session is encrypted before the SMTP greeting, so STARTTLS is
   /// never offered there and must not be demanded.
   /// </summary>
-  [Test]
+  [Fact]
   public void EnableSslOnPort465UsesImplicitTls()
   {
     SmtpAppender appender = CreateAppender();
@@ -249,14 +241,14 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.SecureSocketOptions, Is.EqualTo(SecureSocketOptions.SslOnConnect));
+    Assert.Equal(SecureSocketOptions.SslOnConnect, _transport.SecureSocketOptions);
   }
 
   /// <summary>
   /// A server doing implicit TLS on a port other than 465 cannot be reached with Required, which
   /// would try to negotiate STARTTLS there.
   /// </summary>
-  [Test]
+  [Fact]
   public void ImplicitTlsUsesSslOnConnectRegardlessOfThePort()
   {
     SmtpAppender appender = CreateAppender();
@@ -265,13 +257,13 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.SecureSocketOptions, Is.EqualTo(SecureSocketOptions.SslOnConnect));
+    Assert.Equal(SecureSocketOptions.SslOnConnect, _transport.SecureSocketOptions);
   }
 
   /// <summary>
   /// Opportunistic transport security stays available, but only for an operator who asks for it.
   /// </summary>
-  [Test]
+  [Fact]
   public void StartTlsWhenAvailableIsOpportunistic()
   {
     SmtpAppender appender = CreateAppender();
@@ -279,32 +271,32 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.SecureSocketOptions, Is.EqualTo(SecureSocketOptions.StartTlsWhenAvailable));
+    Assert.Equal(SecureSocketOptions.StartTlsWhenAvailable, _transport.SecureSocketOptions);
   }
 
   /// <summary>
   /// EnableSsl and TransportSecurity are the same setting, so they cannot disagree.
   /// </summary>
-  [Test]
+  [Fact]
   public void EnableSslIsAShorthandForTransportSecurity()
   {
     SmtpAppender appender = CreateAppender();
 
     appender.EnableSsl = false;
-    Assert.That(appender.TransportSecurity, Is.EqualTo(SmtpTransportSecurity.None));
+    Assert.Equal(SmtpTransportSecurity.None, appender.TransportSecurity);
 
     appender.EnableSsl = true;
-    Assert.That(appender.TransportSecurity, Is.EqualTo(SmtpTransportSecurity.Required));
+    Assert.Equal(SmtpTransportSecurity.Required, appender.TransportSecurity);
 
     appender.TransportSecurity = SmtpTransportSecurity.StartTlsWhenAvailable;
-    Assert.That(appender.EnableSsl, Is.True);
+    Assert.True(appender.EnableSsl);
 
     appender.TransportSecurity = SmtpTransportSecurity.None;
-    Assert.That(appender.EnableSsl, Is.False);
+    Assert.False(appender.EnableSsl);
   }
 
   /// <summary>A best fit fallback turns U+FF1C into <c>&lt;</c> after the layout. The charset stays.</summary>
-  [Test]
+  [Fact]
   public void BodyEscapesWhatTheEncodingCannotCarry()
   {
     SmtpAppender appender = CreateAppender();
@@ -312,21 +304,21 @@ public class SmtpAppenderTest
 
     Append(appender, "a\uff1cb\u00e4");
 
-    Assert.That(_transport.SentMails[0].Body, Does.StartWith("a\\uff1cb\u00e4"));
-    Assert.That(_transport.SentMails[0].BodyCharset, Is.EqualTo("iso-8859-1"));
+    Assert.StartsWith("a\\uff1cb\u00e4", _transport.SentMails[0].Body, StringComparison.Ordinal);
+    Assert.Equal("iso-8859-1", _transport.SentMails[0].BodyCharset);
   }
 
-  [Test]
+  [Fact]
   public void BodyContainsTheRenderedEvent()
   {
     SmtpAppender appender = CreateAppender();
 
     Append(appender, "something broke");
 
-    Assert.That(_transport.SentMails[0].Body, Does.Contain("something broke"));
+    Assert.Contains("something broke", _transport.SentMails[0].Body, StringComparison.Ordinal);
   }
 
-  [Test]
+  [Fact]
   public void BodyIsWrappedInLayoutHeaderAndFooter()
   {
     SmtpAppender appender = CreateAppender(header: "<<HEADER>>", footer: "<<FOOTER>>");
@@ -334,12 +326,12 @@ public class SmtpAppenderTest
     Append(appender, "the event");
 
     string body = _transport.SentMails[0].Body;
-    Assert.That(body, Does.StartWith("<<HEADER>>"));
-    Assert.That(body, Does.Contain("the event"));
-    Assert.That(body, Does.EndWith("<<FOOTER>>"));
+    Assert.StartsWith("<<HEADER>>", body, StringComparison.Ordinal);
+    Assert.Contains("the event", body, StringComparison.Ordinal);
+    Assert.EndsWith("<<FOOTER>>", body, StringComparison.Ordinal);
   }
 
-  [Test]
+  [Fact]
   public void BodyUsesTheConfiguredEncoding()
   {
     SmtpAppender appender = CreateAppender();
@@ -348,11 +340,11 @@ public class SmtpAppenderTest
     Append(appender, "weißes Schönwetter");
 
     SentMail mail = _transport.SentMails[0];
-    Assert.That(mail.BodyCharset, Is.EqualTo("utf-8"));
-    Assert.That(mail.Body, Does.Contain("weißes Schönwetter"));
+    Assert.Equal("utf-8", mail.BodyCharset);
+    Assert.Contains("weißes Schönwetter", mail.Body, StringComparison.Ordinal);
   }
 
-  [Test]
+  [Fact]
   public void SubjectIsSet()
   {
     SmtpAppender appender = CreateAppender();
@@ -360,10 +352,10 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.SentMails[0].Subject, Is.EqualTo("error in production"));
+    Assert.Equal("error in production", _transport.SentMails[0].Subject);
   }
 
-  [Test]
+  [Fact]
   public void SubjectUsesTheConfiguredEncoding()
   {
     SmtpAppender appender = CreateAppender();
@@ -373,12 +365,12 @@ public class SmtpAppenderTest
     Append(appender);
 
     SentMail mail = _transport.SentMails[0];
-    Assert.That(mail.Subject, Is.EqualTo("Störung im Betrieb"));
+    Assert.Equal("Störung im Betrieb", mail.Subject);
     // A non-ASCII subject must be transfer-encoded, naming the configured charset.
-    Assert.That(mail.RawSubjectHeader.ToLowerInvariant(), Does.Contain("utf-8"));
+    Assert.Contains("utf-8", mail.RawSubjectHeader.ToLowerInvariant(), StringComparison.Ordinal);
   }
 
-  [Test]
+  [Fact]
   public void FromAndToAreSet()
   {
     SmtpAppender appender = CreateAppender();
@@ -388,11 +380,11 @@ public class SmtpAppenderTest
     Append(appender);
 
     SentMail mail = _transport.SentMails[0];
-    Assert.That(mail.From, Is.EqualTo(new[] { "logger@example.com" }));
-    Assert.That(mail.To, Is.EqualTo(new[] { "ops@example.com" }));
+    Assert.Equal(new[] { "logger@example.com" }, mail.From);
+    Assert.Equal(new[] { "ops@example.com" }, mail.To);
   }
 
-  [Test]
+  [Fact]
   public void CcAndBccAreOmittedWhenNotConfigured()
   {
     SmtpAppender appender = CreateAppender();
@@ -400,12 +392,12 @@ public class SmtpAppenderTest
     Append(appender);
 
     SentMail mail = _transport.SentMails[0];
-    Assert.That(mail.Cc, Is.Empty);
-    Assert.That(mail.Bcc, Is.Empty);
-    Assert.That(mail.ReplyTo, Is.Empty);
+    Assert.Empty(mail.Cc);
+    Assert.Empty(mail.Bcc);
+    Assert.Empty(mail.ReplyTo);
   }
 
-  [Test]
+  [Fact]
   public void ReplyToIsSet()
   {
     SmtpAppender appender = CreateAppender();
@@ -413,10 +405,10 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.SentMails[0].ReplyTo, Is.EqualTo(new[] { "noreply@example.com" }));
+    Assert.Equal(new[] { "noreply@example.com" }, _transport.SentMails[0].ReplyTo);
   }
 
-  [Test]
+  [Fact]
   public void CommaDelimitedRecipientsAreAllAdded()
   {
     SmtpAppender appender = CreateAppender();
@@ -427,12 +419,12 @@ public class SmtpAppenderTest
     Append(appender);
 
     SentMail mail = _transport.SentMails[0];
-    Assert.That(mail.To, Is.EqualTo(new[] { "a@example.com", "b@example.com" }));
-    Assert.That(mail.Cc, Is.EqualTo(new[] { "c@example.com", "d@example.com" }));
-    Assert.That(mail.Bcc, Is.EqualTo(new[] { "e@example.com", "f@example.com" }));
+    Assert.Equal(new[] { "a@example.com", "b@example.com" }, mail.To);
+    Assert.Equal(new[] { "c@example.com", "d@example.com" }, mail.Cc);
+    Assert.Equal(new[] { "e@example.com", "f@example.com" }, mail.Bcc);
   }
 
-  [Test]
+  [Fact]
   public void SemicolonDelimitedRecipientsAreAllAdded()
   {
     SmtpAppender appender = CreateAppender();
@@ -442,11 +434,11 @@ public class SmtpAppenderTest
     Append(appender);
 
     SentMail mail = _transport.SentMails[0];
-    Assert.That(mail.To, Is.EqualTo(new[] { "a@example.com", "b@example.com" }));
-    Assert.That(mail.Bcc, Is.EqualTo(new[] { "e@example.com", "f@example.com" }));
+    Assert.Equal(new[] { "a@example.com", "b@example.com" }, mail.To);
+    Assert.Equal(new[] { "e@example.com", "f@example.com" }, mail.Bcc);
   }
 
-  [Test]
+  [Fact]
   public void DisplayNamesContainingCommasSurviveParsing()
   {
     SmtpAppender appender = CreateAppender();
@@ -454,10 +446,10 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.SentMails[0].To, Is.EqualTo(new[] { "john@example.com", "jane@example.com" }));
+    Assert.Equal(new[] { "john@example.com", "jane@example.com" }, _transport.SentMails[0].To);
   }
 
-  [Test]
+  [Fact]
   public void LeadingAndTrailingSeparatorsAreTrimmedFromRecipients()
   {
     SmtpAppender appender = CreateAppender();
@@ -465,14 +457,15 @@ public class SmtpAppenderTest
     appender.Cc = ";cc@example.com,";
     appender.Bcc = ",bcc@example.com,";
 
-    Assert.That(appender.To, Is.EqualTo("to@example.com"));
-    Assert.That(appender.Cc, Is.EqualTo("cc@example.com"));
-    Assert.That(appender.Bcc, Is.EqualTo("bcc@example.com"));
+    Assert.Equal("to@example.com", appender.To);
+    Assert.Equal("cc@example.com", appender.Cc);
+    Assert.Equal("bcc@example.com", appender.Bcc);
   }
 
-  [TestCase(MailPriority.Low, MessagePriority.NonUrgent)]
-  [TestCase(MailPriority.Normal, MessagePriority.Normal)]
-  [TestCase(MailPriority.High, MessagePriority.Urgent)]
+  [Theory]
+  [InlineData(MailPriority.Low, MessagePriority.NonUrgent)]
+  [InlineData(MailPriority.Normal, MessagePriority.Normal)]
+  [InlineData(MailPriority.High, MessagePriority.Urgent)]
   public void PriorityIsMappedOntoTheMimePriorityHeader(MailPriority configured, MessagePriority expected)
   {
     SmtpAppender appender = CreateAppender();
@@ -480,30 +473,30 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.SentMails[0].Priority, Is.EqualTo(expected));
+    Assert.Equal(expected, _transport.SentMails[0].Priority);
   }
 
-  [Test]
+  [Fact]
   public void DefaultPriorityIsNormal()
   {
     SmtpAppender appender = CreateAppender();
 
-    Assert.That(appender.Priority, Is.EqualTo(MailPriority.Normal));
+    Assert.Equal(MailPriority.Normal, appender.Priority);
   }
 
-  [Test]
+  [Fact]
   public void TransportIsDisconnectedAndDisposedAfterSending()
   {
     SmtpAppender appender = CreateAppender();
 
     Append(appender);
 
-    Assert.That(_transport.DisconnectedWithQuit, Is.True);
-    Assert.That(_transport.IsConnected, Is.False);
-    Assert.That(_transport.IsDisposed, Is.True);
+    Assert.True(_transport.DisconnectedWithQuit);
+    Assert.False(_transport.IsConnected);
+    Assert.True(_transport.IsDisposed);
   }
 
-  [Test]
+  [Fact]
   public void TransportIsDisconnectedAndDisposedWhenSendingFails()
   {
     SmtpAppender appender = CreateAppender();
@@ -511,25 +504,26 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.Calls, Does.Contain("Disconnect"));
-    Assert.That(_transport.IsDisposed, Is.True);
+    Assert.Contains("Disconnect", _transport.Calls);
+    Assert.True(_transport.IsDisposed);
   }
 
-  [Test]
+  [Fact]
   public void SendFailureIsReportedToTheErrorHandlerAndNotThrown()
   {
     SmtpAppender appender = CreateAppender();
     _transport.SendException = new InvalidOperationException("relay refused");
 
-    Assert.DoesNotThrow(() => Append(appender));
+    Append(appender);
 
-    Assert.That(_errorHandler.Message, Does.Contain("Failed to send a message."));
-    Assert.That(_errorHandler.Message, Does.Contain("relay refused"));
+    Assert.Contains("Failed to send a message.", _errorHandler.Message, StringComparison.Ordinal);
+    Assert.Contains("relay refused", _errorHandler.Message, StringComparison.Ordinal);
   }
 
-  [TestCase(nameof(SmtpAppender.SmtpHost))]
-  [TestCase(nameof(SmtpAppender.From))]
-  [TestCase(nameof(SmtpAppender.To))]
+  [Theory]
+  [InlineData(nameof(SmtpAppender.SmtpHost))]
+  [InlineData(nameof(SmtpAppender.From))]
+  [InlineData(nameof(SmtpAppender.To))]
   public void MissingRequiredOptionIsReportedToTheErrorHandler(string option)
   {
     SmtpAppender appender = CreateAppender();
@@ -546,13 +540,13 @@ public class SmtpAppenderTest
         break;
     }
 
-    Assert.DoesNotThrow(() => Append(appender));
+    Append(appender);
 
-    Assert.That(_transport.SentMails, Is.Empty);
-    Assert.That(_errorHandler.Message, Does.Contain(option));
+    Assert.Empty(_transport.SentMails);
+    Assert.Contains(option, _errorHandler.Message, StringComparison.Ordinal);
   }
 
-  [Test]
+  [Fact]
   public void EachSendUsesAFreshTransport()
   {
     List<FakeSmtpTransport> transports = [];
@@ -578,12 +572,12 @@ public class SmtpAppenderTest
     appender.DoAppend(CreateEvent("second"));
     appender.Flush(FlushTimeoutMillis);
 
-    Assert.That(transports, Has.Count.EqualTo(2));
-    Assert.That(transports[0].SentMails[0].Body, Does.Contain("first"));
-    Assert.That(transports[1].SentMails[0].Body, Does.Contain("second"));
+    Assert.Equal(2, transports.Count);
+    Assert.Contains("first", transports[0].SentMails[0].Body, StringComparison.Ordinal);
+    Assert.Contains("second", transports[1].SentMails[0].Body, StringComparison.Ordinal);
   }
 
-  [Test]
+  [Fact]
   public void BufferedEventsAreSentInASingleMail()
   {
     SmtpAppender appender = CreateAppender();
@@ -593,43 +587,45 @@ public class SmtpAppenderTest
     appender.DoAppend(CreateEvent("one"));
     appender.DoAppend(CreateEvent("two"));
     appender.DoAppend(CreateEvent("three"));
-    Assert.That(_transport.SentMails, Is.Empty, "the buffer is not full yet");
+    Assert.Empty(_transport.SentMails); // the buffer is not full yet
 
-    Assert.That(appender.Flush(FlushTimeoutMillis), Is.True);
+    Assert.True(appender.Flush(FlushTimeoutMillis));
 
-    Assert.That(_transport.SentMails, Has.Count.EqualTo(1));
+    Assert.Single(_transport.SentMails);
     string body = _transport.SentMails[0].Body;
-    Assert.That(body, Does.Contain("one"));
-    Assert.That(body, Does.Contain("two"));
-    Assert.That(body, Does.Contain("three"));
+    Assert.Contains("one", body, StringComparison.Ordinal);
+    Assert.Contains("two", body, StringComparison.Ordinal);
+    Assert.Contains("three", body, StringComparison.Ordinal);
   }
 
   /// <summary>
   /// SMTP allows a CR only before LF. A lone CR from content goes out quoted-printable as <c>=0D</c>, so a
   /// strict relay accepts the mail, and comes back as CR.
   /// </summary>
-  [TestCase("login failed for user mallory\rx", TestName = "ALoneCarriageReturn")]
-  [TestCase("a line\r.and a dot after it", TestName = "ADotAfterALoneCarriageReturn")]
+  [Theory]
+  [InlineData("login failed for user mallory\rx")] // ALoneCarriageReturn
+  [InlineData("a line\r.and a dot after it")] // ADotAfterALoneCarriageReturn
   public void ALoneCarriageReturnDoesNotReachTheWireBare(string message)
   {
     SmtpAppender appender = CreateAppender();
 
     Append(appender, message);
 
-    Assert.That(_transport.SentMails, Has.Count.EqualTo(1));
-    Assert.That(_transport.SentMails[0].HasBareCarriageReturn(), Is.False);
-    Assert.That(_transport.SentMails[0].BodyTransferEncoding, Is.EqualTo(ContentEncoding.QuotedPrintable));
-    Assert.That(_transport.SentMails[0].Body, Contains.Substring(message).Using(StringComparison.Ordinal));
+    Assert.Single(_transport.SentMails);
+    Assert.False(_transport.SentMails[0].HasBareCarriageReturn());
+    Assert.Equal(ContentEncoding.QuotedPrintable, _transport.SentMails[0].BodyTransferEncoding);
+    Assert.Contains(message, _transport.SentMails[0].Body, StringComparison.Ordinal);
   }
 
   /// <summary>
   /// In UTF-16 the bytes of CR and LF occur inside other characters, which quoted-printable would treat as
   /// line breaks: such a body goes out base64.
   /// </summary>
-  [TestCase("utf-16", TestName = "Utf16")]
-  [TestCase("utf-32", TestName = "Utf32")]
-  [TestCase("utf-32BE", TestName = "Utf32BigEndian")]
-  [TestCase("unicodeFFFE", TestName = "Utf16BigEndian")]
+  [Theory]
+  [InlineData("utf-16")] // Utf16
+  [InlineData("utf-32")] // Utf32
+  [InlineData("utf-32BE")] // Utf32BigEndian
+  [InlineData("unicodeFFFE")] // Utf16BigEndian
   public void AUtf16OrUtf32BodyGoesOutBase64(string encoding)
   {
     SmtpAppender appender = CreateAppender();
@@ -637,16 +633,16 @@ public class SmtpAppenderTest
 
     Append(appender, "a\rb \u0a41");
 
-    Assert.That(_transport.SentMails[0].HasBareCarriageReturn(), Is.False);
-    Assert.That(_transport.SentMails[0].BodyTransferEncoding, Is.EqualTo(ContentEncoding.Base64));
-    Assert.That(_transport.SentMails[0].Body, Contains.Substring("a\rb \u0a41").Using(StringComparison.Ordinal));
+    Assert.False(_transport.SentMails[0].HasBareCarriageReturn());
+    Assert.Equal(ContentEncoding.Base64, _transport.SentMails[0].BodyTransferEncoding);
+    Assert.Contains("a\rb \u0a41", _transport.SentMails[0].Body, StringComparison.Ordinal);
   }
 
   /// <summary>
   /// The name <c>utf-16</c> leaves the byte order to the first two bytes of the body. The appender
   /// writes its own mark there, so U+FFFE from the first record is text and not a mark.
   /// </summary>
-  [Test]
+  [Fact]
   public void AUtf16BodyStartsWithAByteOrderMark()
   {
     SmtpAppender appender = CreateAppender();
@@ -659,12 +655,12 @@ public class SmtpAppenderTest
     using System.IO.MemoryStream content = new();
     ((TextPart)received.Body!).Content!.DecodeTo(content);
     byte[] expected = [0xFF, 0xFE, .. Encoding.Unicode.GetBytes("\ufffelogin failed for mallory" + Environment.NewLine)];
-    Assert.That(_transport.SentMails[0].BodyCharset, Is.EqualTo("utf-16").IgnoreCase);
-    Assert.That(content.ToArray(), Is.EqualTo(expected));
+    Assert.Equal("utf-16", _transport.SentMails[0].BodyCharset, ignoreCase: true);
+    Assert.Equal(expected, content.ToArray());
   }
 
   /// <summary>The name <c>utf-32</c> leaves the byte order open too, and U+FFFE could pass for a mark there.</summary>
-  [Test]
+  [Fact]
   public void AUtf32BodyStartsWithAByteOrderMark()
   {
     SmtpAppender appender = CreateAppender();
@@ -677,39 +673,39 @@ public class SmtpAppenderTest
     using System.IO.MemoryStream content = new();
     ((TextPart)received.Body!).Content!.DecodeTo(content);
     byte[] expected = [0xFF, 0xFE, 0, 0, .. Encoding.UTF32.GetBytes("\ufffelogin failed for mallory" + Environment.NewLine)];
-    Assert.That(_transport.SentMails[0].BodyCharset, Is.EqualTo("utf-32").IgnoreCase);
-    Assert.That(content.ToArray(), Is.EqualTo(expected));
+    Assert.Equal("utf-32", _transport.SentMails[0].BodyCharset, ignoreCase: true);
+    Assert.Equal(expected, content.ToArray());
   }
 
   /// <summary>1 MiB stays under the 10 MB limit of common servers even when quoted-printable triples it.</summary>
-  [Test]
+  [Fact]
   public void MaxBodySizeDefaultsTo1MiB()
-    => Assert.That(CreateAppender().MaxBodySize, Is.EqualTo(1048576));
+    => Assert.Equal(1048576, CreateAppender().MaxBodySize);
 
   /// <summary>Below 4096 header and footer would crowd out the records.</summary>
-  [Test]
+  [Fact]
   public void MaxBodySizeRejectsValuesBelow4096()
-    => Assert.That(() => CreateAppender().MaxBodySize = 4095, Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => CreateAppender().MaxBodySize = 4095);
 
   /// <summary>
   /// A server refuses an oversize mail as a whole, so a batch over the budget goes out as several
   /// mails, each with header and footer.
   /// </summary>
-  [Test]
+  [Fact]
   public void ABatchOverTheBudgetIsSplitIntoSeveralMails()
   {
     SmtpAppender appender = CreateBatchAppender();
 
     SendBatch(appender, new string('a', 1500), new string('b', 1500), new string('c', 1500), new string('d', 1500));
 
-    Assert.That(_transport.SentMails, Has.Count.EqualTo(2));
-    Assert.That(Lf(_transport.SentMails[0].Body), Is.EqualTo(Body(new string('a', 1500), new string('b', 1500))));
-    Assert.That(Lf(_transport.SentMails[1].Body), Is.EqualTo(Body(new string('c', 1500), new string('d', 1500))));
-    Assert.That(_errorHandler.Message, Is.Empty);
+    Assert.Equal(2, _transport.SentMails.Count);
+    Assert.Equal(Body(new string('a', 1500), new string('b', 1500)), Lf(_transport.SentMails[0].Body));
+    Assert.Equal(Body(new string('c', 1500), new string('d', 1500)), Lf(_transport.SentMails[1].Body));
+    Assert.Empty(_errorHandler.Message);
   }
 
   /// <summary>A record that does not fit even alone is cut and reported.</summary>
-  [Test]
+  [Fact]
   public void ARecordOverTheBudgetIsCutAndReported()
   {
     SmtpAppender appender = CreateBatchAppender();
@@ -717,13 +713,13 @@ public class SmtpAppenderTest
     SendBatch(appender, new string('a', 5000));
 
     // 4096 bytes less header, footer and the 14 byte marker.
-    Assert.That(_transport.SentMails, Has.Count.EqualTo(1));
-    Assert.That(Lf(_transport.SentMails[0].Body), Is.EqualTo("H\n" + new string('a', 4078) + "...[truncated]F\n"));
-    Assert.That(_errorHandler.Message, Does.Contain("Truncated 1 logging event"));
+    Assert.Single(_transport.SentMails);
+    Assert.Equal("H\n" + new string('a', 4078) + "...[truncated]F\n", Lf(_transport.SentMails[0].Body));
+    Assert.Contains("Truncated 1 logging event", _errorHandler.Message, StringComparison.Ordinal);
   }
 
   /// <summary>The budget counts bytes in the body's own encoding, not in UTF-8.</summary>
-  [Test]
+  [Fact]
   public void TheBudgetCountsInTheBodyEncoding()
   {
     SmtpAppender appender = CreateBatchAppender();
@@ -732,11 +728,11 @@ public class SmtpAppenderTest
     // 1501 bytes per record in Latin-1, 3001 in UTF-8: two fit one mail only in Latin-1.
     SendBatch(appender, new string('\u00e4', 1500), new string('\u00e4', 1500));
 
-    Assert.That(_transport.SentMails, Has.Count.EqualTo(1));
+    Assert.Single(_transport.SentMails);
   }
 
   /// <summary>Each mail is sent on its own: one refused part does not cost the rest of the batch.</summary>
-  [Test]
+  [Fact]
   public void ARefusedMailDoesNotCostTheRestOfTheBatch()
   {
     SmtpAppender appender = CreateBatchAppender();
@@ -744,15 +740,15 @@ public class SmtpAppenderTest
 
     SendBatch(appender, new string('a', 1500), new string('b', 1500), new string('c', 1500));
 
-    Assert.That(_transport.SentMails, Has.Count.EqualTo(1));
-    Assert.That(Lf(_transport.SentMails[0].Body), Is.EqualTo(Body(new string('c', 1500))));
+    Assert.Single(_transport.SentMails);
+    Assert.Equal(Body(new string('c', 1500)), Lf(_transport.SentMails[0].Body));
   }
 
   /// <summary>
   /// Header and footer that leave no room for record text are reported at activation, and every
   /// record then goes out as the marker alone rather than losing the batch.
   /// </summary>
-  [Test]
+  [Fact]
   public void HeaderAndFooterOverTheBudgetAreReportedAndTheMarkerIsSent()
   {
     SmtpAppender appender = CreateAppender(header: new string('h', 4090), footer: "F\n");
@@ -762,9 +758,9 @@ public class SmtpAppenderTest
     // 4 bytes are left for records: too few for this one and its marker.
     SendBatch(appender, new string('x', 10));
 
-    Assert.That(_errorHandler.Message, Does.Contain("no room"));
-    Assert.That(_transport.SentMails, Has.Count.EqualTo(1));
-    Assert.That(Lf(_transport.SentMails[0].Body), Is.EqualTo(new string('h', 4090) + "...[truncated]F\n"));
+    Assert.Contains("no room", _errorHandler.Message, StringComparison.Ordinal);
+    Assert.Single(_transport.SentMails);
+    Assert.Equal(new string('h', 4090) + "...[truncated]F\n", Lf(_transport.SentMails[0].Body));
   }
 
   private SmtpAppender CreateBatchAppender()
@@ -782,13 +778,13 @@ public class SmtpAppenderTest
     {
       appender.DoAppend(CreateEvent(message));
     }
-    Assert.That(appender.Flush(FlushTimeoutMillis), Is.True);
+    Assert.True(appender.Flush(FlushTimeoutMillis));
   }
 
   /// <summary>
   /// An event that fails to render is replaced by a marker; the mail still carries the others.
   /// </summary>
-  [Test]
+  [Fact]
   public void EventThatFailsToRenderBecomesAMarkerInTheMail()
   {
     SmtpAppender appender = CreateBatchAppender();
@@ -796,10 +792,9 @@ public class SmtpAppenderTest
 
     SendBatch(appender, "a", ThrowingLayout.FailingMessage, "c");
 
-    Assert.That(_transport.SentMails, Has.Count.EqualTo(1));
-    Assert.That(Lf(_transport.SentMails[0].Body),
-      Is.EqualTo("a\n<log4net.Error>Exception rendering event</log4net.Error>\nc\n"));
-    Assert.That(_errorHandler.Message, Does.Contain("layout failed"));
+    Assert.Single(_transport.SentMails);
+    Assert.Equal("a\n<log4net.Error>Exception rendering event</log4net.Error>\nc\n", Lf(_transport.SentMails[0].Body));
+    Assert.Contains("layout failed", _errorHandler.Message, StringComparison.Ordinal);
   }
 
   /// <summary>MimeKit and <c>%n</c> write <c>\r\n</c> on Windows; the tests compare with <c>\n</c>.</summary>
@@ -807,7 +802,7 @@ public class SmtpAppenderTest
 
   private static string Body(params string[] messages) => "H\n" + string.Join("\n", messages) + "\n" + "F\n";
 
-  [Test]
+  [Fact]
   public void RequiresALayout()
   {
     PatternLayout layout = new() { ConversionPattern = "%m%n" };
@@ -825,42 +820,42 @@ public class SmtpAppenderTest
     appender.DoAppend(CreateEvent("no layout"));
     appender.Flush(FlushTimeoutMillis);
 
-    Assert.That(_transport.SentMails, Is.Empty);
-    Assert.That(_errorHandler.Message, Is.Not.Empty);
+    Assert.Empty(_transport.SentMails);
+    Assert.NotEmpty(_errorHandler.Message);
   }
 
-  [Test]
+  [Fact]
   public void NullTransportFactoryIsRejected()
     => Assert.Throws<ArgumentNullException>(() => new SmtpAppender(null!));
 
-  [Test]
+  [Fact]
   public void DefaultConstructorUsesTheMailKitTransport()
   {
     // Nothing is sent here; this only pins down that the log4net-configurable
     // parameterless constructor exists and produces a usable appender.
     SmtpAppender appender = new();
 
-    Assert.That(appender.Port, Is.EqualTo(25));
-    Assert.That(appender.Authentication, Is.EqualTo(SmtpAppender.SmtpAuthentication.None));
-    Assert.That(appender.SubjectEncoding, Is.EqualTo(Encoding.UTF8));
-    Assert.That(appender.BodyEncoding, Is.EqualTo(Encoding.UTF8));
-    Assert.That(appender.EnableSsl, Is.True);
+    Assert.Equal(25, appender.Port);
+    Assert.Equal(SmtpAppender.SmtpAuthentication.None, appender.Authentication);
+    Assert.Equal(Encoding.UTF8, appender.SubjectEncoding);
+    Assert.Equal(Encoding.UTF8, appender.BodyEncoding);
+    Assert.True(appender.EnableSsl);
   }
 
   /// <summary>An unbounded send stalls every thread logging through the appender.</summary>
-  [Test]
+  [Fact]
   public void SendTimeoutMillisDefaultsToFifteenSeconds()
-    => Assert.That(CreateAppender().SendTimeoutMillis, Is.EqualTo(15_000));
+    => Assert.Equal(15_000, CreateAppender().SendTimeoutMillis);
 
   /// <summary>Neither 0 nor a negative value is a usable deadline.</summary>
-  [TestCase(0)]
-  [TestCase(-1)]
+  [Theory]
+  [InlineData(0)]
+  [InlineData(-1)]
   public void SendTimeoutMillisRejectsValuesThatAreNotPositive(int value)
-    => Assert.That(() => CreateAppender().SendTimeoutMillis = value,
-      Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => CreateAppender().SendTimeoutMillis = value);
 
   /// <summary>MailKit needs it too, for the reads and writes between the cancellation checks.</summary>
-  [Test]
+  [Fact]
   public void TheTimeoutReachesTheTransport()
   {
     const int sendTimeoutMillis = 1_234;
@@ -869,7 +864,7 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.Timeout, Is.EqualTo(sendTimeoutMillis));
+    Assert.Equal(sendTimeoutMillis, _transport.Timeout);
   }
 
   /// <summary>
@@ -877,8 +872,9 @@ public class SmtpAppenderTest
   /// same one. Not caught here, being timing properties: one source re-armed before each call, and
   /// a deadline that ignores <see cref="SmtpAppender.SendTimeoutMillis"/>.
   /// </summary>
-  [TestCase(SmtpAppender.SmtpAuthentication.Ntlm)]
-  [TestCase(SmtpAppender.SmtpAuthentication.Basic)]
+  [Theory]
+  [InlineData(SmtpAppender.SmtpAuthentication.Ntlm)]
+  [InlineData(SmtpAppender.SmtpAuthentication.Basic)]
   public void OneDeadlineCoversTheWholeSend(SmtpAppender.SmtpAuthentication authentication)
   {
     SmtpAppender appender = CreateAppender();
@@ -888,17 +884,17 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.Calls, Is.EqualTo(new[] { "Connect", "Authenticate", "Send", "Disconnect", "Dispose" }));
-    Assert.That(_transport.Tokens, Has.Count.EqualTo(3));
-    Assert.That(_transport.Tokens, Is.All.EqualTo(_transport.Tokens[0]));
-    Assert.That(_transport.Tokens[0].CanBeCanceled, Is.True);
+    Assert.Equal(new[] { "Connect", "Authenticate", "Send", "Disconnect", "Dispose" }, _transport.Calls);
+    Assert.Equal(3, _transport.Tokens.Count);
+    Assert.All(_transport.Tokens, token => Assert.Equal(_transport.Tokens[0], token));
+    Assert.True(_transport.Tokens[0].CanBeCanceled);
   }
 
   /// <summary>
   /// The deadline stops a send that does not finish. The fake waits for the token, so a timer that
   /// fires late on a busy machine only delays the test.
   /// </summary>
-  [Test]
+  [Fact]
   public void TheDeadlineStopsASendThatDoesNotFinish()
   {
     SmtpAppender appender = CreateAppender();
@@ -907,32 +903,30 @@ public class SmtpAppenderTest
 
     Append(appender);
 
-    Assert.That(_transport.SentMails, Is.Empty);
-    Assert.That(_errorHandler.Message, Does.Contain("Failed to send a message."));
-    Assert.That(_transport.CancelledCalls, Is.EqualTo(new[] { "Send" }));
+    Assert.Empty(_transport.SentMails);
+    Assert.Contains("Failed to send a message.", _errorHandler.Message, StringComparison.Ordinal);
+    Assert.Equal(new[] { "Send" }, _transport.CancelledCalls);
   }
 
   /// <summary>Bounded, so an unreachable server cannot grow the queue without limit.</summary>
-  [Test]
+  [Fact]
   public void SendQueueSizeDefaultsTo500()
-    => Assert.That(CreateAppender().SendQueueSize, Is.EqualTo(500));
+    => Assert.Equal(500, CreateAppender().SendQueueSize);
 
   /// <summary>The longest a logging call waits when the queue is full.</summary>
-  [Test]
+  [Fact]
   public void EnqueueTimeoutMillisDefaultsTo5000()
-    => Assert.That(CreateAppender().EnqueueTimeoutMillis, Is.EqualTo(5_000));
+    => Assert.Equal(5_000, CreateAppender().EnqueueTimeoutMillis);
 
   /// <summary>A queue with no room for anything cannot work.</summary>
-  [TestCase(0)]
-  [TestCase(-1)]
+  [Theory]
+  [InlineData(0)]
+  [InlineData(-1)]
   public void SendQueueSizeRejectsValuesThatAreNotPositive(int value)
-    => Assert.That(() => CreateAppender().SendQueueSize = value,
-      Throws.TypeOf<ArgumentOutOfRangeException>()
-        .With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("value"));
+    => Assert.Throws<ArgumentOutOfRangeException>("value", () => CreateAppender().SendQueueSize = value);
 
   /// <summary>0 is allowed and never waits, a negative wait is meaningless.</summary>
-  [Test]
+  [Fact]
   public void EnqueueTimeoutMillisRejectsANegativeValue()
-    => Assert.That(() => CreateAppender().EnqueueTimeoutMillis = -1,
-      Throws.TypeOf<ArgumentOutOfRangeException>());
+    => Assert.Throws<ArgumentOutOfRangeException>(() => CreateAppender().EnqueueTimeoutMillis = -1);
 }

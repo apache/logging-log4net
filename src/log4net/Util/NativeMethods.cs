@@ -21,6 +21,36 @@ using log4net.Appender;
 using System;
 using System.Runtime.InteropServices;
 
+#if NET40
+namespace System.Runtime.InteropServices
+{
+  /// <summary>
+  /// Polyfill for .NET Framework 4.0: the paths searched for a native library.
+  /// </summary>
+  [Flags]
+  internal enum DllImportSearchPath
+  {
+    /// <summary>The default search order.</summary>
+    LegacyBehavior = 0,
+
+    /// <summary>The <c>%WinDir%\System32</c> directory.</summary>
+    System32 = 0x800,
+  }
+
+  /// <summary>
+  /// Polyfill for .NET Framework 4.0: runtimes from 4.5 on find this attribute by its name.
+  /// </summary>
+  [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Method, AllowMultiple = false)]
+  internal sealed class DefaultDllImportSearchPathsAttribute(DllImportSearchPath paths) : Attribute
+  {
+    /// <summary>
+    /// The paths to search.
+    /// </summary>
+    public DllImportSearchPath Paths { get; } = paths;
+  }
+}
+#endif
+
 namespace log4net.Util
 {
   /// <summary>
@@ -148,7 +178,7 @@ namespace log4net.Util
     /// Stub for OutputDebugString native method
     /// </summary>
     /// <param name="message">the string to output</param>
-    [DllImport("Kernel32.dll", CharSet = CharSet.Unicode)]    
+    [DllImport("Kernel32.dll", CharSet = CharSet.Unicode)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     internal static extern void OutputDebugString(string message);
 

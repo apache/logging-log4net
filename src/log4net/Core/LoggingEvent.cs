@@ -1478,15 +1478,25 @@ public class LoggingEvent : ILog4NetSerializable
   /// <summary>
   /// Whether the calling thread may fill the cache: the event is not fixed yet, or it delivers it.
   /// </summary>
+#if NET40
+  private bool CanCache => _cacheUpdatable || _deliveryThreadId == Thread.CurrentThread.ManagedThreadId;
+#else
   private bool CanCache => _cacheUpdatable || _deliveryThreadId == Environment.CurrentManagedThreadId;
+#endif
 
   /// <summary>
   /// Marks the calling thread as delivering this event, unless it is fixed or delivered already.
   /// </summary>
   /// <returns><see langword="true"/> when the caller has to call <see cref="ExitDelivery"/>.</returns>
+#if NET40
+  internal bool TryEnterDelivery()
+    => _cacheUpdatable
+      && Interlocked.CompareExchange(ref _deliveryThreadId, Thread.CurrentThread.ManagedThreadId, 0) == 0;
+#else
   internal bool TryEnterDelivery()
     => _cacheUpdatable
       && Interlocked.CompareExchange(ref _deliveryThreadId, Environment.CurrentManagedThreadId, 0) == 0;
+#endif
 
   /// <summary>
   /// Ends the delivery started by <see cref="TryEnterDelivery"/>.

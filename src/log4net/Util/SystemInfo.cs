@@ -209,7 +209,11 @@ public static class SystemInfo
   /// <summary>
   /// Gets the ID of the current thread.
   /// </summary>
+#if NET40
+  public static int CurrentThreadId => System.Threading.Thread.CurrentThread.ManagedThreadId;
+#else
   public static int CurrentThreadId => Environment.CurrentManagedThreadId;
+#endif
 
   /// <summary>
   /// Gets the host name or machine name for the current machine.

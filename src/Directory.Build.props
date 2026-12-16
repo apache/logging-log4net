@@ -36,6 +36,8 @@
     <NUnit3TestAdapterPackageVersion>4.6.0</NUnit3TestAdapterPackageVersion>
     <PeanutButterUtilsPackageVersion>3.0.437</PeanutButterUtilsPackageVersion>
     <QuackersTestLoggerPackageVersion>1.0.25</QuackersTestLoggerPackageVersion>
+    <XunitPackageVersion>2.9.3</XunitPackageVersion>
+    <XunitRunnerVisualStudioPackageVersion>3.1.4</XunitRunnerVisualStudioPackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)log4net.globalconfig" />

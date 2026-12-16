@@ -18,7 +18,7 @@ at arbitrary granularity.
 log4net is designed with two distinct goals in mind: speed and flexibility
     </Description>
     <Platforms>AnyCPU</Platforms>
-    <TargetFrameworks>net45;net462;netstandard2.0</TargetFrameworks>
+    <TargetFrameworks>net40;net45;net462;netstandard2.0</TargetFrameworks>
     <Configurations>Debug;Release</Configurations>
     <RootNamespace>log4net</RootNamespace>
     <AssemblyName>log4net</AssemblyName>
@@ -32,6 +32,8 @@ log4net is designed with two distinct goals in mind: speed and flexibility
     <OutputPath>..\..\build\$(Configuration)</OutputPath>
     <PackageOutputPath>..\..\build\artifacts</PackageOutputPath>
     <DocumentationFile>..\..\build\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
+    <!-- Net4x.BaseTypes exports some of the attributes in Diagnostics/CodeAnalysis: ours win. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
     <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.pdb</AllowedOutputExtensionsInPackageBuildOutputFolder>
   </PropertyGroup>
   <PropertyGroup Label="NuGet generation">
@@ -55,6 +57,9 @@ log4net is designed with two distinct goals in mind: speed and flexibility
     <AssemblyDefaultAlias>$(AssemblyName)</AssemblyDefaultAlias>
     <AssemblyCulture>
     </AssemblyCulture>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)'=='net40'">
+    <AssemblyTitle>$(AssemblyTitle) Framework 4.0</AssemblyTitle>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)'=='net45'">
     <AssemblyTitle>$(AssemblyTitle) Framework 4.5</AssemblyTitle>
@@ -82,7 +87,7 @@ log4net is designed with two distinct goals in mind: speed and flexibility
     <PathMap>$(MSBuildProjectDirectory)\=$(MSBuildProjectDirectory.Replace($(MSBuildThisFileDirectory),"D:\Git\apache\logging-log4net"))\</PathMap>
   </PropertyGroup>
   <PropertyGroup />
-  <ItemGroup Condition="'$(TargetFramework)'=='net45' or '$(TargetFramework)'=='net462'">
+  <ItemGroup Condition="'$(TargetFramework)'=='net40' or '$(TargetFramework)'=='net45' or '$(TargetFramework)'=='net462'">
     <Reference Include="System.Configuration" />
     <Reference Include="System.Web" />
   </ItemGroup>
