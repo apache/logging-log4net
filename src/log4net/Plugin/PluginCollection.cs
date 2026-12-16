@@ -155,7 +155,11 @@ public class PluginCollection : ICollection, IList, IEnumerable, ICloneable
   /// Allow subclasses to avoid our default constructors
   /// </summary>
   /// <exclude/>
+#if !NETSTANDARD2_0_OR_GREATER && !NET462_OR_GREATER
+  protected internal PluginCollection(Tag _) => _array = new IPlugin[0];
+#else
   protected internal PluginCollection(Tag _) => _array = Array.Empty<IPlugin>();
+#endif
 
   /// <summary>
   /// Gets the number of elements actually contained in the <see cref="PluginCollection"/>.

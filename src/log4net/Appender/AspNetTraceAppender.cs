@@ -1,4 +1,4 @@
-#if NET462_OR_GREATER
+#if !NETSTANDARD2_0_OR_GREATER
 #region Apache License
 //
 // Licensed to the Apache Software Foundation (ASF) under one or more 

@@ -160,7 +160,12 @@ public sealed class BackgroundSender<T> : IDisposable
       return false;
     }
 
+#if !NETSTANDARD2_0_OR_GREATER && !NET462_OR_GREATER
+    // net45 lacks RunContinuationsAsynchronously. The marker is only waited on, never continued.
+    TaskCompletionSource<bool> marker = new();
+#else
     TaskCompletionSource<bool> marker = new(TaskCreationOptions.RunContinuationsAsynchronously);
+#endif
     int startTicks = Environment.TickCount;
     try
     {

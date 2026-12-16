@@ -18,7 +18,7 @@
 #endregion
 
 // netstandard doesn't support EventLog
-#if NET462_OR_GREATER
+#if !NETSTANDARD2_0_OR_GREATER
 using System;
 using System.Diagnostics;
 

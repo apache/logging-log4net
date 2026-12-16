@@ -19,7 +19,7 @@
 
 using System;
 using System.Security;
-#if NET462_OR_GREATER
+#if !NETSTANDARD2_0_OR_GREATER
 using CallContext = System.Runtime.Remoting.Messaging.CallContext;
 #else
 using CallContext = System.Threading.AsyncLocal<log4net.Util.PropertiesDictionary>;
@@ -44,7 +44,7 @@ namespace log4net.Util;
 /// <author>Nicko Cadell</author>
 public sealed class LogicalThreadContextProperties : ContextPropertiesBase
 {
-#if !NET462_OR_GREATER
+#if NETSTANDARD2_0_OR_GREATER
   private static readonly CallContext _asyncLocalDictionary = new CallContext();
 #else
   private const string CSlotName = "log4net.Util.LogicalThreadContextProperties";
@@ -180,7 +180,7 @@ public sealed class LogicalThreadContextProperties : ContextPropertiesBase
   /// </remarks>
   [SecuritySafeCritical]
   private static PropertiesDictionary? GetLogicalProperties()
-#if NET462_OR_GREATER
+#if !NETSTANDARD2_0_OR_GREATER
     => CallContext.LogicalGetData(CSlotName) as PropertiesDictionary;
 #else
     => _asyncLocalDictionary.Value;
@@ -197,7 +197,7 @@ public sealed class LogicalThreadContextProperties : ContextPropertiesBase
   /// </remarks>
   [SecuritySafeCritical]
   private static void SetLogicalProperties(PropertiesDictionary properties)
-#if NET462_OR_GREATER
+#if !NETSTANDARD2_0_OR_GREATER
     => CallContext.LogicalSetData(CSlotName, properties);
 #else
     => _asyncLocalDictionary.Value = properties;

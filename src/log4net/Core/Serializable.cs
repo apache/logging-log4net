@@ -16,7 +16,7 @@
 // limitations under the License.
 //
 #endregion
-#if NET462_OR_GREATER
+#if !NETSTANDARD2_0_OR_GREATER
 global using Log4NetSerializableAttribute = System.SerializableAttribute;
 global using ILog4NetSerializable = System.Runtime.Serialization.ISerializable;
 #else
@@ -26,7 +26,7 @@ using System;
 #endif
 
 namespace log4net.Core;
-#if !NET462_OR_GREATER
+#if NETSTANDARD2_0_OR_GREATER
 /// <summary>
 /// Empty Interface (as replacement for <see cref="System.Runtime.Serialization.ISerializable"/>)
 /// </summary>

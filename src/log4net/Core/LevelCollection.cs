@@ -151,7 +151,11 @@ public class LevelCollection : ICollection, IList, IEnumerable, ICloneable
   /// <summary>
   /// Allow subclasses to avoid our default constructors
   /// </summary>
+#if !NETSTANDARD2_0_OR_GREATER && !NET462_OR_GREATER
+  protected internal LevelCollection(Tag _) => _array = new Level[0];
+#else
   protected internal LevelCollection(Tag _) => _array = Array.Empty<Level>();
+#endif
 
   /// <summary>
   /// Gets the number of elements actually contained in the <see cref="LevelCollection"/>.

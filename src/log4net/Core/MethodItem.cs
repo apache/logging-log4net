@@ -37,7 +37,11 @@ public class MethodItem
   public MethodItem()
   {
     Name = NotAvailable;
+#if !NETSTANDARD2_0_OR_GREATER && !NET462_OR_GREATER
+    Parameters = new string[0];
+#else
     Parameters = Array.Empty<string>();
+#endif
   }
 
   /// <summary>

@@ -19,7 +19,7 @@
 
 using log4net.Util;
 
-#if NET462_OR_GREATER
+#if !NETSTANDARD2_0_OR_GREATER
 using CallContext = System.Runtime.Remoting.Messaging.CallContext;
 #else
 using CallContext = System.Threading.AsyncLocal<log4net.Util.PropertiesDictionary>;

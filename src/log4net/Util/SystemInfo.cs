@@ -54,7 +54,7 @@ public static class SystemInfo
   /// </summary>
   /// <remarks>Not <c>RuntimeInformation.IsOSPlatform</c>, which throws below net471.</remarks>
   internal static bool IsWindows { get; } = Environment.OSVersion.Platform == PlatformID.Win32NT;
-  
+
   /// <summary>
   /// Initialize default values for private static fields.
   /// </summary>
@@ -151,7 +151,7 @@ public static class SystemInfo
   {
     get
     {
-#if NET462_OR_GREATER
+#if !NETSTANDARD2_0_OR_GREATER
       return AppDomain.CurrentDomain.SetupInformation.ConfigurationFile;
 #else
       return EntryAssemblyLocation + ".config";
@@ -179,7 +179,11 @@ public static class SystemInfo
       {
         // A single file application has no file on disk for the assemblies it embeds, so the
         // closest thing to the entry assembly's path is the directory it was published to.
+#if !NETSTANDARD2_0_OR_GREATER && !NET462_OR_GREATER
+        location = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"{entryAssembly.GetName().Name}.dll");
+#else
         location = Path.Combine(AppContext.BaseDirectory, $"{entryAssembly.GetName().Name}.dll");
+#endif
       }
       return _entryAssemblyLocation = location;
     }
@@ -472,7 +476,7 @@ public static class SystemInfo
   /// Gets the file name portion of the <see cref="Assembly" />, including the extension.
   /// </para>
   /// </remarks>
-  public static string AssemblyFileName(Assembly myAssembly) 
+  public static string AssemblyFileName(Assembly myAssembly)
     => Path.GetFileName(myAssembly.EnsureNotNull().Location);
 
   /// <summary>
@@ -495,7 +499,7 @@ public static class SystemInfo
   /// then all the loaded assemblies will be searched for the type.
   /// </para>
   /// </remarks>
-  public static Type? GetTypeFromString(Type relativeType, string typeName, bool throwOnError, bool ignoreCase) 
+  public static Type? GetTypeFromString(Type relativeType, string typeName, bool throwOnError, bool ignoreCase)
     => GetTypeFromString(relativeType.EnsureNotNull().Assembly, typeName, throwOnError, ignoreCase);
 
   /// <summary>
@@ -517,7 +521,7 @@ public static class SystemInfo
   /// in the assembly then all the loaded assemblies will be searched for the type.
   /// </para>
   /// </remarks>
-  public static Type? GetTypeFromString(string typeName, bool throwOnError, bool ignoreCase) 
+  public static Type? GetTypeFromString(string typeName, bool throwOnError, bool ignoreCase)
     => GetTypeFromString(CallerAssembly.IsSupported
         ? Assembly.GetCallingAssembly()
         : CallerAssembly.Fallback, typeName, throwOnError, ignoreCase);
@@ -620,7 +624,7 @@ public static class SystemInfo
   /// Creates a <see cref="NotSupportedException"/> for read-only collection modification calls.
   /// </summary>
   /// <returns>The NotSupportedException object</returns>
-  public static NotSupportedException CreateReadOnlyCollectionNotModifiableException() 
+  public static NotSupportedException CreateReadOnlyCollectionNotModifiableException()
     => new("This is a Read Only Collection and can not be modified");
 
   /// <summary>

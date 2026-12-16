@@ -17,7 +17,7 @@
 //
 #endregion
 
-#if NET462_OR_GREATER
+#if !NETSTANDARD2_0_OR_GREATER
 using System;
 using System.Security;
 using System.Security.Principal;

@@ -45,7 +45,11 @@ internal sealed class UdpConnection : IUdpConnection
   public Task<int> SendAsync(byte[] datagram, int bytes) => Client.SendAsync(datagram, bytes);
 
   /// <inheritdoc/>
+#if !NETSTANDARD2_0_OR_GREATER && !NET462_OR_GREATER
+  public void Dispose() => _client?.Close();
+#else
   public void Dispose() => _client?.Dispose();
+#endif
 
   /// <summary>
   /// Creates a new <see cref="UdpClient"/> instance configured with the specified local port and remote address.

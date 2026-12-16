@@ -107,7 +107,7 @@ public class PatternLayout : LayoutSkeleton
     Add<NewLinePatternConverter>("newline", "n");
 
     // .NET Standard has no support for ASP.NET
-#if NET462_OR_GREATER
+#if !NETSTANDARD2_0_OR_GREATER
     Add<AspNetCachePatternConverter>("aspnet-cache");
     Add<AspNetContextPatternConverter>("aspnet-context");
     Add<AspNetRequestPatternConverter>("aspnet-request");
