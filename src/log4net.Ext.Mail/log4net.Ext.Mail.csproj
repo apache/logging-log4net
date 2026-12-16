@@ -1,6 +1,5 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
-		<PackageId>Extension.Log4Net.Ext.Mail</PackageId>
 		<Product>Apache log4net.Ext.Mail</Product>
 		<Title>$(Product)</Title>
 		<Description>log4net.Ext.Mail provides Appenders for sending mails</Description>
