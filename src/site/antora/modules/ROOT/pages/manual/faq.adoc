@@ -328,6 +328,8 @@ These messages show `+*****+` in place of:
 * the value of a parameter inside such a parameter,
 * the literal text of a `log4net.Util.PatternString` in the `Converter` messages.
 
+The redaction of a `connectionString` works only if the string is well-formed. Put a `;` after each value.
+
 You can capture these messages using a utility like DebugView from  http://www.sysinternals.com[Sysinternals].
 
 To redirect debug messages to a file, add a trace listener in the config file:

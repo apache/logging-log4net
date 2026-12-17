@@ -102,6 +102,8 @@ Less important or out of scope:
 - A log file that is truncated in place (for example logrotate `copytruncate`) stops an appender with
   `InterProcessLock` until the file is as long as it was at the open. With the default lock and with
   `NoLock` the file then starts with NUL characters. Documented. Not a finding.
+- Redaction of configuration messages works by parameter name and by connection string keyword.
+  A secret under another name, or in a connection string that is not well-formed, can show. Not a finding.
 
 ## How to exercise it
 

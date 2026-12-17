@@ -57,6 +57,7 @@ internal static class Redact
         keys.Add(key);
       }
 
+      // Goes by keyword: without a ';' the next keyword is part of the value, see .oss-scanner/threat_model.md.
       foreach (string key in keys)
       {
         if (!DiagnosticKeywords.Contains(key))
