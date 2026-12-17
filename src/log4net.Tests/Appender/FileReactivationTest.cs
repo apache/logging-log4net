@@ -265,6 +265,52 @@ public sealed class FileReactivationTest
     Assert.That(File.ReadAllText(Path.Combine(folder.Path, "s.log.2026-10-04")), Does.Contain("s first day"));
   }
 
+  /// <summary>A date roll after an activation with another date pattern used the old pattern.</summary>
+  [Test]
+  public void DateRollAfterSecondActivationUsesTheNewDatePattern()
+  {
+    using AutoTempFolder folder = new();
+    Integration.MockDateTime clock = new(new(2026, 10, 4, 9, 0, 0));
+    string file = Path.Combine(folder.Path, "r.log");
+    RollingFileAppender appender = CreateDateRollingAppender(file, clock);
+    appender.ActivateOptions();
+    appender.DoAppend(CreateEvent("first day"));
+    File.SetLastWriteTime(file, clock.Now);
+    appender.DatePattern = ".yyyyMMdd";
+    appender.ActivateOptions();
+    clock.Now = new(2026, 10, 5, 9, 0, 0);
+    appender.DoAppend(CreateEvent("second day"));
+    appender.Close();
+
+    string[] names = [.. Directory.GetFiles(folder.Path).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal)!];
+    Assert.That(names, Is.EqualTo(new[] { "r.log", "r.log.20261004" }));
+    Assert.That(File.ReadAllText(file + ".20261004"), Does.Contain("first day"));
+  }
+
+  /// <summary>
+  /// When the day changes without an event, a second activation archives the file under the day it was written.
+  /// </summary>
+  [Test]
+  public void SecondActivationOnTheNextDayArchivesTheFileUnderItsOwnDay()
+  {
+    using AutoTempFolder folder = new();
+    string file = Path.Combine(folder.Path, "r.log");
+    Integration.MockDateTime clock = new(new(2026, 10, 4, 9, 0, 0));
+    RollingFileAppender appender = CreateDateRollingAppender(file, clock);
+    appender.ActivateOptions();
+    appender.DoAppend(CreateEvent("first day"));
+    File.SetLastWriteTime(file, clock.Now);
+    clock.Now = new(2026, 10, 5, 9, 0, 0);
+    appender.ActivateOptions();
+    appender.DoAppend(CreateEvent("second day"));
+    appender.Close();
+
+    string[] names = [.. Directory.GetFiles(folder.Path).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal)!];
+    Assert.That(names, Is.EqualTo(new[] { "r.log", "r.log.2026-10-04" }));
+    Assert.That(File.ReadAllText(file + ".2026-10-04"), Does.Contain("first day"));
+    Assert.That(File.ReadAllText(file), Does.Contain("second day"));
+  }
+
   /// <summary>
   /// The roll of a second activation used to meet the file of the first still open, which Windows
   /// refuses to rename.
@@ -291,6 +337,16 @@ public sealed class FileReactivationTest
     Assert.That(File.ReadAllText(file + ".1"), Does.Contain("first activation"));
     Assert.That(File.ReadAllText(file), Does.Contain("second activation").And.Not.Contain("first activation"));
   }
+
+  /// <summary>With the file closed between events, so that a test can set its write time to the mocked day.</summary>
+  private static RollingFileAppender CreateDateRollingAppender(string file, RollingFileAppender.IDateTime clock) => new()
+  {
+    File = file,
+    Layout = new PatternLayout("%message%newline"),
+    LockingModel = new FileAppender.MinimalLock(),
+    RollingStyle = RollingFileAppender.RollingMode.Date,
+    DateTimeStrategy = clock
+  };
 
   private static string MutexName(string path, string suffix)
     => typeof(FileAppender).Invoke<string>(nameof(MutexName), [path, suffix]);

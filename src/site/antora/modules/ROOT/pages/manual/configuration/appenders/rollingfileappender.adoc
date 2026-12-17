@@ -98,6 +98,13 @@ Such an appender is reported when activated and uses the dated file name as with
 Use a pattern with a separator, such as the default `.yyyy-MM-dd`, to keep the static name.
 ====
 
+[NOTE]
+====
+If the `datePattern` contains a directory, set `staticLogFileName` to `false`.
+With a static name, the appender does not create this directory.
+If the directory does not exist, the appender cannot rename the file when the date changes.
+====
+
 This example show how to configure the `RollingFileAppender` to roll log files once per program execution.
 
 The `appendToFile` property is set to false to prevent the appender from overwriting the existing files.
