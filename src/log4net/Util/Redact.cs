@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
+using System.Linq;
 
 namespace log4net.Util;
 
@@ -88,22 +89,26 @@ internal static class Redact
       return null;
     }
 
-    // EndsWith, not Contains: ConnectionType and ConnectionStringName are diagnostics, not secrets.
-    if (name.EndsWith("connectionstring", StringComparison.OrdinalIgnoreCase))
+    if (IsConnectionString(name))
     {
       return ConnectionString(value.ToString() ?? string.Empty);
     }
 
-    foreach (string secret in SecretNames)
-    {
-      if (name.IndexOf(secret, StringComparison.OrdinalIgnoreCase) >= 0)
-      {
-        return RedactedValue;
-      }
-    }
-
-    return value;
+    return IsSecret(name) ? RedactedValue : value;
   }
+
+  /// <summary>
+  /// Tells whether a parameter name says that its value is a secret, a connection string included.
+  /// </summary>
+  /// <param name="name">The configured parameter name.</param>
+  /// <returns><see langword="true"/> if <see cref="Value"/> hides a value of that name or a part of it.</returns>
+  internal static bool IsSecret(string name)
+    => IsConnectionString(name)
+      || SecretNames.Any(secret => name.IndexOf(secret, StringComparison.OrdinalIgnoreCase) >= 0);
+
+  // EndsWith, not Contains: ConnectionType and ConnectionStringName are diagnostics, not secrets.
+  private static bool IsConnectionString(string name)
+    => name.EndsWith("connectionstring", StringComparison.OrdinalIgnoreCase);
 
   /// <summary>
   /// Keywords whose values are kept: they name the server and account, not the credentials.

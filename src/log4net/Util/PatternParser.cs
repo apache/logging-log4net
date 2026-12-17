@@ -71,6 +71,11 @@ public sealed class PatternParser
   public Hashtable PatternConverters { get; } = [];
 
   /// <summary>
+  /// Keeps literal text out of internal debugging. Set for a <see cref="PatternString"/>, whose text can be a password.
+  /// </summary>
+  internal bool HidesLiteralText { get; init; }
+
+  /// <summary>
   /// Build the unified cache of converters from the static and instance maps
   /// </summary>
   /// <returns>the list of all the converter names</returns>
@@ -275,7 +280,8 @@ public sealed class PatternParser
   /// <param name="formattingInfo">the formatting info for the converter</param>
   private void ProcessConverter(string converterName, string? option, FormattingInfo formattingInfo)
   {
-    LogLog.Debug(_declaringType, $"Converter [{converterName}] Option [{option}] Format [min={formattingInfo.Min},max={formattingInfo.Max},leftAlign={formattingInfo.LeftAlign}]");
+    string? shownOption = HidesLiteralText && converterName == "literal" ? Redact.RedactedValue : option;
+    LogLog.Debug(_declaringType, $"Converter [{converterName}] Option [{shownOption}] Format [min={formattingInfo.Min},max={formattingInfo.Max},leftAlign={formattingInfo.LeftAlign}]");
 
     // Lookup the converter type
     if (PatternConverters[converterName] is not ConverterInfo converterInfo)
