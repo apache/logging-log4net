@@ -36,6 +36,7 @@ public sealed class RedactTest
 {
   private const string Password = "Sup3rS3cretPw";
   private const string ConnectionString = "Server=db.example.invalid;User Id=sa;Password=" + Password;
+  private const string UnclosedPassword = "Sup3r${S3cretPw";
 
   /// <summary>
   /// Internal debugging is the documented first troubleshooting step, and it used to echo every
@@ -103,8 +104,55 @@ public sealed class RedactTest
       </log4net>
       """);
 
-    Assert.That(reported, Does.Contain("System.Data.SqlClient.SqlConnection, System.Data"));
-    Assert.That(reported, Does.Contain("myDatabase"));
+    Assert.That(reported, Does.Contain(
+      "Setting Property [ConnectionType] to String value [System.Data.SqlClient.SqlConnection, System.Data]"));
+    Assert.That(reported, Does.Contain("Setting Property [ConnectionStringName] to String value [myDatabase]"));
+  }
+
+  /// <summary>
+  /// A <c>${</c> without a closing brace fails the expansion, and the error quoted the whole value.
+  /// </summary>
+  [Test]
+  public void AnUnclosedVariableReferenceDoesNotEchoASecret()
+  {
+    string reported = Configure($"""
+      <log4net>
+        <appender name="SmtpAppender" type="log4net.Appender.SmtpAppender">
+          <password value="{UnclosedPassword}" />
+          <layout type="log4net.Layout.PatternLayout" />
+        </appender>
+        <root>
+          <appender-ref ref="SmtpAppender" />
+        </root>
+      </log4net>
+      """);
+
+    Assert.That(reported, Does.Contain("Could not create Appender [SmtpAppender]"));
+    Assert.That(reported, !Contains.Substring(UnclosedPassword).Using(StringComparison.Ordinal));
+    Assert.That(reported, Does.Contain(
+      "Cannot expand parameter [password] on object [log4net.Appender.SmtpAppender]: the value [*****] has a ${ without a closing brace."));
+  }
+
+  /// <summary>
+  /// The error still quotes a value that is no secret, so the typo can be found.
+  /// </summary>
+  [Test]
+  public void AnUnclosedVariableReferenceStillShowsAValueThatIsNoSecret()
+  {
+    string reported = Configure("""
+      <log4net>
+        <appender name="SmtpAppender" type="log4net.Appender.SmtpAppender">
+          <to value="dest${example.invalid" />
+          <layout type="log4net.Layout.PatternLayout" />
+        </appender>
+        <root>
+          <appender-ref ref="SmtpAppender" />
+        </root>
+      </log4net>
+      """);
+
+    Assert.That(reported, Does.Contain("Cannot expand parameter [to]"));
+    Assert.That(reported, Does.Contain("dest${example.invalid"));
   }
 
   /// <summary>Configures a repository from <paramref name="xml"/> and returns what log4net reported.</summary>
@@ -129,6 +177,6 @@ public sealed class RedactTest
       LogLog.InternalDebugging = internalDebugging;
     }
 
-    return string.Join(Environment.NewLine, messages.ConvertAll(message => message.Message));
+    return string.Join(Environment.NewLine, messages.ConvertAll(message => $"{message.Message}{Environment.NewLine}{message.Exception}"));
   }
 }
