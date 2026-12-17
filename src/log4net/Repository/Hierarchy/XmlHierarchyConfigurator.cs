@@ -625,13 +625,12 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
   protected void SetParameter(XmlElement element, object target)
   {
     // Get the property name
-    string name = element.EnsureNotNull().GetAttribute(NameAttr);
+    string propertyName = GetParameterName(element.EnsureNotNull());
 
-    // If the name attribute does not exist then use the name of the element
-    if (element.LocalName != ParamTag || name.Length == 0)
-    {
-      name = element.LocalName;
-    }
+    // Redact goes by the name, so a parameter inside a secret is named together with that secret.
+    string name = !Redact.IsSecret(propertyName) && FindEnclosingSecretName(element) is string secret
+      ? $"{propertyName} of {secret}"
+      : propertyName;
 
     // Look for the property on the target object
     Type targetType = target.EnsureNotNull().GetType();
@@ -642,7 +641,7 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
     // Try to find a writable property
     // Non-public members are reachable on purpose: configuration is trusted input, see
     // https://raw.githubusercontent.com/apache/logging-site/refs/heads/main/src/site/antora/modules/ROOT/pages/_threat-model-common.adoc
-    PropertyInfo? propInfo = targetType.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase);
+    PropertyInfo? propInfo = targetType.GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase);
     if (propInfo is not null && propInfo.CanWrite)
     {
       // found a property
@@ -653,7 +652,7 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
       propInfo = null;
 
       // look for a method with the signature Add<property>(type)
-      methInfo = FindMethodInfo(targetType, name);
+      methInfo = FindMethodInfo(targetType, propertyName);
       if (methInfo is not null)
       {
         propertyType = methInfo.GetParameters()[0].ParameterType;
@@ -662,7 +661,7 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
 
     if (propertyType is null)
     {
-      LogLog.Error(_declaringType, $"XmlHierarchyConfigurator: Cannot find Property [{name}] to set object on [{target}]");
+      LogLog.Error(_declaringType, $"XmlHierarchyConfigurator: Cannot find Property [{name}] to set object on [{targetType}]");
     }
     else
     {
@@ -702,6 +701,11 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
             environmentVariables = CreateCaseInsensitiveWrapper(environmentVariables);
           }
           propertyValue = OptionConverter.SubstituteVariables(propertyValue, environmentVariables);
+        }
+        catch (LogException)
+        {
+          // The exception quotes the whole value, which can be a secret, so it is no inner exception here.
+          throw new LogException($"Cannot expand parameter [{name}] on object [{targetType}]: the value [{Redact.Value(name, propertyValue)}] has a ${{ without a closing brace.");
         }
         catch (System.Security.SecurityException)
         {
@@ -779,7 +783,7 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
             }
             catch (TargetInvocationException targetInvocationEx)
             {
-              LogLog.Error(_declaringType, $"Failed to set parameter [{propInfo.Name}] on object [{target}] using value [{Redact.Value(name, convertedValue)}]", targetInvocationEx.InnerException);
+              LogLog.Error(_declaringType, $"Failed to set parameter [{propInfo.Name}] on object [{targetType}] using value [{Redact.Value(name, convertedValue)}]", targetInvocationEx.InnerException);
             }
           }
           else
@@ -794,13 +798,13 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
             }
             catch (TargetInvocationException targetInvocationEx)
             {
-              LogLog.Error(_declaringType, $"Failed to set parameter [{name}] on object [{target}] using value [{Redact.Value(name, convertedValue)}]", targetInvocationEx.InnerException);
+              LogLog.Error(_declaringType, $"Failed to set parameter [{name}] on object [{targetType}] using value [{Redact.Value(name, convertedValue)}]", targetInvocationEx.InnerException);
             }
           }
         }
         else
         {
-          LogLog.Warn(_declaringType, $"Unable to set property [{name}] on object [{target}] using value [{Redact.Value(name, propertyValue)}] (with acceptable conversion types)");
+          LogLog.Warn(_declaringType, $"Unable to set property [{name}] on object [{targetType}] using value [{Redact.Value(name, propertyValue)}] (with acceptable conversion types)");
         }
       }
       else
@@ -834,10 +838,13 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
         }
         else
         {
+          // The text of an object can show a secret that it holds, so it is shown by its type.
+          object shownObject = createdObject is string ? createdObject : createdObject.GetType();
+
           if (propInfo is not null)
           {
             // Got a converted result
-            LogLog.Debug(_declaringType, $"Setting Property [{propInfo.Name}] to object [{Redact.Value(name, createdObject)}]");
+            LogLog.Debug(_declaringType, $"Setting Property [{propInfo.Name}] to object [{Redact.Value(name, shownObject)}]");
 
             try
             {
@@ -846,13 +853,13 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
             }
             catch (TargetInvocationException targetInvocationEx)
             {
-              LogLog.Error(_declaringType, $"Failed to set parameter [{propInfo.Name}] on object [{target}] using value [{Redact.Value(name, createdObject)}]", targetInvocationEx.InnerException);
+              LogLog.Error(_declaringType, $"Failed to set parameter [{propInfo.Name}] on object [{targetType}] using value [{Redact.Value(name, shownObject)}]", targetInvocationEx.InnerException);
             }
           }
           else
           {
             // Got a converted result
-            LogLog.Debug(_declaringType, $"Setting Collection Property [{methInfo!.Name}] to object [{Redact.Value(name, createdObject)}]");
+            LogLog.Debug(_declaringType, $"Setting Collection Property [{methInfo!.Name}] to object [{Redact.Value(name, shownObject)}]");
 
             try
             {
@@ -861,12 +868,38 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
             }
             catch (TargetInvocationException targetInvocationEx)
             {
-              LogLog.Error(_declaringType, $"Failed to set parameter [{methInfo.Name}] on object [{target}] using value [{Redact.Value(name, createdObject)}]", targetInvocationEx.InnerException);
+              LogLog.Error(_declaringType, $"Failed to set parameter [{methInfo.Name}] on object [{targetType}] using value [{Redact.Value(name, shownObject)}]", targetInvocationEx.InnerException);
             }
           }
         }
       }
     }
+  }
+
+  /// <summary>
+  /// Gets the name of the parameter an element sets: the name attribute of a param element, else the element name.
+  /// </summary>
+  private static string GetParameterName(XmlElement element)
+  {
+    string name = element.GetAttribute(NameAttr);
+    return element.LocalName != ParamTag || name.Length == 0 ? element.LocalName : name;
+  }
+
+  /// <summary>
+  /// Finds the nearest element around a parameter whose name says it is a secret. Returns that name, or null.
+  /// </summary>
+  private static string? FindEnclosingSecretName(XmlElement element)
+  {
+    for (XmlNode? parent = element.ParentNode; parent is XmlElement outer; parent = outer.ParentNode)
+    {
+      string outerName = GetParameterName(outer);
+      if (Redact.IsSecret(outerName))
+      {
+        return outerName;
+      }
+    }
+
+    return null;
   }
 
   /// <summary>

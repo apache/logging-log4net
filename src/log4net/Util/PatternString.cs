@@ -399,7 +399,7 @@ public class PatternString : IOptionHandler
   /// </remarks>
   private PatternParser CreatePatternParser(string pattern)
   {
-    PatternParser patternParser = new(pattern);
+    PatternParser patternParser = new(pattern) { HidesLiteralText = true };
 
     // Add all the builtin patterns - copied, not shared; see PatternLayout.CreatePatternParser
     foreach (KeyValuePair<string, ConverterInfo> entry in _sGlobalRulesRegistry)
