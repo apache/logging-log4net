@@ -437,8 +437,13 @@ public abstract class Logger(string name) : IHierarchyNode, IAppenderAttachable,
 
     int writes = 0;
 
+    // An appender of this thread is writing an event, and its layout or the message logs again.
+    bool isNested = _isDelivering;
+    bool hasSkipped = false;
+
     // While this thread delivers the event, a fix by one appender does not hide fields from the next.
     bool entered = loggingEvent.TryEnterDelivery();
+    _isDelivering = true;
     try
     {
       for (Logger? c = this; c is not null; c = c._parent)
@@ -446,17 +451,25 @@ public abstract class Logger(string name) : IHierarchyNode, IAppenderAttachable,
         if (c._appenderAttachedImpl is not null)
         {
           // Protected against simultaneous call to addAppender, removeAppender,...
-          c._appenderLock.AcquireReaderLock();
-          try
+          // After one wait the others are only tried: the same change holds them, and the limit is for the call.
+          if (c.TryLockAppenders(isNested || hasSkipped))
           {
-            if (c._appenderAttachedImpl is not null)
+            try
             {
-              writes += c._appenderAttachedImpl.AppendLoopOnAppenders(loggingEvent);
+              if (c._appenderAttachedImpl is not null)
+              {
+                writes += c._appenderAttachedImpl.AppendLoopOnAppenders(loggingEvent);
+              }
+            }
+            finally
+            {
+              c._appenderLock.ReleaseReaderLock();
             }
           }
-          finally
+          else
           {
-            c._appenderLock.ReleaseReaderLock();
+            hasSkipped = true;
+            WarnSkipped(c.Name, isNested);
           }
         }
 
@@ -468,6 +481,7 @@ public abstract class Logger(string name) : IHierarchyNode, IAppenderAttachable,
     }
     finally
     {
+      _isDelivering = isNested;
       if (entered)
       {
         loggingEvent.ExitDelivery();
@@ -483,7 +497,7 @@ public abstract class Logger(string name) : IHierarchyNode, IAppenderAttachable,
     // or impossible to determine which .config file is missing appender
     // definitions.
     //
-    if (_hierarchy is not null && !_hierarchy.EmittedNoAppenderWarning && writes == 0)
+    if (_hierarchy is not null && !_hierarchy.EmittedNoAppenderWarning && writes == 0 && !hasSkipped)
     {
       _hierarchy.EmittedNoAppenderWarning = true;
       LogLog.Debug(_declaringType, $"No appenders could be found for logger [{Name}] repository [{Repository?.Name}]");
@@ -624,4 +638,51 @@ public abstract class Logger(string name) : IHierarchyNode, IAppenderAttachable,
       _appenderLock.ReleaseWriterLock();
     }
   }
+
+  /// <summary>
+  /// Takes the reader lock of the appenders. A nested call does not wait: it holds the lock of an
+  /// appender, and whoever changes this logger may wait for that appender.
+  /// </summary>
+  private bool TryLockAppenders(bool isNested)
+    => _appenderLock.TryAcquireReaderLock(0)
+      || (!isNested && _appenderLock.TryAcquireReaderLock(_maxWaitMillis));
+
+  /// <summary>
+  /// Warns about a skipped logger. A trace listener can log the warning through log4net, and that event can be skipped too.
+  /// </summary>
+  private static void WarnSkipped(string loggerName, bool isNested)
+  {
+    if (_isWarning)
+    {
+      return;
+    }
+
+    _isWarning = true;
+    try
+    {
+      string reason = isNested ? "that was logged while another event was written" : $"after {_maxWaitMillis} ms";
+      LogLog.Warn(_declaringType, $"Logger [{loggerName}] is being changed: skipped its appenders for an event {reason}.");
+    }
+    finally
+    {
+      _isWarning = false;
+    }
+  }
+
+  /// <summary>
+  /// Whether <see cref="WarnSkipped"/> is running on this thread.
+  /// </summary>
+  [ThreadStatic]
+  private static bool _isWarning;
+
+  /// <summary>
+  /// How long a logging call waits for a change of the logger. The change may itself wait for a thread that logs.
+  /// </summary>
+  private static int _maxWaitMillis = 10_000;
+
+  /// <summary>
+  /// Whether a call of <see cref="CallAppenders"/> is running on this thread.
+  /// </summary>
+  [ThreadStatic]
+  private static bool _isDelivering;
 }
