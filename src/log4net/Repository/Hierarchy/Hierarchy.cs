@@ -238,6 +238,13 @@ public class Hierarchy(PropertiesDictionary properties, ILoggerFactory loggerFac
   {
     LogLog.Debug(_declaringType, $"Shutdown called on Hierarchy [{Name}]");
 
+    // Closing a container closes its children, and another container may still hold events for them.
+    FlushForwardingBuffers(Root);
+    foreach (Logger logger in GetCurrentLoggers().OfType<Logger>())
+    {
+      FlushForwardingBuffers(logger);
+    }
+
     // begin by closing nested appenders
     Root.CloseNestedAppenders();
 
@@ -257,6 +264,41 @@ public class Hierarchy(PropertiesDictionary properties, ILoggerFactory loggerFac
     }
 
     base.Shutdown();
+  }
+
+  /// <summary>
+  /// Sends what the buffering containers in <paramref name="container"/> hold to their children, the outer ones first.
+  /// </summary>
+  internal static void FlushForwardingBuffers(IAppenderAttachable container)
+  {
+    List<IAppenderAttachable> nestedContainers;
+    try
+    {
+      nestedContainers = container.Appenders.OfType<IAppenderAttachable>().ToList();
+    }
+    catch (Exception e) when (!e.IsFatal())
+    {
+      // The list changed while it was read. The buffers are still sent when their appenders close.
+      LogLog.Error(_declaringType, "Failed to read the appenders of a container before the flush", e);
+      return;
+    }
+
+    foreach (IAppenderAttachable nested in nestedContainers)
+    {
+      if (nested is BufferingAppenderSkeleton buffer)
+      {
+        try
+        {
+          buffer.Flush(true);
+        }
+        catch (Exception e) when (!e.IsFatal())
+        {
+          LogLog.Error(_declaringType, $"Failed to flush appender [{buffer.Name}]", e);
+        }
+      }
+
+      FlushForwardingBuffers(nested);
+    }
   }
 
   /// <summary>
