@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="425" link="https://github.com/apache/logging-log4net/issues/425"/>
+  <issue id="426" link="https://github.com/apache/logging-log4net/pull/426"/>
+  <description format="asciidoc">A reload with `update="Merge"`, the default, no longer loses events that are logged at the same
+  time: logging calls wait until the new appenders are active. Since 3.5.0, such events could reach an appender that was
+  not active yet. Events in a `BufferingForwardingAppender` could be lost too
+  (ANT-2026-L5VR85W4, ANT-2026-7C8VNFP8, fixed by @FreeAndNil)</description>
+</entry>

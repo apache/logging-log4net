@@ -18,8 +18,11 @@
 #endregion
 
 using System;
+using System.Linq;
+using System.Xml;
 
 using log4net.Config;
+using log4net.Core;
 using log4net.Layout;
 using log4net.Repository;
 using log4net.Tests.Appender;
@@ -73,5 +76,52 @@ public class ShutdownTest
     log1.Info("TestMessage3");
     Assert.That(stringAppender.GetString(), Is.EqualTo("TestMessage3"), "Test logging re-configured");
     stringAppender.Reset();
+  }
+
+  /// <summary>
+  /// LogManager.Shutdown removed the exit handler and nothing registered it again, so a later
+  /// configuration lost what its appenders held at exit.
+  /// </summary>
+  [TestCase(true)]
+  [TestCase(false)]
+  public void TheExitHandlerIsBackWhenARepositoryIsConfiguredAfterShutdown(bool isXml)
+  {
+    ILoggerRepository repository = LogManager.CreateRepository(Guid.NewGuid().ToString());
+
+    LogManager.Shutdown();
+    int[] afterShutdown = CountExitHandlers();
+    Configure(repository, isXml);
+    Configure(repository, isXml);
+    int[] afterConfigure = CountExitHandlers();
+    repository.Shutdown();
+
+    Assert.That(afterShutdown, Is.EqualTo(new[] { 0, 0 }));
+    Assert.That(afterConfigure, Is.EqualTo(new[] { 1, 1 }));
+  }
+
+  private static void Configure(ILoggerRepository repository, bool isXml)
+  {
+    if (isXml)
+    {
+      XmlDocument document = new();
+      document.LoadXml("<log4net><root><level value=\"INFO\" /></root></log4net>");
+      XmlConfigurator.Configure(repository, document.DocumentElement!);
+    }
+    else
+    {
+      BasicConfigurator.Configure(repository, new StringAppender { Layout = new PatternLayout("%m") });
+    }
+  }
+
+  /// <summary>How many handlers of log4net the runtime holds for the process exit and for the unload.</summary>
+  private static int[] CountExitHandlers()
+  {
+    // No public member reads them: the first name is the field on .NET, the second one on .NET Framework.
+    return [Count("ProcessExit", "_processExit"), Count("DomainUnload", "_domainUnload")];
+
+    static int Count(string field, string frameworkField)
+      => (AppDomain.CurrentDomain.GetFieldValueOrDefault<Delegate>(field)
+          ?? AppDomain.CurrentDomain.GetFieldValueOrDefault<Delegate>(frameworkField))
+        ?.GetInvocationList().Count(handler => handler.Method.DeclaringType == typeof(LoggerManager)) ?? 0;
   }
 }

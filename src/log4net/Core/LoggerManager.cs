@@ -61,20 +61,7 @@ public static class LoggerManager
   /// </remarks>
   static LoggerManager()
   {
-    try
-    {
-      // Register the AppDomain events, note we have to do this with a
-      // method call rather than directly here because the AppDomain
-      // makes a LinkDemand which throws the exception during the JIT phase.
-      RegisterAppDomainEvents();
-    }
-    catch (System.Security.SecurityException)
-    {
-      LogLog.Debug(_declaringType, "Security Exception (ControlAppDomain LinkDemand) while trying " +
-        "to register Shutdown handler with the AppDomain. LoggerManager.Shutdown() " +
-        "will not be called automatically when the AppDomain exits. It must be called " +
-        "programmatically.");
-    }
+    HookExit();
 
     // Dump out our assembly version into the log if debug is enabled
     LogLog.Debug(_declaringType, GetVersionInfo());
@@ -123,6 +110,30 @@ public static class LoggerManager
   }
 
   /// <summary>
+  /// Registers for the exit events. <see cref="Shutdown"/> removes the handlers, so a later configuration calls this again.
+  /// </summary>
+  internal static void HookExit()
+  {
+    try
+    {
+      // Register the AppDomain events, note we have to do this with a
+      // method call rather than directly here because the AppDomain
+      // makes a LinkDemand which throws the exception during the JIT phase.
+      lock (_exitHookLock)
+      {
+        RegisterAppDomainEvents();
+      }
+    }
+    catch (System.Security.SecurityException)
+    {
+      LogLog.Debug(_declaringType, "Security Exception (ControlAppDomain LinkDemand) while trying " +
+        "to register Shutdown handler with the AppDomain. LoggerManager.Shutdown() " +
+        "will not be called automatically when the AppDomain exits. It must be called " +
+        "programmatically.");
+    }
+  }
+
+  /// <summary>
   /// Register for ProcessExit and DomainUnload events on the AppDomain
   /// </summary>
   /// <remarks>
@@ -136,6 +147,10 @@ public static class LoggerManager
   /// </remarks>
   private static void RegisterAppDomainEvents()
   {
+    // Removed first, so that a second call does not register twice.
+    AppDomain.CurrentDomain.ProcessExit -= OnProcessExit;
+    AppDomain.CurrentDomain.DomainUnload -= OnDomainUnload;
+
     // ProcessExit seems to be fired if we are part of the default domain
     AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
 
@@ -579,4 +594,7 @@ public static class LoggerManager
   /// log message.
   /// </remarks>
   private static readonly Type _declaringType = typeof(LoggerManager);
+
+  /// <summary>Two threads that call <see cref="HookExit"/> at once must not register twice.</summary>
+  private static readonly object _exitHookLock = new();
 }

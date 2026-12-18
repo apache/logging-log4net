@@ -149,7 +149,7 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
     // A configuration is about to happen, so we can emit the warning again
     hierarchy.EmittedNoAppenderWarning = false;
 
-    // Activate only after every logger has swapped, so nothing opens what the old appender holds.
+    // The loggers take their new appenders in one step at the end, see SwapAppenders.
     _deferActivation = true;
 
     /* Building Appender objects, placing them in a local namespace
@@ -208,9 +208,60 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
       }
     }
 
-    ActivatePendingAppenders();
+    // One swap at a time, so two reloads cannot wait for each other.
+    lock (hierarchy)
+    {
+      SwapAppenders();
+    }
 
     // Done reading config
+  }
+
+  /// <summary>
+  /// Gives all loggers of this pass their new appenders in one step, while logging calls to them wait.
+  /// </summary>
+  private void SwapAppenders()
+  {
+    Logger[] loggers = [];
+    int entered = 0;
+    try
+    {
+      // A logger whose appender writes for a long time comes first: while the swap waits for it, the others go on.
+      loggers = [.. _pendingSwaps.Keys.OrderBy(logger => logger.IsFreeWithin(_longWriteMillis))];
+      foreach (Logger logger in loggers)
+      {
+        logger.EnterAppenderSwap();
+        entered++;
+      }
+
+      // A buffer is written before its target closes, and nothing opens what an outgoing appender holds.
+      foreach (Logger logger in loggers)
+      {
+        Hierarchy.FlushForwardingBuffers(logger);
+      }
+      foreach (Logger logger in loggers)
+      {
+        logger.CloseAppenders();
+      }
+      ActivatePendingAppenders();
+      foreach (Logger logger in loggers)
+      {
+        logger.ReplaceAppenders(_pendingSwaps[logger]);
+        if (_pendingAdditivity.TryGetValue(logger, out bool isAdditive))
+        {
+          logger.Additivity = isAdditive;
+        }
+      }
+    }
+    finally
+    {
+      _pendingSwaps.Clear();
+      _pendingAdditivity.Clear();
+      while (--entered >= 0)
+      {
+        loggers[entered].ExitAppenderSwap();
+      }
+    }
   }
 
   /// <summary>
@@ -243,10 +294,9 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
     {
       _appenderBag.Remove(appender.Name);
 
-      hierarchy.Root.RemoveAppender(appender);
-      foreach (Logger logger in hierarchy.GetCurrentLoggers().OfType<Logger>())
+      foreach (List<IAppender> incoming in _pendingSwaps.Values)
       {
-        logger.RemoveAppender(appender);
+        incoming.Remove(appender);
       }
       foreach (IAppenderAttachable container in _appenderBag.Values.OfType<IAppenderAttachable>())
       {
@@ -436,8 +486,27 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
         bool additivity = OptionConverter.ToBoolean(loggerElement.GetAttribute(AdditivityAttr), true);
 
         LogLog.Debug(_declaringType, $"Setting [{log.Name}] additivity to [{additivity}].");
-        log.Additivity = additivity;
-        ParseChildrenOfLoggerElement(loggerElement, log, false);
+        bool wasAdditive = log.Additivity;
+        // A child element sets the additivity on the logger itself. Only then the logger takes the attribute first.
+        bool isSetByChild = loggerElement.ChildNodes.OfType<XmlElement>().Any(child
+          => string.Equals(GetParameterName(child), nameof(Logger.Additivity), StringComparison.OrdinalIgnoreCase));
+        if (!_deferActivation || isSetByChild)
+        {
+          log.Additivity = additivity;
+        }
+        try
+        {
+          ParseChildrenOfLoggerElement(loggerElement, log, false);
+        }
+        finally
+        {
+          if (_deferActivation)
+          {
+            // Applied with the appenders: until then the events of a new logger go where they went before.
+            _pendingAdditivity[log] = isSetByChild ? log.Additivity : additivity;
+            log.Additivity = wasAdditive;
+          }
+        }
       }
     }
   }
@@ -517,8 +586,15 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
       }
     }
 
-    // Phase 2: swap in one writer lock, closing the outgoing appenders.
-    log.ReplaceAppenders(newAppenders);
+    // Phase 2: swap. A configuration pass swaps all its loggers at its end, see SwapAppenders.
+    if (_deferActivation)
+    {
+      _pendingSwaps[log] = newAppenders;
+    }
+    else
+    {
+      log.ReplaceAppenders(newAppenders);
+    }
 
     if (log is IOptionHandler optionHandler)
     {
@@ -1164,7 +1240,22 @@ public class XmlHierarchyConfigurator(Hierarchy hierarchy)
   private readonly List<IAppender> _pendingActivations = [];
 
   /// <summary>
-  /// Set by <see cref="Configure"/> alone: defers activation in <see cref="ParseAppender"/>.
+  /// The loggers of this pass and the appenders they take at its end. A logger named twice keeps its last list.
+  /// </summary>
+  private readonly Dictionary<Logger, List<IAppender>> _pendingSwaps = [];
+
+  /// <summary>
+  /// A write that a swap waits for longer than this is a long one.
+  /// </summary>
+  private static int _longWriteMillis = 50;
+
+  /// <summary>
+  /// The additivity that the loggers of this pass take together with their appenders.
+  /// </summary>
+  private readonly Dictionary<Logger, bool> _pendingAdditivity = [];
+
+  /// <summary>
+  /// Set by <see cref="Configure"/> alone: defers activation and the swap of the loggers to its end.
   /// </summary>
   private bool _deferActivation;
 
