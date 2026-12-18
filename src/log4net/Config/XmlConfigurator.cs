@@ -725,11 +725,11 @@ The configuration section should look like: <section name=""log4net"" type=""log
 
       try
       {
-        // Support multiple repositories each having their own watcher.
+        // Each repository has its own watcher, also for a file it shares with another.
         // Create and start a watch handler that will reload the
         // configuration whenever the config file is modified.
-        _repositoryName2ConfigAndWatchHandler.AddOrUpdate(
-          configFile.FullName,
+        _watchKey2ConfigAndWatchHandler.AddOrUpdate(
+          new(repository, configFile.FullName),
           _ => new ConfigureAndWatchHandler(repository, configFile),
           (_, handler) =>
           {
@@ -946,12 +946,13 @@ The configuration section should look like: <section name=""log4net"" type=""log
     }
   }
 
+  /// <summary>A repository and the full name of a file it watches.</summary>
+  private readonly record struct WatchKey(ILoggerRepository Repository, string ConfigFile);
+
   /// <summary>
-  /// Maps repository names to ConfigAndWatchHandler instances to allow a particular
-  /// ConfigAndWatchHandler to dispose of its FileSystemWatcher when a repository is 
-  /// reconfigured.
+  /// The watch handler of each repository and file, so that watching the same pair again replaces it.
   /// </summary>
-  private static readonly ConcurrentDictionary<string, ConfigureAndWatchHandler> _repositoryName2ConfigAndWatchHandler = new(StringComparer.Ordinal);
+  private static readonly ConcurrentDictionary<WatchKey, ConfigureAndWatchHandler> _watchKey2ConfigAndWatchHandler = new();
 
   /// <summary>
   /// The fully qualified type of the XmlConfigurator class.
