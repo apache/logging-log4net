@@ -625,19 +625,51 @@ public abstract class Logger(string name) : IHierarchyNode, IAppenderAttachable,
     try
     {
       _appenderAttachedImpl?.RemoveAllAppenders();
-      _appenderAttachedImpl = null;
 
+      // Assigned in one step: a logging call does not wait for the lock while the field is null.
+      AppenderAttachedImpl? incoming = null;
       foreach (IAppender appender in appenders.EnsureNotNull())
       {
-        _appenderAttachedImpl ??= new();
-        _appenderAttachedImpl.AddAppender(appender);
+        incoming ??= new();
+        incoming.AddAppender(appender);
       }
+      _appenderAttachedImpl = incoming;
     }
     finally
     {
       _appenderLock.ReleaseWriterLock();
     }
   }
+
+  /// <summary>
+  /// Lets logging calls to this logger wait until <see cref="ExitAppenderSwap"/>.
+  /// The calling thread can change the appenders.
+  /// </summary>
+  internal void EnterAppenderSwap() => _appenderLock.AcquireWriterLock();
+
+  /// <summary>
+  /// Whether the logging calls that are running on this logger end within the time. Holds no lock afterwards.
+  /// </summary>
+  internal bool IsFreeWithin(int millisecondsTimeout)
+  {
+    if (!_appenderLock.TryAcquireWriterLock(millisecondsTimeout))
+    {
+      return false;
+    }
+
+    _appenderLock.ReleaseWriterLock();
+    return true;
+  }
+
+  /// <summary>
+  /// Closes the appenders inside a swap. The field stays set, so logging calls keep waiting.
+  /// </summary>
+  internal void CloseAppenders() => _appenderAttachedImpl?.RemoveAllAppenders();
+
+  /// <summary>
+  /// Ends what <see cref="EnterAppenderSwap"/> began.
+  /// </summary>
+  internal void ExitAppenderSwap() => _appenderLock.ReleaseWriterLock();
 
   /// <summary>
   /// Takes the reader lock of the appenders. A nested call does not wait: it holds the lock of an

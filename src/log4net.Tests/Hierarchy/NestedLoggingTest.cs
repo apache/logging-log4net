@@ -183,6 +183,30 @@ public sealed class NestedLoggingTest
       Is.EqualTo(new[] { "Logger [Changing] is being changed: skipped its appenders for an event after 50 ms." }));
   }
 
+  /// <summary>
+  /// The field of the appenders was null while they were replaced, and a logging call skips such a logger.
+  /// </summary>
+  [Test]
+  public void ALoggingCallWaitsWhileTheAppendersAreReplaced()
+  {
+    Repository.Hierarchy.Hierarchy hierarchy = new() { Configured = true };
+    Logger changing = AddLogger(hierarchy, "Changing", new StringAppender());
+    StringAppender incoming = new() { Layout = new PatternLayout("%message") };
+    Thread? request = null;
+
+    changing.ReplaceAppenders(LogsWhileItIsRead());
+
+    Assert.That(request!.Join(_timeout), Is.True);
+    Assert.That(incoming.GetString(), Is.EqualTo("event"));
+
+    IEnumerable<IAppender> LogsWhileItIsRead()
+    {
+      request = Start(() => Log(changing, "event"));
+      SpinWait.SpinUntil(() => AppenderLock(changing).WaitingReadCount > 0 || !request.IsAlive, _timeout);
+      yield return incoming;
+    }
+  }
+
   /// <summary>The limit is for the logging call, not for each logger that it passes.</summary>
   [Test]
   public void ALoggingCallWaitsOnceForAllItsLoggers()
