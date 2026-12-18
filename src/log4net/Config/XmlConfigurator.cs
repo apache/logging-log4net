@@ -874,7 +874,18 @@ The configuration section should look like: <section name=""log4net"" type=""log
     /// Called by the timer when the configuration has been updated.
     /// </summary>
     /// <param name="state">null</param>
-    private void OnWatchedFileChange(object? state) => InternalConfigure(_repository, _configFile);
+    private void OnWatchedFileChange(object? state)
+    {
+      // Nothing above a timer callback catches: an exception here would end the process.
+      try
+      {
+        InternalConfigure(_repository, _configFile);
+      }
+      catch (Exception e) when (!e.IsFatal())
+      {
+        LogLog.Error(_declaringType, $"Failed to reload the configuration file [{_configFile.FullName}]", e);
+      }
+    }
 
     /// <summary>
     /// Release the handles held by the watcher and timer.
