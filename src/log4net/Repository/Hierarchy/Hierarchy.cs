@@ -414,6 +414,8 @@ public class Hierarchy(PropertiesDictionary properties, ILoggerFactory loggerFac
     }
 
     Configured = true;
+    // LoggerManager.Shutdown removes the exit hook, so each configuration asks for it again.
+    LoggerManager.HookExit();
 
     ConfigurationMessages = configurationMessages;
 
@@ -448,6 +450,8 @@ public class Hierarchy(PropertiesDictionary properties, ILoggerFactory loggerFac
     }
 
     Configured = true;
+    // LoggerManager.Shutdown removes the exit hook, so each configuration asks for it again.
+    LoggerManager.HookExit();
 
     ConfigurationMessages = configurationMessages;
 
