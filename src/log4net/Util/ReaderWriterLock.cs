@@ -85,6 +85,38 @@ public sealed class ReaderWriterLock
   }
 
   /// <summary>
+  /// Acquires a reader lock unless a writer holds the lock, or waits for it, for the whole time.
+  /// </summary>
+  /// <returns><see langword="true"/> if the reader lock was acquired.</returns>
+  internal bool TryAcquireReaderLock(int millisecondsTimeout)
+  {
+    bool isAcquired = false;
+    // prevent ThreadAbort while updating state, see https://issues.apache.org/jira/browse/LOG4NET-443
+    try { }
+    finally
+    {
+      isAcquired = _readerWriterLock.TryEnterReadLock(millisecondsTimeout);
+    }
+    return isAcquired;
+  }
+
+  /// <summary>
+  /// Acquires the writer lock unless another thread holds the lock for the whole time.
+  /// </summary>
+  /// <returns><see langword="true"/> if the writer lock was acquired.</returns>
+  internal bool TryAcquireWriterLock(int millisecondsTimeout)
+  {
+    bool isAcquired = false;
+    // prevent ThreadAbort while updating state, see https://issues.apache.org/jira/browse/LOG4NET-443
+    try { }
+    finally
+    {
+      isAcquired = _readerWriterLock.TryEnterWriteLock(millisecondsTimeout);
+    }
+    return isAcquired;
+  }
+
+  /// <summary>
   /// Acquires the writer lock
   /// </summary>
   /// <remarks>

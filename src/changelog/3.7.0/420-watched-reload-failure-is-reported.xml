@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="420" link="https://github.com/apache/logging-log4net/issues/420"/>
+  <issue id="426" link="https://github.com/apache/logging-log4net/pull/426"/>
+  <description format="asciidoc">If the reload of a watched configuration file fails, for example because the file is no
+  longer readable, log4net now reports an internal error. Before, this ended the process
+  (ANT-2026-C5AS2P0M, fixed by @FreeAndNil)</description>
+</entry>

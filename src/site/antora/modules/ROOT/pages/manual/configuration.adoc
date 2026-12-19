@@ -385,6 +385,10 @@ This includes the application's `.config` file (e.g. `MyApp.dll.config`, `MyApp.
 You can specify the configuration file using `log4net.Config.XmlConfigurator` methods that accept a `System.IO.FileInfo` object.
 To auto-reconfigure on changes, use `ConfigureAndWatch`, which monitors the file for updates.
 
+* During a reload with `Merge`, a logging call to a logger of the configuration file waits until the new appenders are active.
+* If this takes longer than 10 seconds, log4net skips that logger for the event and writes a warning.
+* If an appender, a layout or a message logs during a reload, log4net can skip that event.
+
 Additionally, the `log4net.Config.XmlConfiguratorAttribute` can be used to specify the file to read the configuration from.
 
 The configuration is read from the `log4net` element in the file.
@@ -492,6 +496,10 @@ The `<log4net>` element supports the following attributes:
 | Set this attribute to limit the messages that are logged across the whole repository, regardless of the logger that the message is logged to.
 
 |===
+
+* If you remove a logger from a configuration file that log4net reloads, set `update` to `Overwrite`.
+* With `Merge`, the removed logger keeps its old appenders. The reload closes the appenders that this logger shares with other loggers, and the events of the removed logger are lost.
+* With `Overwrite`, log4net removes all appenders before it reads the file. Events that are logged before the reload ends are lost.
 
 The `<log4net>` element supports the following child elements:
 

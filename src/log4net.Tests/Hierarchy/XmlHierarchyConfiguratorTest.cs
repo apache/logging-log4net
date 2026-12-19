@@ -23,6 +23,7 @@ using System.Xml;
 using NUnit.Framework;
 
 using log4net.Repository.Hierarchy;
+using log4net.Tests.Appender;
 
 namespace log4net.Tests.Hierarchy;
 
@@ -53,15 +54,38 @@ public class XmlHierarchyConfiguratorTest
     XmlElement el = doc.CreateElement("param");
     el.SetAttribute("name", "TestProp");
     el.SetAttribute("value", "Path=${path}");
-    new TestConfigurator().PublicSetParameter(el, this);
+    new TestConfigurator(null!).PublicSetParameter(el, this);
   }
 
-  // workaround for SetParameter being protected
-  private sealed class TestConfigurator : XmlHierarchyConfigurator
+  /// <summary>A subclass can parse a logger outside a configuration pass. The logger then takes its appenders at once.</summary>
+  [Test]
+  public void ALoggerParsedOutsideAConfigurationPassTakesItsAppendersAtOnce()
   {
-    public TestConfigurator() : base(null!)
-    {
-    }
+    Repository.Hierarchy.Hierarchy hierarchy = new();
+    XmlDocument doc = new();
+    doc.LoadXml($"""
+      <log4net>
+        <appender name="Counting" type="{typeof(CountingAppender).AssemblyQualifiedName}" />
+        <root>
+          <appender-ref ref="Counting" />
+        </root>
+        <logger name="Audit" additivity="false" />
+      </log4net>
+      """);
+
+    new TestConfigurator(hierarchy).PublicParseRoot(doc.DocumentElement!["root"]!);
+    new TestConfigurator(hierarchy).PublicParseLogger(doc.DocumentElement!["logger"]!);
+
+    Assert.That(hierarchy.Root.GetAppender("Counting"), Is.Not.Null);
+    Assert.That(((Logger)hierarchy.GetLogger("Audit")).Additivity, Is.False);
+  }
+
+  // workaround for the members being protected
+  private sealed class TestConfigurator(Repository.Hierarchy.Hierarchy hierarchy) : XmlHierarchyConfigurator(hierarchy)
+  {
+    public void PublicParseRoot(XmlElement element) => ParseRoot(element);
+
+    public void PublicParseLogger(XmlElement element) => ParseLogger(element);
 
     public void PublicSetParameter(XmlElement element, object target) 
     {
