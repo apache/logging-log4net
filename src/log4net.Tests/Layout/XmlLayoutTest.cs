@@ -241,6 +241,48 @@ public sealed class XmlLayoutTest
     Assert.That(stringAppender.GetString(), Is.EqualTo(expected));
   }
 
+  /// <summary>
+  /// UTF-8 has no bytes for an unpaired surrogate, so the base64 text held U+FFFD for each and
+  /// different values decoded to the same text.
+  /// </summary>
+  [TestCase(0xd83d, "Y3V0IFx1ZDgzZA==")]
+  [TestCase(0xde00, "Y3V0IFx1ZGUwMA==")]
+  public void Base64MessageKeepsAnUnpairedSurrogateAsItsEscape(int surrogate, string base64)
+    // Built here: an attribute argument cannot hold a lone surrogate.
+    => Assert.That(FormatBase64Message("cut " + (char)surrogate), Is.EqualTo(CreateEventNode(base64)));
+
+  /// <summary>A valid pair has UTF-8 bytes and is encoded as before.</summary>
+  [Test]
+  public void Base64MessageKeepsASurrogatePair()
+    => Assert.That(FormatBase64Message("\U0001F600"), Is.EqualTo(CreateEventNode("8J+YgA==")));
+
+  /// <summary>A property value keeps an unpaired surrogate too.</summary>
+  [TestCase(0xd83d, "Y3V0IFx1ZDgzZA==")]
+  [TestCase(0xde00, "Y3V0IFx1ZGUwMA==")]
+  public void Base64PropertyKeepsAnUnpairedSurrogateAsItsEscape(int surrogate, string base64)
+  {
+    LoggingEventData evt = CreateBaseEvent();
+    evt.Properties!["Property1"] = "cut " + (char)surrogate;
+    StringAppender stringAppender = new() { Layout = new XmlLayout { Base64EncodeProperties = true } };
+    // The layout renders a property value only for an event that has a repository.
+    ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
+    BasicConfigurator.Configure(rep, stringAppender);
+
+    LogManager.GetLogger(rep.Name, "Base64Property").Logger.Log(new LoggingEvent(evt));
+
+    Assert.That(stringAppender.GetString(), Is.EqualTo(CreateEventNode("Property1", base64)));
+  }
+
+  private string FormatBase64Message(string message)
+  {
+    using StringWriter writer = new();
+    XmlLayout layout = new() { Base64EncodeMessage = true };
+    LoggingEventData evt = CreateBaseEvent();
+    evt.Message = message;
+    layout.Format(writer, new LoggingEvent(evt));
+    return writer.ToString();
+  }
+
   [Test]
   public void TestBase64PropertyEventLogging()
   {

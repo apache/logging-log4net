@@ -30,6 +30,7 @@ See xref:manual/configuration/layouts.adoc[] for more information.
 
 An appender that inherits from `AppenderSkeleton` writes a lone surrogate as `\uXXXX` in text layouts, because a writer that cannot encode it would stop the appender.
 `XmlLayout` masks it earlier, as `?` by default.
+With `Base64EncodeMessage` or `Base64EncodeProperties`, `XmlLayout` writes it as `\uXXXX` before the base64 encoding.
 
 Appenders always have a name so that they can be referenced from a
 xref:manual/configuration.adoc#configuring-loggers[logger configuration].

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="432" link="https://github.com/apache/logging-log4net/issues/432"/>
+  <issue id="434" link="https://github.com/apache/logging-log4net/pull/434"/>
+  <description format="asciidoc">`XmlLayout` with `Base64EncodeMessage` or `Base64EncodeProperties` now writes a lone surrogate as
+  `\uXXXX` before it encodes the text, as text layouts do. Before, each lone surrogate became U+FFFD, so
+  different values looked the same after decoding (ANT-2026-20DPWSH7, fixed by @FreeAndNil)</description>
+</entry>
