@@ -169,6 +169,7 @@ public sealed class RemoteSyslogAppenderTest
     appender.Close();
 
     Assert.That(errorHandler.Messages, Has.Some.Contains("Unable to connect to remote syslog"));
+    Assert.That(appender.Mock.WasDisposed, Is.True, "the connection that could not connect is still open");
   }
 
   /// <summary>
