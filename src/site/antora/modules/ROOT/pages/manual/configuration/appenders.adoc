@@ -50,6 +50,7 @@ log4net ships with the following appenders
 
 |AspNetTraceAppender
 |Writes logging events to the ASP trace context. These can then be rendered at the end of the ASP page or on the ASP trace page.
+The appender writes a NUL character in the message or in the category as `\0`.
 
 Writes to the request current on the appending thread, so it must not be wrapped in a buffering appender.
 
