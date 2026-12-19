@@ -174,12 +174,5 @@ namespace log4net.Util
     [DllImport("libc", CharSet = CharSet.Ansi, CallingConvention = CallingConvention.Cdecl)]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5392:Use DefaultDllImportSearchPaths attribute for P/Invokes", Justification = "Only Linux")]
     internal static extern void syslog(int priority, string format);
-
-    /// <summary>
-    /// Close descriptor used to write to system logger.
-    /// </summary>
-    [DllImport("libc")]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5392:Use DefaultDllImportSearchPaths attribute for P/Invokes", Justification = "Only Linux")]
-    internal static extern void closelog();
   }
 }
