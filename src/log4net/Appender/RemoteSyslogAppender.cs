@@ -525,8 +525,18 @@ public class RemoteSyslogAppender : UdpAppender
       return;
     }
 
-    _connection = connection;
-    _sender = new(nameof(RemoteSyslogAppender), SendQueueSize, Send, Report);
+    lock (LockObj)
+    {
+      if (IsClosed)
+      {
+        // Nothing would close the new connection.
+        connection.Dispose();
+        return;
+      }
+
+      _connection = connection;
+      _sender = new(nameof(RemoteSyslogAppender), SendQueueSize, Send, Report);
+    }
   }
 
   /// <summary>

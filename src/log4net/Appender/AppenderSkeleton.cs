@@ -811,6 +811,11 @@ public abstract class AppenderSkeleton : IAppender, IBulkAppender, IOptionHandle
   private bool _isClosed;
 
   /// <summary>
+  /// Whether <see cref="Close"/> has run. Read it under <see cref="LockObj"/>, which <see cref="Close"/> holds.
+  /// </summary>
+  private protected bool IsClosed => _isClosed;
+
+  /// <summary>
   /// The guard prevents an appender from repeatedly calling its own DoAppend method
   /// </summary>
   private bool _recursiveGuard;
