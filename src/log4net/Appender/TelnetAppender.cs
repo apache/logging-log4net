@@ -25,7 +25,6 @@ using System.Runtime.ExceptionServices;
 using System.Text;
 using System.IO;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using log4net.Appender.Internal;
 using log4net.Core;
@@ -227,17 +226,29 @@ public class TelnetAppender : AppenderSkeleton
   protected override void OnClose()
   {
     base.OnClose();
+    StopListening();
+  }
 
-    // Drain on a deadline, so a client that stopped reading cannot hold up shutdown.
-    if (_sender is BackgroundSender<string> sender)
+  /// <summary>
+  /// Closes the sender and the listener of the last activation, if there is one.
+  /// </summary>
+  private void StopListening()
+  {
+    BackgroundSender<string>? sender;
+    SocketHandler? handler;
+    // Under the appender lock, so that a logging call in flight never meets a closed sender.
+    lock (LockObj)
     {
+      sender = _sender;
       _sender = null;
-      sender.Close(CloseTimeoutMillis);
-      sender.Dispose();
+      handler = _handler;
+      _handler = null;
     }
 
-    _handler?.Dispose();
-    _handler = null;
+    // Outside the lock for ActivateOptions: the drain has a deadline, but must not hold up the threads that log.
+    sender?.Close(CloseTimeoutMillis);
+    sender?.Dispose();
+    handler?.Dispose();
   }
 
   /// <inheritdoc/>
@@ -251,14 +262,28 @@ public class TelnetAppender : AppenderSkeleton
   /// <summary>
   /// Create the socket handler and wait for connections
   /// </summary>
+  /// <remarks>A second call closes the listener of the first, so its clients must connect again. After <c>Close</c> it opens none.</remarks>
   public override void ActivateOptions()
   {
     base.ActivateOptions();
+    // The listener of an earlier activation still holds the port.
+    StopListening();
     try
     {
       LogLog.Debug(_declaringType, $"Creating SocketHandler to listen on [{_listenAddress}]:[{_listeningPort}]");
-      _handler = new(_listenAddress, _listeningPort, _sendTimeoutMillis);
-      _sender = new(nameof(TelnetAppender), SendQueueSize, SendToClients, Report);
+      lock (LockObj)
+      {
+        if (IsClosed)
+        {
+          // Nothing would close a new listener.
+          return;
+        }
+
+        SocketHandler handler = new(_listenAddress, _listeningPort, _sendTimeoutMillis);
+        _handler = handler;
+        // Bound to its own handler: a sender that is still draining never writes to the clients of the next one.
+        _sender = new(nameof(TelnetAppender), SendQueueSize, (message, _) => handler.Send(message), Report);
+      }
     }
     catch (Exception ex)
     {
@@ -266,11 +291,6 @@ public class TelnetAppender : AppenderSkeleton
       throw;
     }
   }
-
-  /// <summary>
-  /// Writes one rendered event to every client, on the background thread.
-  /// </summary>
-  private void SendToClients(string message, CancellationToken cancellationToken) => _handler?.Send(message);
 
   /// <summary>
   /// Reports a send failure through the appender's error handler.
@@ -447,8 +467,17 @@ public class TelnetAppender : AppenderSkeleton
       _sendTimeoutMillis = sendTimeoutMillis;
       // The address decides the family, so that an IPv6 address does not end up on an IPv4 socket.
       _serverSocket = new(listenAddress.EnsureNotNull().AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-      _serverSocket.Bind(new IPEndPoint(listenAddress, port));
-      _serverSocket.Listen(5);
+      try
+      {
+        _serverSocket.Bind(new IPEndPoint(listenAddress, port));
+        _serverSocket.Listen(5);
+      }
+      catch (Exception e) when (!e.IsFatal())
+      {
+        // No caller gets this instance, so nothing else can close the socket.
+        _serverSocket.Dispose();
+        throw;
+      }
       AcceptConnection();
     }
 

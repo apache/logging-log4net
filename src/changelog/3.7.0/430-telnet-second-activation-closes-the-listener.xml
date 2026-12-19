@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="430" link="https://github.com/apache/logging-log4net/issues/430"/>
+  <issue id="434" link="https://github.com/apache/logging-log4net/pull/434"/>
+  <description format="asciidoc">If an application calls `ActivateOptions` of `TelnetAppender` again, the appender now closes
+  its old listener first, and connected clients must connect again. Before, the old port stayed open even after
+  `Close`, and the appender could not listen on the same port again.
+  After `Close`, `ActivateOptions` no longer opens a listener
+  (ANT-2026-XF0MXV1J, fixed by @FreeAndNil)</description>
+</entry>
