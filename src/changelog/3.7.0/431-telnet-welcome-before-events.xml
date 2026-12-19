@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="431" link="https://github.com/apache/logging-log4net/issues/431"/>
+  <issue id="434" link="https://github.com/apache/logging-log4net/pull/434"/>
+  <description format="asciidoc">`TelnetAppender` now sends the welcome message to a new client before any event. Before, an event
+  sent at the moment the client connected could mix with the welcome message and damage the text for that client
+  (ANT-2026-UV3KNC9J, fixed by @FreeAndNil)</description>
+</entry>
