@@ -32,11 +32,11 @@ namespace log4net.Appender;
 /// </summary>
 /// <remarks>
 /// <note>
-/// This appender uses the POSIX libc library functions <c>openlog</c>, <c>syslog</c>, and <c>closelog</c>.
+/// This appender uses the POSIX libc library functions <c>openlog</c> and <c>syslog</c>.
 /// If these functions are not available on the local system then this appender will not work!
 /// </note>
 /// <para>
-/// The functions <c>openlog</c>, <c>syslog</c>, and <c>closelog</c> are specified in SUSv2 and 
+/// The functions <c>openlog</c> and <c>syslog</c> are specified in SUSv2 and
 /// POSIX 1003.1-2001 standards. These are used to log messages to the local syslog service.
 /// </para>
 /// <para>
@@ -465,28 +465,15 @@ public class LocalSyslogAppender : AppenderSkeleton
   private static readonly string[] _newLines = ["\r\n", "\n", "\r"];
 
   /// <summary>
-  /// Close the syslog when the appender is closed
+  /// Closes the appender and leaves the syslog connection of the process open.
   /// </summary>
   /// <remarks>
-  /// <para>
-  /// <c>closelog</c> applies to the process rather than to this instance, so closing one appender
-  /// ends the syslog connection for every other instance as well. A later record reopens it.
-  /// </para>
+  /// <c>closelog</c> is not called: it applies to the process and makes glibc forget the identity,
+  /// so every other instance would log under the name of the executable.
   /// </remarks>
-  [System.Security.SecuritySafeCritical]
   protected override void OnClose()
   {
     base.OnClose();
-
-    try
-    {
-      // close syslog
-      NativeMethods.closelog();
-    }
-    catch (DllNotFoundException)
-    {
-      // Ignore dll not found at this point
-    }
 
     // The identity is deliberately not freed. openlog registered it for the whole process, so it
     // outlives this appender: another instance may still be logging through it. ActivateOptions

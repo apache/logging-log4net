@@ -305,7 +305,7 @@ public class UdpAppender : AppenderSkeleton
   /// </para>
   /// <para>
   /// If any of the configuration properties are modified then
-  /// <see cref="ActivateOptions"/> must be called again.
+  /// <see cref="ActivateOptions"/> must be called again. After <c>Close</c> it opens no socket.
   /// </para>
   /// <para>
   /// The appender will be ignored if no <see cref="RemoteAddress" /> was specified or 
@@ -329,8 +329,22 @@ public class UdpAppender : AppenderSkeleton
       throw SystemInfo.CreateArgumentOutOfRangeException(LocalPort,
         $"The LocalPort is less than {IPEndPoint.MinPort} or greater than {IPEndPoint.MaxPort}.");
     }
-    RemoteEndPoint = new(RemoteAddress, RemotePort);
-    InitializeClientConnection();
+
+    // Under the appender lock, so that a send in progress never meets a closed client.
+    lock (LockObj)
+    {
+      if (IsClosed)
+      {
+        // Nothing would close a new client.
+        return;
+      }
+
+      // The client of an earlier activation still holds LocalPort.
+      Client?.Close();
+      Client = null;
+      RemoteEndPoint = new(RemoteAddress, RemotePort);
+      InitializeClientConnection();
+    }
   }
 
   /// <summary>

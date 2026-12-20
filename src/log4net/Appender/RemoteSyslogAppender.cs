@@ -508,25 +508,35 @@ public class RemoteSyslogAppender : UdpAppender
         $"The NewLineHandling is not {SyslogNewLineHandling.Escape} or {SyslogNewLineHandling.Keep} or {SyslogNewLineHandling.Split}.");
     }
     _levelMapping.ActivateOptions();
-    StopSending();
 
-    IUdpConnection connection = CreateUdpConnection();
-    try
+    // The whole swap under the appender lock: a logging call waits for the new sender, so no event is lost.
+    lock (LockObj)
     {
-      connection.Connect(LocalPort, RemoteAddress.EnsureNotNull(), RemotePort);
-    }
-    catch (Exception e) when (!e.IsFatal())
-    {
-      ErrorHandler.Error(
-        $"Unable to connect to remote syslog {RemoteAddress} on port {RemotePort} from local port {LocalPort}. "
-        + "No logging event will be sent.",
-        e, ErrorCode.GenericFailure);
-      connection.Dispose();
-      return;
-    }
+      if (IsClosed)
+      {
+        // Nothing would close a new connection.
+        return;
+      }
 
-    _connection = connection;
-    _sender = new(nameof(RemoteSyslogAppender), SendQueueSize, Send, Report);
+      StopSending();
+      IUdpConnection connection = CreateUdpConnection();
+      try
+      {
+        connection.Connect(LocalPort, RemoteAddress.EnsureNotNull(), RemotePort);
+      }
+      catch (Exception e) when (!e.IsFatal())
+      {
+        ErrorHandler.Error(
+          $"Unable to connect to remote syslog {RemoteAddress} on port {RemotePort} from local port {LocalPort}. "
+          + "No logging event will be sent.",
+          e, ErrorCode.GenericFailure);
+        connection.Dispose();
+        return;
+      }
+
+      _connection = connection;
+      _sender = new(nameof(RemoteSyslogAppender), SendQueueSize, Send, Report);
+    }
   }
 
   /// <summary>

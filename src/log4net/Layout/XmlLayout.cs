@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Xml;
 
+using log4net.Appender.Internal;
 using log4net.Core;
 using log4net.Layout.Internal;
 using log4net.Util;
@@ -228,9 +229,7 @@ public class XmlLayout : XmlLayoutBase
       }
       else
       {
-        byte[] messageBytes = Encoding.UTF8.GetBytes(loggingEvent.RenderedMessage);
-        string base64Message = Convert.ToBase64String(messageBytes, 0, messageBytes.Length);
-        writer.WriteEscapedXmlString(base64Message, InvalidCharReplacement);
+        writer.WriteEscapedXmlString(ToBase64(loggingEvent.RenderedMessage), InvalidCharReplacement);
       }
       writer.WriteEndElement();
     }
@@ -252,7 +251,7 @@ public class XmlLayout : XmlLayoutBase
           string valueStr = loggingEvent.Repository.RendererMap.FindAndRender(entry.Value);
           if (Base64EncodeProperties)
           {
-            valueStr = Convert.ToBase64String(Encoding.UTF8.GetBytes(valueStr));
+            valueStr = ToBase64(valueStr);
           }
           writer.WriteAttributeStringSafe(ValueAttributeName, valueStr, InvalidCharReplacement);
         }
@@ -286,6 +285,13 @@ public class XmlLayout : XmlLayoutBase
 
     writer.WriteEndElement();
   }
+
+  /// <summary>
+  /// Encodes the text as UTF-8 and then as base64, an unpaired surrogate as its <c>\uXXXX</c> escape.
+  /// </summary>
+  /// <remarks>UTF-8 has no bytes for an unpaired surrogate and would write U+FFFD for each.</remarks>
+  private static string ToBase64(string text)
+    => Convert.ToBase64String(Encoding.UTF8.GetBytes(text.EscapeUnpairedSurrogates()));
 
   private string _eventElementName = DefaultEventElementName;
   private string _messageElementName = DefaultMessageElementName;

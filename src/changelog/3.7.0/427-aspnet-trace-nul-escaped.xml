@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="427" link="https://github.com/apache/logging-log4net/issues/427"/>
+  <issue id="434" link="https://github.com/apache/logging-log4net/pull/434"/>
+  <description format="asciidoc">`AspNetTraceAppender` writes a NUL character in the message or the category as `\0`.
+  Before, if ASP.NET forwarded the record to `System.Diagnostics.Trace`, the default listener cut it at the NUL
+  (ANT-2026-UN6FMKG2, fixed by @FreeAndNil)</description>
+</entry>

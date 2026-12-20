@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="433" link="https://github.com/apache/logging-log4net/issues/433"/>
+  <issue id="434" link="https://github.com/apache/logging-log4net/pull/434"/>
+  <description format="asciidoc">If an application calls `ActivateOptions` of `RemoteSyslogAppender` again, events that other threads
+  log at that moment are now sent. Before, they were lost without an error
+  (fixed by @FreeAndNil)</description>
+</entry>

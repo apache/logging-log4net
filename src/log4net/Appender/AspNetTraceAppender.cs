@@ -69,14 +69,16 @@ public class AspNetTraceAppender : AppenderSkeleton
       // check if tracing is enabled for the current context
       if (HttpContext.Current.Trace.IsEnabled) 
       {
-        string category = Category.FormatWithEscapedSurrogates(loggingEvent);
+        // ASP.NET can forward both to System.Diagnostics.Trace, where a NUL ends the record.
+        string message = RenderLoggingEvent(loggingEvent).EscapeNulCharacters();
+        string category = Category.FormatWithEscapedSurrogates(loggingEvent).EscapeNulCharacters();
         if (loggingEvent.EnsureNotNull().Level is not null && loggingEvent.Level >= Level.Warn) 
         {
-          HttpContext.Current.Trace.Warn(category, RenderLoggingEvent(loggingEvent));
+          HttpContext.Current.Trace.Warn(category, message);
         }
         else 
         {
-          HttpContext.Current.Trace.Write(category, RenderLoggingEvent(loggingEvent));
+          HttpContext.Current.Trace.Write(category, message);
         }
       }
     }
@@ -94,6 +96,9 @@ public class AspNetTraceAppender : AppenderSkeleton
   /// <para>
   /// Defaults to %logger which will use the logger name of the current 
   /// <see cref="LoggingEvent"/> as the category parameter.
+  /// </para>
+  /// <para>
+  /// A NUL character in the message or the category is written as <c>\0</c>.
   /// </para>
   /// </remarks>
   public PatternLayout Category { get; set; } = new("%logger");

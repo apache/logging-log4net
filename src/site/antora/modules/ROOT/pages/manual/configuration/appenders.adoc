@@ -30,6 +30,7 @@ See xref:manual/configuration/layouts.adoc[] for more information.
 
 An appender that inherits from `AppenderSkeleton` writes a lone surrogate as `\uXXXX` in text layouts, because a writer that cannot encode it would stop the appender.
 `XmlLayout` masks it earlier, as `?` by default.
+With `Base64EncodeMessage` or `Base64EncodeProperties`, `XmlLayout` writes it as `\uXXXX` before the base64 encoding.
 
 Appenders always have a name so that they can be referenced from a
 xref:manual/configuration.adoc#configuring-loggers[logger configuration].
@@ -50,6 +51,7 @@ log4net ships with the following appenders
 
 |AspNetTraceAppender
 |Writes logging events to the ASP trace context. These can then be rendered at the end of the ASP page or on the ASP trace page.
+The appender writes a NUL character in the message or in the category as `\0`.
 
 Writes to the request current on the appending thread, so it must not be wrapped in a buffering appender.
 

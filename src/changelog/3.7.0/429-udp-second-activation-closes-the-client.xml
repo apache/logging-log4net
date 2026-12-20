@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="429" link="https://github.com/apache/logging-log4net/issues/429"/>
+  <issue id="434" link="https://github.com/apache/logging-log4net/pull/434"/>
+  <description format="asciidoc">If an application calls `ActivateOptions` of `UdpAppender` again, the appender now closes
+  its old client first. Before, the old client kept the `LocalPort`, and the appender sent nothing more.
+  After `Close`, `ActivateOptions` of `UdpAppender` and `RemoteSyslogAppender` no longer opens a socket
+  (ANT-2026-8IORVCV9, fixed by @FreeAndNil)</description>
+</entry>
