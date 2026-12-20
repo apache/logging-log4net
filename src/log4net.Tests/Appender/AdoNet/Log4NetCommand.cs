@@ -27,21 +27,22 @@ namespace log4net.Tests.Appender.AdoNet;
 
 internal sealed class Log4NetCommand : IDbCommand
 {
+  private readonly Log4NetConnection _owner;
+
   /// <summary>
   /// Initializes a new instance and records it as the <see cref="MostRecentInstance"/>.
   /// </summary>
-  public Log4NetCommand()
+  /// <param name="owner">The connection that the command needs to be open.</param>
+  public Log4NetCommand(Log4NetConnection owner)
   {
+    _owner = owner;
     MostRecentInstance = this;
 
     Parameters = new Log4NetParameterCollection();
   }
 
   /// <inheritdoc/>
-  public void Dispose()
-  {
-    // empty
-  }
+  public void Dispose() => _owner.Execute("DisposeCommand");
 
   /// <inheritdoc/>
   public IDbTransaction? Transaction { get; set; }
@@ -61,6 +62,7 @@ internal sealed class Log4NetCommand : IDbCommand
     payload ??= CommandText;
 
     AttemptCount++;
+    _owner.ExecuteOpen("Insert");
     if (ExceptionTrigger is not null
         && payload?.IndexOf(ExceptionTrigger, StringComparison.Ordinal) >= 0)
     {
@@ -71,6 +73,7 @@ internal sealed class Log4NetCommand : IDbCommand
     if (payload is not null)
     {
       ExecutedPayloads.Add(payload);
+      ((Transaction as Log4NetTransaction)?.PendingPayloads ?? StoredPayloads).Add(payload);
     }
     return 0;
   }
@@ -82,6 +85,8 @@ internal sealed class Log4NetCommand : IDbCommand
     AttemptCount = 0;
     ExceptionTrigger = null;
     ExecutedPayloads.Clear();
+    StoredPayloads.Clear();
+    Log4NetConnection.Reset();
   }
 
   /// <summary>
@@ -106,6 +111,9 @@ internal sealed class Log4NetCommand : IDbCommand
   /// </summary>
   public static List<string> ExecutedPayloads { get; } = [];
 
+  /// <summary>As <see cref="ExecutedPayloads"/>, without the inserts of a transaction that was not committed.</summary>
+  internal static List<string> StoredPayloads { get; } = [];
+
   /// <inheritdoc/>
   public IDbDataParameter CreateParameter() => new Log4NetParameter();
 
@@ -118,10 +126,7 @@ internal sealed class Log4NetCommand : IDbCommand
   public CommandType CommandType { get; set; }
 
   /// <inheritdoc/>
-  public void Prepare()
-  {
-    // empty
-  }
+  public void Prepare() => _owner.ExecuteOpen("Prepare");
 
   /// <inheritdoc/>
   public IDataParameterCollection Parameters { get; }

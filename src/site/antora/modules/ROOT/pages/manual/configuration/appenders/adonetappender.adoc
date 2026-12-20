@@ -57,6 +57,12 @@ The exception is a database that has not accepted an insert since the appender w
 That includes five events rejected for their content, as the first five after start-up.
 Once the database has accepted an insert, a database that stops accepting them costs one attempt per event.
 
+When the connection fails during a batch:
+
+* If `ReconnectOnError` is `true`, the appender opens one new connection and writes the remaining events one by one.
+* Without transactions, the event that was being written when the connection failed is lost.
+* If the connection fails after the database stored the batch, the events are stored twice.
+
 The following examples illustrate how to configure the `AdoNetAppender` for different databases.
 
 [#mssqlserver]

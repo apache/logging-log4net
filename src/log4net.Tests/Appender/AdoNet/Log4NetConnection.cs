@@ -20,15 +20,17 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 
 namespace log4net.Tests.Appender.AdoNet;
 
 [SuppressMessage("Microsoft.Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Reflection")]
 internal sealed class Log4NetConnection : IDbConnection
 {
-  private bool _open;
+  private bool _isOpen;
 
   /// <summary>
   /// Initializes a new instance and records it as the <see cref="MostRecentInstance"/>.
@@ -36,10 +38,14 @@ internal sealed class Log4NetConnection : IDbConnection
   public Log4NetConnection() => MostRecentInstance = this;
 
   /// <inheritdoc/>
-  public void Close() => _open = false;
+  public void Close()
+  {
+    Operations.Add("Close");
+    _isOpen = false;
+  }
 
   /// <inheritdoc/>
-  public ConnectionState State => _open ? ConnectionState.Open : ConnectionState.Closed;
+  public ConnectionState State => _isOpen ? ConnectionState.Open : ConnectionState.Closed;
 
 #pragma warning disable CS8766 // Nullability of reference types in return type doesn't match implicitly implemented member (possibly because of nullability attributes).
   /// <inheritdoc/>
@@ -47,10 +53,14 @@ internal sealed class Log4NetConnection : IDbConnection
 #pragma warning restore CS8766
 
   /// <inheritdoc/>
-  public IDbTransaction BeginTransaction() => new Log4NetTransaction();
+  public IDbTransaction BeginTransaction()
+  {
+    ExecuteOpen("BeginTransaction");
+    return new Log4NetTransaction(this);
+  }
 
   /// <inheritdoc/>
-  public IDbCommand CreateCommand() => new Log4NetCommand();
+  public IDbCommand CreateCommand() => new Log4NetCommand(this);
 
   /// <inheritdoc/>
   public void Open()
@@ -59,8 +69,52 @@ internal sealed class Log4NetConnection : IDbConnection
     {
       throw new InvalidOperationException("Simulated failure to open the connection");
     }
-    _open = true;
+    Execute("Open");
+    _isOpen = true;
   }
+
+  /// <summary>Records the operation, and loses the connection when <see cref="FailAt"/> or <see cref="CloseAfter"/> say so.</summary>
+  internal void Execute(string operation)
+  {
+    Operations.Add(operation);
+    string numbered = $"{operation} {Operations.Count(item => item == operation)}";
+    if (FailAt.Contains(numbered))
+    {
+      _isOpen = false;
+      throw new InvalidOperationException($"Simulated loss of the connection in {operation}");
+    }
+    if (CloseAfter.Contains(numbered))
+    {
+      _isOpen = false;
+    }
+  }
+
+  /// <summary>As <see cref="Execute"/>, for an operation that needs an open connection.</summary>
+  internal void ExecuteOpen(string operation)
+  {
+    if (!_isOpen)
+    {
+      throw new InvalidOperationException($"Simulated {operation} on a closed connection");
+    }
+    Execute(operation);
+  }
+
+  /// <summary>Clears the recorded and the simulated operations.</summary>
+  internal static void Reset()
+  {
+    Operations.Clear();
+    FailAt.Clear();
+    CloseAfter.Clear();
+  }
+
+  /// <summary>The operations of all instances and their commands and transactions, in order.</summary>
+  internal static List<string> Operations { get; } = [];
+
+  /// <summary>The operations, counted from 1 such as <c>Insert 3</c>, that throw and lose the connection.</summary>
+  internal static HashSet<string> FailAt { get; } = [];
+
+  /// <summary>The operations, counted from 1 such as <c>Insert 3</c>, that succeed and then lose the connection without an exception.</summary>
+  internal static HashSet<string> CloseAfter { get; } = [];
 
   /// <summary>
   /// When set, <see cref="Open"/> throws, simulating a connection that cannot be established.
