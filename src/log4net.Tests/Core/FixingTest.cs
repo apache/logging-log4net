@@ -907,6 +907,226 @@ public class FixingTest
   }
 
   /// <summary>
+  /// Message, exception text and domain are bound to no thread, so any thread reads them after the
+  /// delivery, whatever the buffer fixed.
+  /// </summary>
+  [Test]
+  public void EveryFixLeavesTheThreadIndependentFieldsReadable([Values] FixFlags bufferFix)
+    => AssertThreadIndependentFieldsAfterTheDelivery(bufferFix);
+
+  /// <summary>
+  /// The same for each combination of the three flags that these fields have.
+  /// </summary>
+  [Test]
+  public void EachCombinationOfTheirFlagsLeavesTheThreadIndependentFieldsReadable(
+    [Values] bool isMessageFixed, [Values] bool isExceptionFixed, [Values] bool isDomainFixed)
+    => AssertThreadIndependentFieldsAfterTheDelivery(
+      (isMessageFixed ? FixFlags.Message : FixFlags.None)
+      | (isExceptionFixed ? FixFlags.Exception : FixFlags.None)
+      | (isDomainFixed ? FixFlags.Domain : FixFlags.None));
+
+  /// <summary>
+  /// Pin, passes without the fix too: reading the thread-independent fields off the delivering
+  /// thread does not open the lock on the thread-bound ones.
+  /// </summary>
+  [Test]
+  public void ReadingTheThreadIndependentFieldsKeepsTheThreadBoundOnesLocked()
+  {
+    Probe probe = new();
+    ILogger logger = CreateLogger(CreateBuffer(FixFlags.None), probe);
+    RunAs("Alice", () =>
+    {
+      ThreadContext.Properties["who"] = "alice";
+      Log(logger);
+      ThreadContext.Properties.Remove("who");
+    });
+    string? identity = "unset", threadName = "unset";
+    LocationInfo? location = null;
+    object? who = "unset";
+
+    RunAs("Bob", () =>
+    {
+      ThreadContext.Properties["who"] = "bob";
+      LoggingEvent stored = probe.Events[0];
+      _ = stored.RenderedMessage;
+      _ = stored.GetExceptionString();
+      _ = stored.Domain;
+      identity = stored.Identity;
+      threadName = stored.ThreadName;
+      location = stored.LocationInformation;
+      who = stored.LookupProperty("who");
+      ThreadContext.Properties.Remove("who");
+    });
+
+    Assert.That(identity, Is.Null);
+    Assert.That(threadName, Is.Null);
+    Assert.That(location, Is.Null);
+    Assert.That(who, Is.Null);
+  }
+
+  /// <summary>
+  /// What another thread read after the delivery is cached, so it travels in the event data.
+  /// </summary>
+  [Test]
+  public void TheThreadIndependentFieldsReadAfterTheDeliveryTravelInTheEventData()
+  {
+    Probe probe = new();
+    ILogger logger = CreateLogger(CreateBuffer(FixFlags.None), probe);
+    RunAs("Alice", () => Log(logger));
+    LoggingEventData data = default;
+
+    RunAs("Bob", () =>
+    {
+      LoggingEvent stored = probe.Events[0];
+      _ = stored.RenderedMessage;
+      _ = stored.GetExceptionString();
+      _ = stored.Domain;
+      data = stored.GetLoggingEventData(FixFlags.None);
+    });
+
+    Assert.That(data.Message, Is.EqualTo("message"));
+    Assert.That(data.ExceptionString, Is.EqualTo("System.InvalidOperationException: boom"));
+    Assert.That(data.Domain, Is.Not.Null.And.Not.Empty);
+  }
+
+  /// <summary>
+  /// A locked event built from data without these fields fills them as an unlocked one does.
+  /// </summary>
+  [Test]
+  public void ALockedEventBuiltFromDataWithoutTheFieldsFillsThem()
+  {
+    LoggingEvent loggingEvent = new(new LoggingEventData { LoggerName = "Shop.Web", Level = Level.Info });
+    loggingEvent.Fix = FixFlags.None;
+
+    Assert.That(loggingEvent.RenderedMessage, Is.Empty);
+    Assert.That(loggingEvent.GetExceptionString(), Is.Empty);
+    Assert.That(loggingEvent.Domain, Is.Not.Null.And.Not.Empty);
+  }
+
+  /// <summary>
+  /// Pin, passes without the fix too: a locked event built from data keeps the fields the data brought.
+  /// </summary>
+  [Test]
+  public void ALockedEventBuiltFromDataKeepsItsFields()
+  {
+    LoggingEvent loggingEvent = new(new LoggingEventData
+    {
+      LoggerName = "Shop.Web",
+      Level = Level.Info,
+      Message = "remote message",
+      ExceptionString = "remote exception",
+      Domain = "RemoteApp"
+    });
+    loggingEvent.Fix = FixFlags.None;
+
+    Assert.That(loggingEvent.RenderedMessage, Is.EqualTo("remote message"));
+    Assert.That(loggingEvent.GetExceptionString(), Is.EqualTo("remote exception"));
+    Assert.That(loggingEvent.Domain, Is.EqualTo("RemoteApp"));
+  }
+
+  /// <summary>
+  /// A filter behind a buffer that fixes nothing sees the message, as the layout does.
+  /// </summary>
+  [Test]
+  public void AStringMatchFilterBehindABufferWithoutMessageSeesEveryMessage()
+  {
+    StringMatchFilter deny = new() { StringToMatch = "/healthz", AcceptOnMatch = false };
+    deny.ActivateOptions();
+    StringAppender target = new() { Layout = new PatternLayout("%message|") };
+    target.AddFilter(deny);
+    ILogger logger = CreateLogger(CreateBuffer(FixFlags.None, 2, target));
+
+    foreach (string path in new[] { "/healthz 1", "/healthz 2", "/healthz 3", "/orders" })
+    {
+      logger.Log(typeof(FixingTest), Level.Info, path, null);
+    }
+    logger.Repository.EnsureNotNull().Shutdown();
+
+    Assert.That(target.GetString(), Is.EqualTo("/orders|"));
+  }
+
+  /// <summary>
+  /// Pin, passes without the fix too: a filter behind the buffer still reads the message through
+  /// an override of <see cref="LoggingEvent.RenderedMessage"/>.
+  /// </summary>
+  [Test]
+  public void AFilterBehindABufferReadsAnOverriddenMessage()
+  {
+    StringMatchFilter deny = new() { StringToMatch = "redacted", AcceptOnMatch = false };
+    deny.ActivateOptions();
+    StringAppender target = new() { Layout = new PatternLayout("%message|") };
+    target.AddFilter(deny);
+    ILogger logger = CreateLogger(CreateBuffer(FixFlags.None, 10, target));
+
+    logger.Log(new RedactedEvent());
+    logger.Repository.EnsureNotNull().Shutdown();
+
+    Assert.That(target.GetString(), Is.Empty);
+  }
+
+  /// <summary>
+  /// A pattern layout behind a buffer without <see cref="FixFlags.Exception"/> writes the exception,
+  /// whether the layout or the appender writes it.
+  /// </summary>
+  [TestCase("%message%newline")]
+  [TestCase("%message%newline%exception")]
+  public void ThePatternLayoutBehindABufferWithoutExceptionWritesIt(string pattern)
+  {
+    StringAppender target = new() { Layout = new PatternLayout(pattern) };
+    ILogger logger = CreateLogger(CreateBuffer(FixFlags.None, 10, target));
+
+    Log(logger);
+    logger.Repository.EnsureNotNull().Shutdown();
+
+    Assert.That(target.GetString(),
+      Is.EqualTo($"message{Environment.NewLine}System.InvalidOperationException: boom{Environment.NewLine}"));
+  }
+
+  /// <summary>
+  /// The XML layouts behind a buffer that fixes nothing write message, exception and domain.
+  /// </summary>
+  [TestCase(typeof(XmlLayout), "<log4net:message>message</log4net:message>",
+    "<log4net:exception>System.InvalidOperationException: boom</log4net:exception>", " domain=\"")]
+  [TestCase(typeof(XmlLayoutSchemaLog4J), "<log4j:message>message</log4j:message>",
+    "<log4j:throwable>System.InvalidOperationException: boom</log4j:throwable>", "<log4j:data name=\"log4japp\" value=\"")]
+  public void AnXmlLayoutBehindABufferWithoutTheseFieldsWritesThem(Type layoutType, string message, string exception, string domain)
+  {
+    XmlLayoutBase layout = (XmlLayoutBase)Activator.CreateInstance(layoutType)!;
+    layout.ActivateOptions();
+    StringAppender target = new() { Layout = layout };
+    ILogger logger = CreateLogger(CreateBuffer(FixFlags.None, 10, target));
+
+    Log(logger);
+    logger.Repository.EnsureNotNull().Shutdown();
+
+    Assert.That(target.GetString(), Does.Contain(message).And.Contain(exception).And.Contain(domain));
+  }
+
+  /// <summary>
+  /// Logs through a buffer that fixes <paramref name="bufferFix"/>, then reads message, exception
+  /// text and domain on another thread.
+  /// </summary>
+  private static void AssertThreadIndependentFieldsAfterTheDelivery(FixFlags bufferFix)
+  {
+    Probe probe = new();
+    ILogger logger = CreateLogger(CreateBuffer(bufferFix), probe);
+    RunAs("Alice", () => Log(logger));
+    string? message = "unset", exception = "unset", domain = "unset";
+
+    RunAs("Bob", () =>
+    {
+      LoggingEvent stored = probe.Events[0];
+      message = stored.RenderedMessage;
+      exception = stored.GetExceptionString();
+      domain = stored.Domain;
+    });
+
+    Assert.That(message, Is.EqualTo("message"));
+    Assert.That(exception, Is.EqualTo("System.InvalidOperationException: boom"));
+    Assert.That(domain, Is.Not.Null.And.Not.Empty);
+  }
+
+  /// <summary>
   /// Logs one event each as user1, user2 and user3, each with its name in <c>who</c>.
   /// </summary>
   private static void LogAsUsers(ILogger logger)
@@ -972,6 +1192,13 @@ public class FixingTest
       release.Wait(TimeSpan.FromSeconds(10));
       return "blocking";
     }
+  }
+
+  /// <summary>An event that overrides its rendered message.</summary>
+  private sealed class RedactedEvent() : LoggingEvent(typeof(FixingTest), null, "Shop.Web", Level.Info, "secret", null)
+  {
+    /// <inheritdoc/>
+    public override string? RenderedMessage => "redacted";
   }
 
   /// <summary>Keeps every event it gets and runs <paramref name="onAppend"/> on it.</summary>

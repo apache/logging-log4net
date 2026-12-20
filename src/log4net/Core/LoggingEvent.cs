@@ -570,12 +570,8 @@ public class LoggingEvent : ILog4NetSerializable
   {
     get
     {
-      if (_data.Message is null && CanCache)
-      {
-        _data.Message = RenderMessage();
-      }
-
-      return _data.Message;
+      // Not bound to a thread, so the fix does not lock it: FixVolatileData caches it the same way.
+      return _data.Message ??= RenderMessage();
     }
   }
 
@@ -949,12 +945,8 @@ public class LoggingEvent : ILog4NetSerializable
   {
     get
     {
-      if (_data.Domain is null && CanCache)
-      {
-        _data.Domain = SystemInfo.ApplicationFriendlyName;
-      }
-
-      return _data.Domain;
+      // Not bound to a thread, see RenderedMessage.
+      return _data.Domain ??= SystemInfo.ApplicationFriendlyName;
     }
   }
 
@@ -1105,12 +1097,8 @@ public class LoggingEvent : ILog4NetSerializable
   /// </remarks>
   public string? GetExceptionString()
   {
-    if (_data.ExceptionString is null && CanCache)
-    {
-      _data.ExceptionString = RenderException();
-    }
-
-    return _data.ExceptionString;
+    // Not bound to a thread, see RenderedMessage.
+    return _data.ExceptionString ??= RenderException();
   }
 
   /// <summary>
@@ -1153,7 +1141,7 @@ public class LoggingEvent : ILog4NetSerializable
     {
       if ((updateFlags & FixFlags.Message) != 0)
       {
-        // Written directly: the getter is locked off the delivering thread
+        // Not through the getter, which a subclass may override.
         _data.Message ??= RenderMessage();
 
         _fixFlags |= FixFlags.Message;
