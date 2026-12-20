@@ -932,6 +932,14 @@ public class LoggingEvent : ILog4NetSerializable
 
           _data.Identity = string.Empty;
         }
+        catch (Exception e) when (!e.IsFatal())
+        {
+          // As in TryGetCurrentUserName: an unreadable identity must not break logging.
+          LogLog.Debug(_declaringType,
+              "Exception while trying to get current thread principal. Error Ignored. Empty identity name.", e);
+
+          _data.Identity = string.Empty;
+        }
       }
 
       return _data.Identity;

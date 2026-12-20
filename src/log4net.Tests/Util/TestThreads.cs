@@ -36,16 +36,23 @@ internal static class TestThreads
   /// <summary>
   /// Runs <paramref name="action"/> on a new thread named after <paramref name="user"/> and logged in as them.
   /// </summary>
+  internal static void RunAs(string user, Action action)
+    => RunAs(user, new GenericPrincipal(new GenericIdentity(user), null), action);
+
+  /// <summary>
+  /// Runs <paramref name="action"/> on a new thread named <paramref name="threadName"/> with
+  /// <paramref name="principal"/> as its principal.
+  /// </summary>
   /// <remarks>
-  /// An exception in <paramref name="action"/> is rethrown on the calling thread, so it fails the
+  /// A non-fatal exception in <paramref name="action"/> is rethrown on the calling thread, so it fails the
   /// test instead of the test host.
   /// </remarks>
-  internal static void RunAs(string user, Action action)
+  internal static void RunAs(string threadName, IPrincipal? principal, Action action)
   {
     ExceptionDispatchInfo? failure = null;
     Thread thread = new(() =>
     {
-      Thread.CurrentPrincipal = new GenericPrincipal(new GenericIdentity(user), null);
+      Thread.CurrentPrincipal = principal;
       try
       {
         action();
@@ -55,9 +62,41 @@ internal static class TestThreads
         failure = ExceptionDispatchInfo.Capture(e);
       }
     })
-    { Name = user, IsBackground = true };
+    { Name = threadName, IsBackground = true };
     thread.Start();
-    Assert.That(thread.Join(TimeSpan.FromSeconds(10)), Is.True, $"{user} did not finish");
+    Assert.That(thread.Join(TimeSpan.FromSeconds(10)), Is.True, $"{threadName} did not finish");
     failure?.Throw();
+  }
+}
+
+/// <summary>
+/// A principal with <paramref name="identity"/>, which may be missing.
+/// </summary>
+internal sealed class TestPrincipal(IIdentity? identity) : IPrincipal
+{
+  /// <summary>
+  /// A principal whose name is what <paramref name="readName"/> returns or throws.
+  /// </summary>
+  internal TestPrincipal(Func<string?> readName) : this(new TestIdentity(readName)) { }
+
+  /// <inheritdoc/>
+  public IIdentity? Identity => identity;
+
+  /// <inheritdoc/>
+  public bool IsInRole(string role) => false;
+
+  /// <summary>
+  /// An identity whose name is what <paramref name="readName"/> returns or throws.
+  /// </summary>
+  private sealed class TestIdentity(Func<string?> readName) : IIdentity
+  {
+    /// <inheritdoc/>
+    public string? AuthenticationType => "test";
+
+    /// <inheritdoc/>
+    public bool IsAuthenticated => true;
+
+    /// <inheritdoc/>
+    public string? Name => readName();
   }
 }

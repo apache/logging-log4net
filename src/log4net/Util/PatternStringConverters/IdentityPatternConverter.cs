@@ -62,6 +62,13 @@ internal sealed class IdentityPatternConverter : PatternConverter
 
       writer.Write(SystemInfo.NotAvailableText);
     }
+    catch (Exception e) when (!e.IsFatal())
+    {
+      // As in LoggingEvent.Identity: an unreadable identity must not break the caller.
+      LogLog.Debug(_declaringType, "Exception while trying to get current thread principal. Error Ignored.", e);
+
+      writer.Write(SystemInfo.NotAvailableText);
+    }
   }
 
   /// <summary>

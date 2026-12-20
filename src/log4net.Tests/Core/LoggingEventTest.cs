@@ -18,14 +18,22 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 #if NET462_OR_GREATER
 using System.IO;
 using System.Runtime.Serialization.Formatters.Binary;
 #endif
+using System.Security;
+using System.Security.Principal;
+using log4net.Appender;
 using log4net.Core;
+using log4net.Layout;
+using log4net.Tests.Appender;
 using log4net.Util;
 using NUnit.Framework;
+
+using static log4net.Tests.TestThreads;
 
 namespace log4net.Tests.Core;
 
@@ -150,6 +158,156 @@ public sealed class LoggingEventTest
       => Assert.That(SystemInfo.CurrentThreadId.ToString(CultureInfo.InvariantCulture), Is.EqualTo(name));
   }
 
+  /// <summary>
+  /// A principal whose name cannot be read costs the identity, not the event.
+  /// </summary>
+  [TestCaseSource(nameof(UnreadableNameExceptions))]
+  public void AnUnreadableNameGivesAnEmptyIdentity(Exception thrown)
+    => Assert.That(IdentityAs(new TestPrincipal(() => throw thrown)), Is.Empty);
+
+  /// <summary>
+  /// The exception that cost the identity is in the internal debug output.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AnUnreadableNameIsInTheInternalDebugOutput()
+  {
+    InvalidOperationException thrown = new("The principal cannot be read.");
+    List<LogLog> messages = [];
+    bool wasDebugging = LogLog.InternalDebugging;
+    LogLog.InternalDebugging = true;
+    try
+    {
+      using LogLog.LogReceivedAdapter adapter = new(messages);
+      _ = IdentityAs(new TestPrincipal(() => throw thrown));
+    }
+    finally
+    {
+      LogLog.InternalDebugging = wasDebugging;
+    }
+
+    Assert.That(messages.ConvertAll(m => m.Exception), Does.Contain(thrown));
+  }
+
+  /// <summary>
+  /// Without internal debugging an unreadable name reports nothing, so no line for each event.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  public void AnUnreadableNameReportsNothingWithoutInternalDebugging()
+  {
+    List<LogLog> messages = [];
+    bool wasDebugging = LogLog.InternalDebugging;
+    LogLog.InternalDebugging = false;
+    try
+    {
+      using LogLog.LogReceivedAdapter adapter = new(messages);
+      _ = IdentityAs(new TestPrincipal(() => throw new InvalidOperationException("The principal cannot be read.")));
+    }
+    finally
+    {
+      LogLog.InternalDebugging = wasDebugging;
+    }
+
+    Assert.That(
+      messages.FindAll(m => m.Message.StartsWith("Exception while trying to get current thread principal", StringComparison.Ordinal)),
+      Is.Empty);
+  }
+
+  /// <summary>
+  /// Pin, passes without the fix too: the two exceptions caught before still give an empty identity.
+  /// </summary>
+  [TestCaseSource(nameof(ExceptionsCaughtBefore))]
+  public void TheExceptionsCaughtBeforeStillGiveAnEmptyIdentity(Exception thrown)
+    => Assert.That(IdentityAs(new TestPrincipal(() => throw thrown)), Is.Empty);
+
+  /// <summary>
+  /// Pin, passes without the fix too: a missing principal, identity or name gives an empty identity.
+  /// </summary>
+  [TestCaseSource(nameof(PrincipalsWithoutAName))]
+  public void AMissingPrincipalIdentityOrNameGivesAnEmptyIdentity(IPrincipal? principal)
+    => Assert.That(IdentityAs(principal), Is.Empty);
+
+  /// <summary>
+  /// Pin, passes without the fix too: a fatal exception still leaves the getter.
+  /// </summary>
+  [Test]
+  [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2201:Do not raise reserved exception types")]
+  public void AFatalExceptionLeavesTheIdentityGetter()
+  {
+    Exception? caught = null;
+
+    RunAs("Reader", new TestPrincipal(() => throw new OutOfMemoryException()), () =>
+    {
+      try
+      {
+        _ = CreateEvent().Identity;
+      }
+      catch (OutOfMemoryException e)
+      {
+        caught = e;
+      }
+    });
+
+    Assert.That(caught, Is.Not.Null);
+  }
+
+  /// <summary>
+  /// The Windows principal policy off Windows makes <c>Thread.CurrentPrincipal</c> itself throw.
+  /// </summary>
+  [Test]
+  [NonParallelizable]
+  [Platform(Exclude = "Win")]
+  public void TheWindowsPrincipalPolicyOffWindowsGivesAnEmptyIdentity()
+  {
+    string? identity = "unset";
+    AppDomain.CurrentDomain.SetPrincipalPolicy(PrincipalPolicy.WindowsPrincipal);
+    try
+    {
+      // No principal on the thread, so the getter asks the policy.
+      identity = IdentityAs(null);
+    }
+    finally
+    {
+      // The default of .NET on Linux and macOS
+      AppDomain.CurrentDomain.SetPrincipalPolicy(PrincipalPolicy.NoPrincipal);
+    }
+
+    Assert.That(identity, Is.Empty);
+  }
+
+  /// <summary>
+  /// <c>%identity</c> writes an empty identity and the rest of the event when the principal cannot be read.
+  /// </summary>
+  [Test]
+  public void ThePatternLayoutWritesTheEventOfAnUnreadablePrincipal()
+    => Assert.That(LogWithUnreadablePrincipal(new PatternLayout("%level [%identity] %message|"), isBuffered: false),
+      Is.EqualTo("INFO [] hello|"));
+
+  /// <summary>
+  /// <see cref="XmlLayout"/> writes the whole event when the principal cannot be read.
+  /// </summary>
+  [Test]
+  public void XmlLayoutWritesTheEventOfAnUnreadablePrincipal()
+    => Assert.That(LogWithUnreadablePrincipal(Activated(new XmlLayout()), isBuffered: false),
+      Does.Contain("<log4net:message>hello</log4net:message>"));
+
+  /// <summary>
+  /// <see cref="XmlLayoutSchemaLog4J"/> writes the event when the principal cannot be read.
+  /// </summary>
+  [Test]
+  public void XmlLayoutSchemaLog4JWritesTheEventOfAnUnreadablePrincipal()
+    => Assert.That(LogWithUnreadablePrincipal(Activated(new XmlLayoutSchemaLog4J()), isBuffered: false),
+      Does.Contain("<log4j:message>hello</log4j:message>"));
+
+  /// <summary>
+  /// A buffer with the default fix, which reads the identity, keeps the event of an unreadable principal.
+  /// </summary>
+  [Test]
+  public void ABufferWithTheDefaultFixKeepsTheEventOfAnUnreadablePrincipal()
+    => Assert.That(LogWithUnreadablePrincipal(new PatternLayout("%message|"), isBuffered: true),
+      Is.EqualTo("hello|"));
+
   [Test]
   public void UserNameTest()
   {
@@ -158,5 +316,86 @@ public sealed class LoggingEventTest
       : Environment.UserName;
     LoggingEvent sut = new();
     Assert.That(sut.UserName, Is.EqualTo(expectedUserName));
+  }
+
+  /// <summary>
+  /// Exceptions that the getter did not catch before.
+  /// </summary>
+  private static IEnumerable<TestCaseData> UnreadableNameExceptions()
+    => [Named(new InvalidOperationException("The principal cannot be read.")), Named(new PlatformNotSupportedException())];
+
+  /// <summary>
+  /// Exceptions that the getter caught before.
+  /// </summary>
+  private static IEnumerable<TestCaseData> ExceptionsCaughtBefore()
+    => [Named(new ObjectDisposedException("identity")), Named(new SecurityException())];
+
+  /// <summary>
+  /// A test case named after the type of <paramref name="thrown"/>, whose message may hold a newline.
+  /// </summary>
+  private static TestCaseData Named(Exception thrown) => new TestCaseData(thrown).SetName($"{{m}}({thrown.GetType().Name})");
+
+  /// <summary>
+  /// No principal, a principal without an identity, and an identity without a name.
+  /// </summary>
+  private static IEnumerable<TestCaseData> PrincipalsWithoutAName()
+    => [
+      new TestCaseData(new object?[] { null }).SetName("{m}(no principal)"),
+      new TestCaseData(new TestPrincipal((IIdentity?)null)).SetName("{m}(no identity)"),
+      new TestCaseData(new TestPrincipal(() => null)).SetName("{m}(no name)"),
+    ];
+
+  /// <summary>
+  /// Creates an event without a repository.
+  /// </summary>
+  private static LoggingEvent CreateEvent()
+    => new(typeof(LoggingEventTest), null, "Audit", Level.Info, "hello", null);
+
+  /// <summary>
+  /// Reads the identity of a new event on a thread whose principal is <paramref name="principal"/>.
+  /// </summary>
+  private static string? IdentityAs(IPrincipal? principal)
+  {
+    string? identity = "unset";
+    RunAs("Reader", principal,
+      () => LogLog.ExecuteWithoutEmittingInternalMessages(() => identity = CreateEvent().Identity));
+    return identity;
+  }
+
+  /// <summary>
+  /// Logs "hello" on a thread whose principal cannot be read, to <paramref name="layout"/>, behind a
+  /// buffer with the default fix when <paramref name="isBuffered"/>.
+  /// </summary>
+  private static string LogWithUnreadablePrincipal(ILayout layout, bool isBuffered)
+  {
+    StringAppender target = new() { Layout = layout };
+    IAppender appender = target;
+    if (isBuffered)
+    {
+      BufferingForwardingAppender buffer = new();
+      buffer.AddAppender(target);
+      buffer.ActivateOptions();
+      appender = buffer;
+    }
+    Repository.Hierarchy.Hierarchy hierarchy = (Repository.Hierarchy.Hierarchy)LogManager.CreateRepository(Guid.NewGuid().ToString());
+    hierarchy.Root.AddAppender(appender);
+    hierarchy.Configured = true;
+    ILogger logger = hierarchy.GetLogger("Audit");
+
+    RunAs("Reader", new TestPrincipal(() => throw new InvalidOperationException("The principal cannot be read.")),
+      () => LogLog.ExecuteWithoutEmittingInternalMessages(
+        () => logger.Log(typeof(LoggingEventTest), Level.Info, "hello", null)));
+    hierarchy.Shutdown();
+
+    return target.GetString();
+  }
+
+  /// <summary>
+  /// Activates <paramref name="layout"/>.
+  /// </summary>
+  private static T Activated<T>(T layout) where T : XmlLayoutBase
+  {
+    layout.ActivateOptions();
+    return layout;
   }
 }
