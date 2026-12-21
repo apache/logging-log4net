@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="438" link="https://github.com/apache/logging-log4net/issues/438"/>
+  <issue id="439" link="https://github.com/apache/logging-log4net/pull/439"/>
+  <description format="asciidoc">An event is no longer lost when the thread principal cannot be read, for example under
+  `PrincipalPolicy.WindowsPrincipal` off Windows. Its identity is then empty, and `%identity` in a `PatternString`
+  shows `NOT AVAILABLE`. Before, `%identity`, the XML layouts and buffering appenders with the default `fix` lost or
+  cut the event (ANT-2026-R6L5OCQY, fixed by @FreeAndNil)</description>
+</entry>
