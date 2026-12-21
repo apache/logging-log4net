@@ -20,6 +20,7 @@
 using System;
 using System.IO;
 using System.Collections;
+using System.Collections.Generic;
 
 using log4net.Util;
 
@@ -107,6 +108,15 @@ public sealed class DefaultRenderer : IObjectRenderer
   ///      </description>
   ///    </item>    
   ///    <item>
+  ///      <term><see cref="IDictionary"/>, <c>IDictionary&lt;string, object&gt;</c> &amp; <c>IReadOnlyDictionary&lt;string, object&gt;</c></term>
+  ///      <description>
+  ///      <para>
+  ///      Rendered like a collection of <see cref="DictionaryEntry"/> elements.
+  ///      For example: <c>{a=1, b=2}</c>.
+  ///      </para>
+  ///      </description>
+  ///    </item>
+  ///    <item>
   ///      <term><see cref="DictionaryEntry"/></term>
   ///      <description>
   ///      <para>
@@ -162,6 +172,13 @@ public sealed class DefaultRenderer : IObjectRenderer
       if (obj is IDictionary objDictionary)
       {
         RenderEnumerator(rendererMap, objDictionary.GetEnumerator(), writer);
+        return;
+      }
+
+      // A dictionary with a generic interface only, such as ExpandoObject, enumerates KeyValuePair.
+      if (obj is IDictionary<string, object?> or IReadOnlyDictionary<string, object?>)
+      {
+        RenderEnumerator(rendererMap, Enumerate((IEnumerable<KeyValuePair<string, object?>>)obj), writer);
         return;
       }
 
@@ -276,5 +293,16 @@ public sealed class DefaultRenderer : IObjectRenderer
     rendererMap.FindAndRender(entry.Key, writer);
     writer.Write("=");
     rendererMap.FindAndRender(entry.Value, writer);
+  }
+
+  /// <summary>
+  /// Enumerates a dictionary that has a generic interface only as <see cref="DictionaryEntry"/>.
+  /// </summary>
+  private static IEnumerator<DictionaryEntry> Enumerate(IEnumerable<KeyValuePair<string, object?>> dictionary)
+  {
+    foreach (KeyValuePair<string, object?> pair in dictionary)
+    {
+      yield return new(pair.Key, pair.Value);
+    }
   }
 }
