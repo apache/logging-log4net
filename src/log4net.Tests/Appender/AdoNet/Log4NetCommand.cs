@@ -22,6 +22,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 
 namespace log4net.Tests.Appender.AdoNet;
 
@@ -117,10 +118,9 @@ internal sealed class Log4NetCommand : IDbCommand
   /// <inheritdoc/>
   public IDbDataParameter CreateParameter() => new Log4NetParameter();
 
-#pragma warning disable CS8766 // Nullability of reference types in return type doesn't match implicitly implemented member (possibly because of nullability attributes).
   /// <inheritdoc/>
-  public string? CommandText { get; set; }
-#pragma warning restore CS8766
+  [AllowNull]
+  public string CommandText { get; set => field = value ?? string.Empty; } = string.Empty;
 
   /// <inheritdoc/>
   public CommandType CommandType { get; set; }

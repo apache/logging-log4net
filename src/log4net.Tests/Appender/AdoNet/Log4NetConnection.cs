@@ -47,10 +47,9 @@ internal sealed class Log4NetConnection : IDbConnection
   /// <inheritdoc/>
   public ConnectionState State => _isOpen ? ConnectionState.Open : ConnectionState.Closed;
 
-#pragma warning disable CS8766 // Nullability of reference types in return type doesn't match implicitly implemented member (possibly because of nullability attributes).
   /// <inheritdoc/>
-  public string? ConnectionString { get; set; }
-#pragma warning restore CS8766
+  [AllowNull]
+  public string ConnectionString { get; set => field = value ?? string.Empty; } = string.Empty;
 
   /// <inheritdoc/>
   public IDbTransaction BeginTransaction()
