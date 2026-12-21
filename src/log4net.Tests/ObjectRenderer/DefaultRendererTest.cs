@@ -85,6 +85,19 @@ public class DefaultRendererTest
     VerifyRenderObject(new DictionaryEntry("a", 1), "a=1");
   }
 
+  /// <summary>
+  /// Both properties dictionaries are rendered like other dictionaries, with collection values expanded.
+  /// </summary>
+  [Test]
+  public void PropertiesDictionariesAreRenderedLikeOtherDictionaries()
+  {
+    PropertiesDictionary properties = new() { ["payee"] = new[] { "carol", "dave" } };
+
+    Assert.That(_rendererMap.FindAndRender(properties), Is.EqualTo("{payee=String[] {carol, dave}}"));
+    Assert.That(_rendererMap.FindAndRender(new ReadOnlyPropertiesDictionary(properties)),
+      Is.EqualTo("{payee=String[] {carol, dave}}"));
+  }
+
   private void VerifyRenderObject(object? toRender, string expected)
   {
     VerifyRenderObject(toRender, s => Assert.That(s, Is.EqualTo(expected)));
