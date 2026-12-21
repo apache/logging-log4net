@@ -21,14 +21,14 @@
 
 using System;
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 
 namespace log4net.Tests.Appender.AdoNet;
 
 public class Log4NetParameter : IDbDataParameter
 {
-#pragma warning disable CS8766  // nullability difference from interface - seems to vary by framework.
-  public string? ParameterName { get; set; } = string.Empty;
-#pragma warning restore CS8766
+  [AllowNull]
+  public string ParameterName { get; set => field = value ?? string.Empty; } = string.Empty;
 
   public byte Precision { get; set; }
 
@@ -48,13 +48,12 @@ public class Log4NetParameter : IDbDataParameter
 
   public bool IsNullable => throw new NotImplementedException();
 
-#pragma warning disable CS8767  // nullability difference from interface - seems to vary by framework.
+  [AllowNull]
   public string SourceColumn
   {
     get => throw new NotImplementedException();
     set => throw new NotImplementedException();
   }
-#pragma warning restore CS8766
 
   public DataRowVersion SourceVersion
   {

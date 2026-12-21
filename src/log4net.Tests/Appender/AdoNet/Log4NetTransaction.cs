@@ -20,19 +20,25 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.Data;
 
 namespace log4net.Tests.Appender.AdoNet;
 
-internal sealed class Log4NetTransaction : IDbTransaction
+internal sealed class Log4NetTransaction(Log4NetConnection owner) : IDbTransaction
 {
-  /// <inheritdoc/>
-  public void Commit()
-  { }
+  /// <summary>The payloads that <see cref="Commit"/> stores.</summary>
+  internal List<string> PendingPayloads { get; } = [];
 
   /// <inheritdoc/>
-  public void Rollback()
-  { }
+  public void Commit()
+  {
+    owner.ExecuteOpen("Commit");
+    Log4NetCommand.StoredPayloads.AddRange(PendingPayloads);
+  }
+
+  /// <inheritdoc/>
+  public void Rollback() => owner.ExecuteOpen("Rollback");
 
   /// <inheritdoc/>
   public IDbConnection Connection => throw new NotImplementedException();
@@ -41,6 +47,5 @@ internal sealed class Log4NetTransaction : IDbTransaction
   public IsolationLevel IsolationLevel => throw new NotImplementedException();
 
   /// <inheritdoc/>
-  public void Dispose()
-  { }
+  public void Dispose() => owner.Execute("DisposeTransaction");
 }

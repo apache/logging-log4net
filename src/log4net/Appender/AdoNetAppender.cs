@@ -334,7 +334,8 @@ public class AdoNetAppender : BufferingAppenderSkeleton
   /// </para>
   /// <para>
   /// To force the appender to attempt to reconnect to the database set this
-  /// property to <see langword="true"/>.
+  /// property to <see langword="true"/>. A batch whose connection fails is then completed over one
+  /// new connection.
   /// </para>
   /// <note>
   /// When the appender attempts to connect to the database there may be a
@@ -425,63 +426,74 @@ public class AdoNetAppender : BufferingAppenderSkeleton
   {
     events.EnsureNotNull();
 
-    if (ReconnectOnError && (Connection is null || Connection.State != ConnectionState.Open))
+    _canReconnect = ReconnectOnError;
+    if (!IsConnectionOpen && !TryReconnect())
     {
-      LogLog.Debug(_declaringType, $"Attempting to reconnect to database. Current Connection State: {((Connection is null) ? SystemInfo.NullText : Connection.State.ToString())}");
-
-      InitializeDatabaseConnection();
+      ReportDiscardedEvents(events.Length);
+      return;
     }
 
-    // Check that the connection exists and is open
-    if (Connection is not null && Connection.State == ConnectionState.Open)
+    // The reconnect before the batch does not count as the one inside it.
+    _canReconnect = ReconnectOnError;
+
+    if (!UseTransactions)
     {
-      if (UseTransactions)
+      // Send without transaction
+      SendBuffer(null, events);
+    }
+    else if (!TrySendInTransaction(events))
+    {
+      // The events have already been removed from the buffer, so a rolled back
+      // transaction would lose all of them - including the events logged before the one
+      // the database rejected. Retry them one by one, outside the failed transaction,
+      // so that only the events the database actually rejects are lost.
+      SendBufferPerEvent(events, 0);
+    }
+  }
+
+  /// <summary>
+  /// Writes the events in one transaction, and reports and rolls back a failure.
+  /// </summary>
+  /// <returns><see langword="true"/> when the transaction was committed.</returns>
+  private bool TrySendInTransaction(LoggingEvent[] events)
+  {
+    IDbTransaction? dbTran = null;
+    try
+    {
+      // Inside the try: a connection that fails here must reach the retry as well.
+      dbTran = Connection.EnsureNotNull().BeginTransaction();
+      SendBuffer(dbTran, events);
+
+      // commit transaction
+      dbTran.Commit();
+      return true;
+    }
+    catch (Exception ex) when (!ex.IsFatal())
+    {
+      // rollback the transaction
+      try
       {
-        bool retryPerEvent = false;
-
-        // Create transaction
-        // NJC - Do this on 2 lines because it can confuse the debugger
-        using (IDbTransaction dbTran = Connection.BeginTransaction())
-        {
-          try
-          {
-            SendBuffer(dbTran, events);
-
-            // commit transaction
-            dbTran.Commit();
-          }
-          catch (Exception ex) when (!ex.IsFatal())
-          {
-            // rollback the transaction
-            try
-            {
-              dbTran.Rollback();
-            }
-            catch (Exception inner) when (!inner.IsFatal())
-            {
-              // Ignore exception
-            }
-
-            // Can't insert into the database. That's a bad thing
-            ErrorHandler.Error("Exception while writing to database", ex);
-
-            retryPerEvent = true;
-          }
-        }
-
-        // The events have already been removed from the buffer, so a rolled back
-        // transaction would lose all of them - including the events logged before the one
-        // the database rejected. Retry them one by one, outside the failed transaction,
-        // so that only the events the database actually rejects are lost.
-        if (retryPerEvent)
-        {
-          SendBufferPerEvent(events);
-        }
+        dbTran?.Rollback();
       }
-      else
+      catch (Exception inner) when (!inner.IsFatal())
       {
-        // Send without transaction
-        SendBuffer(null, events);
+        // Ignore exception
+      }
+
+      // Can't insert into the database. That's a bad thing
+      ErrorHandler.Error("Exception while writing to database", ex);
+      return false;
+    }
+    finally
+    {
+      try
+      {
+        dbTran?.Dispose();
+      }
+      catch (Exception ex) when (!ex.IsFatal())
+      {
+        // Must not keep the caller from the retry.
+        LogLog.Warn(_declaringType, "Exception while disposing the transaction", ex);
       }
     }
   }
@@ -516,86 +528,114 @@ public class AdoNetAppender : BufferingAppenderSkeleton
   protected virtual void SendBuffer(IDbTransaction? dbTran, LoggingEvent[] events)
   {
     events.EnsureNotNull();
+    if (dbTran is null && !IsConnectionOpen)
+    {
+      // An override that writes in portions gets here after a portion lost the connection.
+      SendBufferPerEvent(events, 0);
+      return;
+    }
+
+    int next = 0;
     if (!string.IsNullOrWhiteSpace(CommandText))
     {
-      using IDbCommand dbCmd = Connection.EnsureNotNull().CreateCommand();
-      dbCmd.CommandText = CommandText;
-      dbCmd.CommandType = CommandType;
-      if (dbTran is not null)
-      {
-        dbCmd.Transaction = dbTran;
-      }
+      IDbCommand dbCmd = Connection.EnsureNotNull().CreateCommand();
       try
       {
-        // prepare the command, which is significantly faster
-        Prepare(dbCmd);
-      }
-      catch (Exception)
-      {
+        dbCmd.CommandText = CommandText;
+        dbCmd.CommandType = CommandType;
         if (dbTran is not null)
         {
-          // rethrow exception in transaction mode, cuz now transaction is in failed state
-          throw;
+          dbCmd.Transaction = dbTran;
         }
-        // ignore prepare exceptions as they can happen without affecting actual logging, eg on npgsql
-      }
-
-      // run for all events
-      foreach (LoggingEvent e in events)
-      {
         try
         {
-          // No need to clear dbCmd.Parameters, just use existing.
-          // Set the parameter values
-          foreach (AdoNetAppenderParameter param in m_parameters)
-          {
-            param.FormatValue(dbCmd, e);
-          }
-
-          // Execute the query
-          dbCmd.ExecuteNonQuery();
-          _databaseAcceptedAnEvent = true;
+          // prepare the command, which is significantly faster
+          Prepare(dbCmd);
         }
-        catch (Exception ex) when (dbTran is null && !ex.IsFatal())
+        catch (Exception)
         {
-          // Without a transaction every event stands alone, so an event the database
-          // rejects must not stop the remaining events from being written. In transaction
-          // mode the exception has to propagate - the transaction is in a failed state -
-          // and SendBuffer retries the events individually after the rollback.
-          _eventFailed = true;
-          ErrorHandler.Error("Exception while writing a logging event to the database. Continuing with the remaining events.", ex);
+          if (dbTran is not null)
+          {
+            // rethrow exception in transaction mode, cuz now transaction is in failed state
+            throw;
+          }
+          // ignore prepare exceptions as they can happen without affecting actual logging, eg on npgsql
         }
+
+        // run for all events
+        for (; next < events.Length && !IsLeftToRetry(dbTran); next++)
+        {
+          try
+          {
+            // No need to clear dbCmd.Parameters, just use existing.
+            // Set the parameter values
+            foreach (AdoNetAppenderParameter param in m_parameters)
+            {
+              param.FormatValue(dbCmd, events[next]);
+            }
+
+            // Execute the query
+            dbCmd.ExecuteNonQuery();
+            _databaseAcceptedAnEvent = true;
+          }
+          catch (Exception ex) when (dbTran is null && !ex.IsFatal())
+          {
+            // Without a transaction every event stands alone, so an event the database
+            // rejects must not stop the remaining events from being written. In transaction
+            // mode the exception has to propagate - the transaction is in a failed state -
+            // and SendBuffer retries the events individually after the rollback.
+            _eventFailed = true;
+            ErrorHandler.Error("Exception while writing a logging event to the database. Continuing with the remaining events.", ex);
+          }
+        }
+      }
+      finally
+      {
+        DisposeCommand(dbCmd, dbTran);
       }
     }
     else
     {
       // create a new command
-      using IDbCommand dbCmd = Connection!.CreateCommand();
-      if (dbTran is not null)
+      IDbCommand dbCmd = Connection!.CreateCommand();
+      try
       {
-        dbCmd.Transaction = dbTran;
+        if (dbTran is not null)
+        {
+          dbCmd.Transaction = dbTran;
+        }
+        // run for all events
+        for (; next < events.Length && !IsLeftToRetry(dbTran); next++)
+        {
+          try
+          {
+            // Get the command text from the Layout
+            string logStatement = GetLogStatement(events[next]);
+
+            LogLog.Debug(_declaringType, $"LogStatement [{logStatement}]");
+
+            dbCmd.CommandText = logStatement;
+            dbCmd.ExecuteNonQuery();
+            _databaseAcceptedAnEvent = true;
+          }
+          catch (Exception ex) when (dbTran is null && !ex.IsFatal())
+          {
+            // See the parameterized path above: contain per-event failures outside transactions.
+            _eventFailed = true;
+            ErrorHandler.Error("Exception while writing a logging event to the database. Continuing with the remaining events.", ex);
+          }
+        }
       }
-      // run for all events
-      foreach (LoggingEvent e in events)
+      finally
       {
-        try
-        {
-          // Get the command text from the Layout
-          string logStatement = GetLogStatement(e);
-
-          LogLog.Debug(_declaringType, $"LogStatement [{logStatement}]");
-
-          dbCmd.CommandText = logStatement;
-          dbCmd.ExecuteNonQuery();
-          _databaseAcceptedAnEvent = true;
-        }
-        catch (Exception ex) when (dbTran is null && !ex.IsFatal())
-        {
-          // See the parameterized path above: contain per-event failures outside transactions.
-          _eventFailed = true;
-          ErrorHandler.Error("Exception while writing a logging event to the database. Continuing with the remaining events.", ex);
-        }
+        DisposeCommand(dbCmd, dbTran);
       }
+    }
+
+    // Only now: the command is disposed before its connection is replaced.
+    if (next < events.Length)
+    {
+      SendBufferPerEvent(events, next);
     }
   }
 
@@ -604,9 +644,11 @@ public class AdoNetAppender : BufferingAppenderSkeleton
   /// loses itself.
   /// </summary>
   /// <param name="events">The events to insert into the database.</param>
+  /// <param name="firstIndex">The index of the first event to write.</param>
   /// <remarks>
   /// <para>
-  /// Used as the fallback after a transactional batch failed and was rolled back. The
+  /// Used as the fallback after a transactional batch failed and was rolled back, and for the
+  /// events behind a connection that was lost without a transaction. The
   /// events are sent without a transaction and failures are reported to the
   /// <see cref="AppenderSkeleton.ErrorHandler"/>. A rejected event loses only itself, unless the
   /// database has not accepted an insert since <see cref="ActivateOptions"/>: five failures in a
@@ -620,21 +662,22 @@ public class AdoNetAppender : BufferingAppenderSkeleton
   /// whole buffer.
   /// </para>
   /// </remarks>
-  private void SendBufferPerEvent(LoggingEvent[] events)
+  private void SendBufferPerEvent(LoggingEvent[] events, int firstIndex)
   {
     int failuresInARow = 0;
-    foreach (LoggingEvent e in events)
+    for (int i = firstIndex; i < events.Length; i++)
     {
-      if (Connection is not { State: ConnectionState.Open })
+      if (!IsConnectionOpen && !TryReconnect())
       {
         // The connection failed rather than a single event - nothing more can be written.
+        ReportDiscardedEvents(events.Length - i);
         return;
       }
 
       _eventFailed = false;
       try
       {
-        SendBuffer(null, [e]);
+        SendBuffer(null, [events[i]]);
       }
       catch (Exception ex) when (!ex.IsFatal())
       {
@@ -670,6 +713,55 @@ public class AdoNetAppender : BufferingAppenderSkeleton
   private bool _databaseAcceptedAnEvent;
 
   private const int MaxFailuresInARow = 5;
+
+  /// <summary>
+  /// Disposes the command. Without a transaction a failure is only logged: it must not keep the events behind a lost
+  /// connection from their retry.
+  /// </summary>
+  private static void DisposeCommand(IDbCommand dbCmd, IDbTransaction? dbTran)
+  {
+    try
+    {
+      dbCmd.Dispose();
+    }
+    catch (Exception ex) when (dbTran is null && !ex.IsFatal())
+    {
+      LogLog.Warn(_declaringType, "Exception while disposing the command", ex);
+    }
+  }
+
+  private void ReportDiscardedEvents(int count)
+    => ErrorHandler.Error($"The database connection is not open. Logging events discarded: {count}.");
+
+  private bool IsConnectionOpen => Connection is { State: ConnectionState.Open };
+
+  /// <summary>
+  /// Whether a lost connection leaves the next event to <see cref="SendBufferPerEvent"/>, which can
+  /// reconnect. A transaction fails as a whole instead.
+  /// </summary>
+  private bool IsLeftToRetry(IDbTransaction? dbTran) => dbTran is null && _canReconnect && !IsConnectionOpen;
+
+  /// <summary>
+  /// Opens a new connection, at most once until <see cref="_canReconnect"/> is set again.
+  /// </summary>
+  /// <returns><see langword="true"/> when the new connection is open.</returns>
+  private bool TryReconnect()
+  {
+    if (!_canReconnect)
+    {
+      return false;
+    }
+
+    _canReconnect = false;
+    LogLog.Debug(_declaringType, $"Attempting to reconnect to database. Current Connection State: {((Connection is null) ? SystemInfo.NullText : Connection.State.ToString())}");
+    InitializeDatabaseConnection();
+    return IsConnectionOpen;
+  }
+
+  /// <summary>
+  /// Limits a batch to one reconnect, so a database that drops every connection does not cost a connect per event.
+  /// </summary>
+  private bool _canReconnect;
 
   /// <summary>
   /// Prepare entire database command object to be executed.
