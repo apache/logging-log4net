@@ -332,6 +332,11 @@ If you register a `FruitRenderer`, it will be used for all `Fruit` types (includ
 
 Renderers must implement the `log4net.ObjectRenderer.IObjectRenderer` interface.
 
+* log4net writes each nested collection in full, without a limit for depth or size.
+A collection that contains itself, directly or through its items, causes a stack overflow that ends the process.
+Do not log object graphs from untrusted sources, such as a parsed `XmlDocument`.
+For such objects, register an object renderer or log a string.
+
 [NOTE]
 ====
 Format methods like `DebugFormat`, `InfoFormat`, etc., do *not* use Object Renderers.

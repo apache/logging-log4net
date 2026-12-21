@@ -52,6 +52,12 @@ Less important or out of scope:
 - A logged object's own `ToString()` is application code: one that recurses or never terminates is
   not a log4net defect. One that throws is caught while rendering (`RendererMap.FindAndRender`); a
   path where that exception still reaches the logging caller is in scope.
+- `DefaultRenderer` writes each nested collection in full, at each place where it occurs. It has no
+  limit for depth or size. A deep object graph, such as a parsed `XmlDocument`, or a collection that
+  contains itself can overflow the stack.
+  Collections that share their children can make the output grow exponentially. The application must
+  limit the object graphs that it logs. Not a finding (common threat model, objects passed to a log
+  statement).
 - A handler of `LogLog.LogReceived` is application code. log4net reports its exception and calls the
   next handler; a path where that exception still reaches the logging caller is in scope.
 - The character set in the mail header tells a reader how to decode the body. Only `utf-16` and `utf-32`
