@@ -30,7 +30,10 @@ namespace log4net.Tests.Util;
 [TestFixture]
 public sealed class EnvironmentPatternConverterTest
 {
-  private const string EnvironmentVariableName = "LOG4NET_TEST_TEMP";
+  /// <summary>
+  /// Unique per process, since the runs of both target frameworks share the user and the system level.
+  /// </summary>
+  private static readonly string _environmentVariableName = $"LOG4NET_TEST_TEMP_{Guid.NewGuid():N}";
   private const string SystemLevelValue = "SystemLevelEnvironmentValue";
   private const string UserLevelValue = "UserLevelEnvironmentValue";
   private const string ProcessLevelValue = "ProcessLevelEnvironmentValue";
@@ -45,21 +48,26 @@ public sealed class EnvironmentPatternConverterTest
     EnvironmentPatternConverter converter = new();
     try
     {
-      Environment.SetEnvironmentVariable(EnvironmentVariableName, SystemLevelValue, EnvironmentVariableTarget.Machine);
+      Environment.SetEnvironmentVariable(_environmentVariableName, SystemLevelValue, EnvironmentVariableTarget.Machine);
     }
     catch (System.Security.SecurityException)
     {
       Assert.Ignore("Test skipped as current user must not set system level environment variables");
     }
 
-    converter.Option = EnvironmentVariableName;
+    try
+    {
+      converter.Option = _environmentVariableName;
 
-    using StringWriter sw = new();
-    converter.Convert(sw, null);
+      using StringWriter sw = new();
+      converter.Convert(sw, null);
 
-    Assert.That(sw.ToString(), Is.EqualTo(SystemLevelValue), "System level environment variable not expended correctly.");
-
-    Environment.SetEnvironmentVariable(EnvironmentVariableName, null, EnvironmentVariableTarget.Machine);
+      Assert.That(sw.ToString(), Is.EqualTo(SystemLevelValue), "System level environment variable not expended correctly.");
+    }
+    finally
+    {
+      Environment.SetEnvironmentVariable(_environmentVariableName, null, EnvironmentVariableTarget.Machine);
+    }
   }
 
   /// <summary>
@@ -70,25 +78,30 @@ public sealed class EnvironmentPatternConverterTest
   public void UserLevelEnvironmentVariable()
   {
     EnvironmentPatternConverter converter = new();
-    Environment.SetEnvironmentVariable(EnvironmentVariableName, UserLevelValue, EnvironmentVariableTarget.User);
+    Environment.SetEnvironmentVariable(_environmentVariableName, UserLevelValue, EnvironmentVariableTarget.User);
 
-    converter.Option = EnvironmentVariableName;
+    try
+    {
+      converter.Option = _environmentVariableName;
 
-    using StringWriter sw = new();
-    converter.Convert(sw, null);
+      using StringWriter sw = new();
+      converter.Convert(sw, null);
 
-    Assert.That(sw.ToString(), Is.EqualTo(UserLevelValue), "User level environment variable not expended correctly.");
-
-    Environment.SetEnvironmentVariable(EnvironmentVariableName, null, EnvironmentVariableTarget.User);
+      Assert.That(sw.ToString(), Is.EqualTo(UserLevelValue), "User level environment variable not expended correctly.");
+    }
+    finally
+    {
+      Environment.SetEnvironmentVariable(_environmentVariableName, null, EnvironmentVariableTarget.User);
+    }
   }
 
   [Test]
   public void ProcessLevelEnvironmentVariable()
   {
     EnvironmentPatternConverter converter = new();
-    using AutoTempEnvironmentVariable variable = new(EnvironmentVariableName, ProcessLevelValue);
+    using AutoTempEnvironmentVariable variable = new(_environmentVariableName, ProcessLevelValue);
 
-    converter.Option = EnvironmentVariableName;
+    converter.Option = _environmentVariableName;
 
     using StringWriter sw = new();
     converter.Convert(sw, null);
