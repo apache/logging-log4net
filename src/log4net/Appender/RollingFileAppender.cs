@@ -801,7 +801,8 @@ public partial class RollingFileAppender : FileAppender
         string[] files = Directory.GetFiles(directory, GetWildcardPatternForFile(baseFileName));
         result.AddRange(files
           .Select(Path.GetFileName)
-          .Where(curFileName => curFileName.StartsWith(Path.GetFileNameWithoutExtension(baseFileName))));
+          .Where(curFileName => curFileName.StartsWith(
+            Path.GetFileNameWithoutExtension(baseFileName), StringComparison.Ordinal)));
       }
     }
     LogLog.Debug(_declaringType, "Searched for existing files in [" + directory + "]");
@@ -970,7 +971,7 @@ public partial class RollingFileAppender : FileAppender
       LogLog.Debug(_declaringType, $"Encountered a backup file not ending in .x [{curFileName}]");
     }
 
-    bool IsLogFile() => curFileName.StartsWith(baseFileWithoutExtension);
+    bool IsLogFile() => curFileName.StartsWith(baseFileWithoutExtension, StringComparison.Ordinal);
 
     // the base log file is not an incremented log file (.1 or .2, etc.)
     bool IsBaseFile() => curFileName.Equals(baseFile, StringComparison.Ordinal);
@@ -984,7 +985,8 @@ public partial class RollingFileAppender : FileAppender
       string suffix = PreserveLogFileNameExtension ? Path.GetExtension(dated) : "";
       string prefix = dated.Substring(0, dated.Length - suffix.Length);
       // the dot keeps log.txt.11 out of the scan for log.txt.1
-      if (!fileName.StartsWith(prefix + ".") || !fileName.EndsWith(suffix))
+      if (!fileName.StartsWith(prefix + ".", StringComparison.Ordinal)
+        || !fileName.EndsWith(suffix, StringComparison.Ordinal))
       {
         LogLog.Debug(_declaringType,
           $"Ignoring file [{curFileName}] because it is from a different date period");

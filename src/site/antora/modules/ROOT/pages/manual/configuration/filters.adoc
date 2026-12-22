@@ -119,6 +119,10 @@ Prefer a pattern that cannot backtrack; the deadline is a safety net, not a subs
 
 Setting `matchTimeoutMillis` to `0` lets a match run for as long as it takes and is not recommended.
 
+A case-insensitive pattern such as `(?i)admin` decides the same way under every culture: `I` and `i` are a pair,
+also under a Turkish or Azeri culture.
+To match the Turkish letters too, write them out: `[i\u0130]` or `[I\u0131]`.
+
 [#filters-regex-timeout-decision]
 === Deciding an abandoned match
 

@@ -18,12 +18,14 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 #if NET8_0_OR_GREATER
 using System.Linq;
 #endif
+using System.Runtime.CompilerServices;
 using System.Threading;
 using log4net.Config;
 using log4net.Core;
@@ -137,6 +139,90 @@ public class PatternLayoutTest
     Assert.That(stringAppender.GetString(), Does.EndWith("PatternLayoutTest.TestStackTracePattern"), "stack trace value set");
     stringAppender.Reset();
   }
+
+  /// <summary>
+  /// %stacktracedetail names every parameter of each method, whether it has none, one or more.
+  /// </summary>
+  [Test]
+  public void StackTraceDetailShowsEveryParameter()
+  {
+    StringAppender stringAppender = new() { Layout = NewPatternLayout("%stacktracedetail") };
+    ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
+    BasicConfigurator.Configure(rep, stringAppender);
+    ILog log = LogManager.GetLogger(rep.Name, nameof(StackTraceDetailShowsEveryParameter));
+
+    log.Info("no parameter");
+    Assert.That(TakeOutput(), Does.EndWith("PatternLayoutTest.StackTraceDetailShowsEveryParameter()"));
+
+    LogWithOneParameter(log);
+    Assert.That(TakeOutput(), Does.EndWith("PatternLayoutTest.LogWithOneParameter(log4net.ILog log)"));
+
+    LogWithTwoParameters(log, 1);
+    Assert.That(TakeOutput(), Does.EndWith("PatternLayoutTest.LogWithTwoParameters(log4net.ILog log, System.Int32 number)"));
+
+    LogWithListParameter([log]);
+    Assert.That(TakeOutput(),
+      Does.EndWith("PatternLayoutTest.LogWithListParameter(System.Collections.Generic.List`1[log4net.ILog] logs)"));
+
+    LogWithTypeParameter(log);
+    Assert.That(TakeOutput(), Does.EndWith("PatternLayoutTest.LogWithTypeParameter(T log)"));
+
+    LogWithRefParameter(ref log);
+    Assert.That(TakeOutput(), Does.EndWith("PatternLayoutTest.LogWithRefParameter(log4net.ILog& log)"));
+
+    string TakeOutput()
+    {
+      string output = stringAppender.GetString();
+      stringAppender.Reset();
+      return output;
+    }
+  }
+
+  /// <summary>
+  /// %stacktracedetail{2} names the parameters of both frames.
+  /// </summary>
+  [Test]
+  public void StackTraceDetailShowsTheParametersOfEachFrame()
+  {
+    StringAppender stringAppender = new() { Layout = NewPatternLayout("%stacktracedetail{2}") };
+    ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
+    BasicConfigurator.Configure(rep, stringAppender);
+
+    LogWithTwoParameters(LogManager.GetLogger(rep.Name, nameof(StackTraceDetailShowsTheParametersOfEachFrame)), 2);
+
+    string[] frames = stringAppender.GetString().Split([" > "], StringSplitOptions.None);
+    Assert.That(frames, Has.Length.EqualTo(2));
+    Assert.That(frames[0], Does.EndWith("PatternLayoutTest.LogWithTwoParameters(log4net.ILog log, System.Int32 number)"));
+    Assert.That(frames[1], Does.EndWith("PatternLayoutTest.LogWithOneParameter(log4net.ILog log)"));
+  }
+
+  // .NET Framework inlines a method that has only NoOptimization
+  private const MethodImplOptions KeepFrame = MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization;
+
+  [MethodImpl(KeepFrame)]
+  private static void LogWithOneParameter(ILog log) => log.Info("one parameter");
+
+  [MethodImpl(KeepFrame)]
+  private static void LogWithTwoParameters(ILog log, int number)
+  {
+    if (number == 2)
+    {
+      LogWithOneParameter(log);
+    }
+    else
+    {
+      log.Info("two parameters");
+    }
+  }
+
+  [MethodImpl(KeepFrame)]
+  private static void LogWithListParameter(List<ILog> logs) => logs[0].Info("list parameter");
+
+  [MethodImpl(KeepFrame)]
+  private static void LogWithTypeParameter<T>(T log) where T : ILog => log.Info("type parameter");
+
+  [MethodImpl(KeepFrame)]
+  private static void LogWithRefParameter(ref ILog log) => log.Info("ref parameter");
 
   /// <summary>
   /// %property{key} renders a value taken from <see cref="GlobalContext"/>, and the null text while
@@ -349,6 +435,40 @@ public class PatternLayoutTest
     log1.Info(".");
     Assert.That(stringAppender.GetString(), Is.EqualTo("."), "%message-as-name not registered");
     stringAppender.Reset();
+  }
+
+  /// <summary>
+  /// The dots are found under every culture; Thai collation ignores them.
+  /// </summary>
+  [TestCase("")]
+  [TestCase("th-TH")]
+  [TestCase("tr-TR")]
+  public void NamedPatternConverterPrecisionDoesNotFollowTheCulture(string culture)
+  {
+    PatternLayout layout = NewPatternLayout();
+    layout.AddConverter("message-as-name", typeof(MessageAsNamePatternConverter));
+    layout.ConversionPattern = "%message-as-name{1}|%message-as-name{2}|%message-as-name{9}";
+    layout.ActivateOptions();
+    StringAppender stringAppender = new() { Layout = layout };
+    ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
+    BasicConfigurator.Configure(rep, stringAppender);
+    ILog log = LogManager.GetLogger(rep.Name, nameof(NamedPatternConverterPrecisionDoesNotFollowTheCulture));
+    Thread.CurrentThread.CurrentCulture = new CultureInfo(culture);
+
+    Assert.That(Render("a.b.c"), Is.EqualTo("c|b.c|a.b.c"));
+    Assert.That(Render("a.b.c."), Is.EqualTo("c.|b.c.|a.b.c."), "trailing dot");
+    Assert.That(Render("a..c"), Is.EqualTo("c|.c|a..c"), "empty part");
+    Assert.That(Render("abc"), Is.EqualTo("abc|abc|abc"), "no dot");
+    Assert.That(Render("a.b\u200B"), Is.EqualTo("b\u200B|a.b\u200B|a.b\u200B"), "ignorable character at the end");
+    Assert.That(Render("a.b.\u200B"), Is.EqualTo("\u200B|b.\u200B|a.b.\u200B"), "ignorable character after the last dot");
+
+    string Render(string name)
+    {
+      log.Info(name);
+      string output = stringAppender.GetString();
+      stringAppender.Reset();
+      return output;
+    }
   }
 
   /// <summary>

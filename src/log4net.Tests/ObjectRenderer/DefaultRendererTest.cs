@@ -68,7 +68,7 @@ public class DefaultRendererTest
     {
       // table entries may be rendered in arbitrary order, e.g. "{b=2, c=3, a=1}".
       Assert.That(s[0], Is.EqualTo('{'));
-      Assert.That(s.EndsWith("}"));
+      Assert.That(s, Does.EndWith("}"));
       Assert.That(s, Does.Contain("a=1"));
       Assert.That(s, Does.Contain("b=2"));
       Assert.That(s, Does.Contain("c=3"));

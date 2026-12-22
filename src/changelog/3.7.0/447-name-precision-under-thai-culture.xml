@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="447" link="https://github.com/apache/logging-log4net/issues/447"/>
+  <issue id="448" link="https://github.com/apache/logging-log4net/pull/448"/>
+  <description format="asciidoc">`%logger`, `%type` and their aliases with a precision, such as `%logger\{1}`, work under a Thai
+  culture. Before, a precision of 1 lost or cut the event, and a higher one wrote one part of the name too few
+  (ANT-2026-WN8C7301, fixed by @FreeAndNil)</description>
+</entry>

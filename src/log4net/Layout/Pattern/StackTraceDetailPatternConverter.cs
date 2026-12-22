@@ -22,7 +22,6 @@ using log4net.Core;
 using log4net.Util;
 using System;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 
 namespace log4net.Layout.Pattern;
 
@@ -41,24 +40,7 @@ internal sealed class StackTraceDetailPatternConverter : StackTracePatternConver
 
     try
     {
-      string param = "";
-      string[] names = method.Parameters;
-      StringBuilder sb = new();
-      if (names is not null && names.GetUpperBound(0) > 0)
-      {
-        for (int i = 0; i <= names.GetUpperBound(0); i++)
-        {
-          sb.AppendFormat("{0}, ", names[i]);
-        }
-      }
-
-      if (sb.Length > 0)
-      {
-        sb.Remove(sb.Length - 2, 2);
-        param = sb.ToString();
-      }
-
-      result = base.GetMethodInformation(method) + "(" + param + ")";
+      result = base.GetMethodInformation(method) + "(" + string.Join(", ", method.Parameters) + ")";
     }
     catch (Exception e) when (!e.IsFatal())
     {

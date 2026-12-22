@@ -18,6 +18,7 @@
 #endregion
 
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
 
@@ -414,6 +415,54 @@ public class LogicalThreadContextTest
     Assert.That(countInOtherFlow, Is.EqualTo(0));
     Assert.That(LogicalThreadContext.Stacks[TestUtils.PropertyKey].Count, Is.EqualTo(2),
       "the other flow must not change this one");
+  }
+
+  /// <summary>
+  /// The depth of a stack is not limited, so its text is built without a call per frame.
+  /// </summary>
+  [Test]
+  public void DeepStackIsRenderedInALoop()
+  {
+    const int depth = 10_000; // each push copies the stack, so not deeper; 5,000 fit with a call per frame
+    string? rendered = null;
+    Thread thread = new(() =>
+    {
+      for (int i = 0; i < depth; i++)
+      {
+        LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("x");
+      }
+      rendered = LogicalThreadContext.Stacks[TestUtils.PropertyKey].ToString();
+    }, 256 * 1024);
+    thread.Start();
+    thread.Join();
+
+    Assert.That(rendered, Is.EqualTo("x" + string.Concat(Enumerable.Repeat(" x", depth - 1))));
+  }
+
+  /// <summary>
+  /// Pin: flows that share frames nobody has read yet each give their own text.
+  /// </summary>
+  [Test]
+  public async Task FlowsThatShareFramesGiveTheirOwnText()
+  {
+    LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("a");
+    LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("b");
+    LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push("c");
+
+    string? first = await Task.Run(() => PushAndRender("first")).ConfigureAwait(false);
+    string? second = await Task.Run(() => PushAndRender("2nd")).ConfigureAwait(false);
+    LogicalThreadContext.Stacks[TestUtils.PropertyKey].Pop();
+    string? popped = LogicalThreadContext.Stacks[TestUtils.PropertyKey].ToString();
+
+    Assert.That(first, Is.EqualTo("a b c first"));
+    Assert.That(second, Is.EqualTo("a b c 2nd"));
+    Assert.That(popped, Is.EqualTo("a b"));
+
+    static string? PushAndRender(string message)
+    {
+      LogicalThreadContext.Stacks[TestUtils.PropertyKey].Push(message);
+      return LogicalThreadContext.Stacks[TestUtils.PropertyKey].ToString();
+    }
   }
 
   static async Task MoreWorkStack(ILog log, string stackName)

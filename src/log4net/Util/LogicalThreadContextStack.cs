@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using log4net.Core;
+using StackFrame = log4net.Util.ThreadContextStack.StackFrame;
 
 namespace log4net.Util;
 
@@ -199,72 +200,6 @@ public sealed class LogicalThreadContextStack : IFixingRequired
   /// Gets a cross-thread portable version of this object
   /// </summary>
   object? IFixingRequired.GetFixedObject() => GetFullMessage();
-
-  /// <summary>
-  /// Inner class used to represent a single context frame in the stack.
-  /// </summary>
-  internal sealed class StackFrame
-  {
-    private readonly StackFrame? _parent;
-    private string? _fullMessage;
-
-    /// <summary>
-    /// Constructor
-    /// </summary>
-    /// <param name="message">The message for this context.</param>
-    /// <param name="parent">The parent context in the chain.</param>
-    /// <remarks>
-    /// <para>
-    /// Initializes a new instance of the <see cref="StackFrame" /> class
-    /// with the specified message and parent context.
-    /// </para>
-    /// </remarks>
-    internal StackFrame(string? message, StackFrame? parent)
-    {
-      Message = message;
-      _parent = parent;
-
-      if (parent is null)
-      {
-        _fullMessage = message;
-      }
-    }
-
-    /// <summary>
-    /// Get the message.
-    /// </summary>
-    /// <value>The message.</value>
-    /// <remarks>
-    /// <para>
-    /// Get the message.
-    /// </para>
-    /// </remarks>
-    internal string? Message { get; }
-
-    /// <summary>
-    /// Gets the full text of the context down to the root level.
-    /// </summary>
-    /// <value>
-    /// The full text of the context down to the root level.
-    /// </value>
-    /// <remarks>
-    /// <para>
-    /// Gets the full text of the context down to the root level.
-    /// </para>
-    /// </remarks>
-    internal string? FullMessage
-    {
-      get
-      {
-        if (_fullMessage is null && _parent is not null)
-        {
-          _fullMessage = string.Concat(_parent.FullMessage, " ", Message);
-        }
-
-        return _fullMessage;
-      }
-    }
-  }
 
   /// <summary>
   /// Struct returned from the <see cref="Push"/> method.
