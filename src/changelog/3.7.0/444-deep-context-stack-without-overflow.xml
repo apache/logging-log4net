@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="444" link="https://github.com/apache/logging-log4net/issues/444"/>
+  <issue id="448" link="https://github.com/apache/logging-log4net/pull/448"/>
+  <description format="asciidoc">A context stack (`ThreadContext.Stacks`, `LogicalThreadContext.Stacks`, `NDC`) with thousands of
+  frames no longer ends the process with a stack overflow when the first event reads it, for example through `%ndc`.
+  That first read also no longer keeps a copy of the text per frame: 0.1 MB instead of 760 MB at 20,000 frames. The
+  text itself is unchanged (ANT-2026-6FBZNTZF, fixed by @FreeAndNil)</description>
+</entry>

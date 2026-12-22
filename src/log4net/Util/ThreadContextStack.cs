@@ -20,6 +20,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Text;
 
 using log4net.Core;
 
@@ -208,12 +209,22 @@ public sealed class ThreadContextStack : IFixingRequired
   object? IFixingRequired.GetFixedObject() => GetFullMessage();
 
   /// <summary>
-  /// Inner class used to represent a single context frame in the stack.
+  /// Inner class used to represent a single context frame in the stack,
+  /// also used by <see cref="LogicalThreadContextStack"/>.
   /// </summary>
   internal sealed class StackFrame
   {
     private readonly StackFrame? _parent;
-    private string? _fullMessage;
+
+    /// <summary>
+    /// The length of the full text of this frame.
+    /// </summary>
+    private readonly int _fullLength;
+
+    /// <summary>
+    /// The full text of this frame or of a frame above it, which starts with the text of this one.
+    /// </summary>
+    private string? _text;
 
     /// <summary>
     /// Constructor
@@ -230,10 +241,15 @@ public sealed class ThreadContextStack : IFixingRequired
     {
       Message = message;
       _parent = parent;
+      _fullLength = message?.Length ?? 0;
 
       if (parent is null)
       {
-        _fullMessage = message;
+        _text = message;
+      }
+      else
+      {
+        _fullLength += parent._fullLength + 1;
       }
     }
 
@@ -249,12 +265,51 @@ public sealed class ThreadContextStack : IFixingRequired
     {
       get
       {
-        if (_fullMessage is null && _parent is not null)
+        // read once: another flow may share this frame and replace the text
+        string? text = _text;
+        if (text is null && _parent is not null)
         {
-          _fullMessage = string.Concat(_parent.FullMessage, " ", Message);
+          text = Render(_parent);
         }
-        return _fullMessage;
+        if (text is not null && text.Length != _fullLength)
+        {
+          _text = text = text.Substring(0, _fullLength);
+        }
+        return text;
       }
+    }
+
+    /// <summary>
+    /// Joins the messages in a loop, since the depth of the stack is not limited, and shares the
+    /// text with the frames below that have none, so that the memory stays linear.
+    /// </summary>
+    private string Render(StackFrame parent)
+    {
+      if (parent._text is not null)
+      {
+        return _text = string.Concat(parent.FullMessage, " ", Message);
+      }
+
+      Stack<StackFrame> frames = new();
+      StackFrame rendered = this;
+      while (rendered._text is null && rendered._parent is not null)
+      {
+        frames.Push(rendered);
+        rendered = rendered._parent;
+      }
+
+      StringBuilder builder = new(rendered.FullMessage);
+      foreach (StackFrame frame in frames)
+      {
+        builder.Append(' ').Append(frame.Message);
+      }
+
+      string text = builder.ToString();
+      foreach (StackFrame frame in frames)
+      {
+        frame._text = text;
+      }
+      return text;
     }
   }
 
