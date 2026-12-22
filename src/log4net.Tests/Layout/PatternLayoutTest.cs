@@ -438,6 +438,40 @@ public class PatternLayoutTest
   }
 
   /// <summary>
+  /// The dots are found under every culture; Thai collation ignores them.
+  /// </summary>
+  [TestCase("")]
+  [TestCase("th-TH")]
+  [TestCase("tr-TR")]
+  public void NamedPatternConverterPrecisionDoesNotFollowTheCulture(string culture)
+  {
+    PatternLayout layout = NewPatternLayout();
+    layout.AddConverter("message-as-name", typeof(MessageAsNamePatternConverter));
+    layout.ConversionPattern = "%message-as-name{1}|%message-as-name{2}|%message-as-name{9}";
+    layout.ActivateOptions();
+    StringAppender stringAppender = new() { Layout = layout };
+    ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
+    BasicConfigurator.Configure(rep, stringAppender);
+    ILog log = LogManager.GetLogger(rep.Name, nameof(NamedPatternConverterPrecisionDoesNotFollowTheCulture));
+    Thread.CurrentThread.CurrentCulture = new CultureInfo(culture);
+
+    Assert.That(Render("a.b.c"), Is.EqualTo("c|b.c|a.b.c"));
+    Assert.That(Render("a.b.c."), Is.EqualTo("c.|b.c.|a.b.c."), "trailing dot");
+    Assert.That(Render("a..c"), Is.EqualTo("c|.c|a..c"), "empty part");
+    Assert.That(Render("abc"), Is.EqualTo("abc|abc|abc"), "no dot");
+    Assert.That(Render("a.b\u200B"), Is.EqualTo("b\u200B|a.b\u200B|a.b\u200B"), "ignorable character at the end");
+    Assert.That(Render("a.b.\u200B"), Is.EqualTo("\u200B|b.\u200B|a.b.\u200B"), "ignorable character after the last dot");
+
+    string Render(string name)
+    {
+      log.Info(name);
+      string output = stringAppender.GetString();
+      stringAppender.Reset();
+      return output;
+    }
+  }
+
+  /// <summary>
   /// Converter to include event message
   /// </summary>
   [SuppressMessage("Microsoft.Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Reflection")]

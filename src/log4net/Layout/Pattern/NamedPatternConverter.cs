@@ -122,14 +122,14 @@ public abstract class NamedPatternConverter : PatternLayoutConverter, IOptionHan
     {
       int len = name.Length;
       string trailingDot = string.Empty;
-      if (name.EndsWith(Dot))
+      if (name.EndsWith(Dot, StringComparison.Ordinal))
       {
         trailingDot = Dot;
         name = name.Substring(0, len - 1);
         len--;
       }
 
-      int end = name.LastIndexOf(Dot);
+      int end = name.LastIndexOf('.'); // the string overload follows the culture, and Thai ignores the dot
       for (int i = 1; end > 0 && i < _precision; i++)
       {
         end = name.LastIndexOf('.', end - 1);
