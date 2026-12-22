@@ -64,8 +64,8 @@ public class LoggerMatchFilter : FilterSkeleton
   /// <para>
   /// This filter will attempt to match this value against logger name in
   /// the following way. The match will be done against the beginning of the
-  /// logger name (using <see cref="String.StartsWith(string)"/>). The match is
-  /// case sensitive. If a match is found then
+  /// logger name (using <see cref="String.StartsWith(string, StringComparison)"/>). The match is
+  /// ordinal and case sensitive. If a match is found then
   /// the result depends on the value of <see cref="AcceptOnMatch"/>.
   /// </para>
   /// </remarks>
@@ -80,7 +80,7 @@ public class LoggerMatchFilter : FilterSkeleton
   /// <para>
   /// The rendered message is matched against the <see cref="LoggerToMatch"/>.
   /// If the <see cref="LoggerToMatch"/> equals the beginning of 
-  /// the incoming <see cref="LoggingEvent.LoggerName"/> (<see cref="String.StartsWith(string)"/>)
+  /// the incoming <see cref="LoggingEvent.LoggerName"/> (<see cref="String.StartsWith(string, StringComparison)"/>)
   /// then a match will have occurred. If no match occurs
   /// this function will return <see cref="FilterDecision.Neutral"/>
   /// allowing other filters to check the event. If a match occurs then
@@ -96,7 +96,7 @@ public class LoggerMatchFilter : FilterSkeleton
     // Check if we have been set up to filter
     if (!string.IsNullOrEmpty(LoggerToMatch) 
         && loggingEvent.LoggerName is not null 
-        && loggingEvent.LoggerName.StartsWith(LoggerToMatch))
+        && loggingEvent.LoggerName.StartsWith(LoggerToMatch, StringComparison.Ordinal))
     {
       // we've got a match
       return AcceptOnMatch ? FilterDecision.Accept : FilterDecision.Deny;

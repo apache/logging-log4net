@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="447" link="https://github.com/apache/logging-log4net/issues/447"/>
+  <issue id="448" link="https://github.com/apache/logging-log4net/pull/448"/>
+  <description format="asciidoc">`LoggerMatchFilter` compares the start of the logger name character by character. Before, it
+  ignored invisible characters: `loggerToMatch` `Shop.Web` also matched a logger name with a zero width space or a
+  soft hyphen in it. Such a name no longer matches. A letter with an accent now matches only when both sides
+  write it the same way: U+00E9 no longer matches `e` followed by U+0301
+  (follow-up of ANT-2026-WN8C7301, fixed by @FreeAndNil)</description>
+</entry>

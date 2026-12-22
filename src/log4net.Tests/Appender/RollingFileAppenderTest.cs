@@ -1779,6 +1779,28 @@ public class RollingFileAppenderTest
   }
 
   /// <summary>
+  /// Tests that a file with an invisible character in its date or extension is not taken for a backup
+  /// </summary>
+  [TestCase("log4net.2026-10-04\u200B.7.log", TestName = "InitializeRollBackupsComparesTheDateOrdinally")]
+  [TestCase("log4net.2026-10-04.7.l\u200Bog", TestName = "InitializeRollBackupsComparesTheExtensionOrdinally")]
+  public void InitializeRollBackupsComparesOrdinally(string lookalike)
+  {
+    RollingFileAppender rfa = new()
+    {
+      RollingStyle = RollingFileAppender.RollingMode.Composite,
+      DatePattern = ".yyyy-MM-dd'.log'",
+      DateTimeStrategy = new Integration.MockDateTime(new DateTime(2026, 10, 4, 9, 0, 0)),
+      StaticLogFileName = false,
+      PreserveLogFileNameExtension = true,
+      MaxSizeRollBackups = -1,
+      CurrentSizeRollBackups = 0
+    };
+    rfa.InitializeRollBackups("log4net", ["log4net.2026-10-04.2.log", lookalike]);
+
+    Assert.That(rfa.CurrentSizeRollBackups, Is.EqualTo(2));
+  }
+
+  /// <summary>
   /// Tests that the current date's file of a non-static name is not mistaken for a backup index
   /// when the date pattern has no separators
   /// </summary>

@@ -89,7 +89,7 @@ public class SmtpPickupDirAppender : BufferingAppenderSkeleton
     {
       _fileExtension = value ?? string.Empty;
       // Make sure any non-empty extension starts with a dot
-      if (!string.IsNullOrEmpty(_fileExtension) && !_fileExtension.StartsWith("."))
+      if (!string.IsNullOrEmpty(_fileExtension) && !_fileExtension.StartsWith(".", StringComparison.Ordinal))
       {
         _fileExtension = "." + _fileExtension;
       }

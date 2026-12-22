@@ -426,7 +426,7 @@ public sealed class XmlLayoutTest
     int startOfExceptionText = log.IndexOf("<" + nodeName + ">", StringComparison.InvariantCulture) + nodeName.Length + 2;
     int endOfExceptionText = log.IndexOf("</" + nodeName + ">", StringComparison.InvariantCulture);
     string sub = log.Substring(startOfExceptionText, endOfExceptionText - startOfExceptionText);
-    if (sub.StartsWith("<![CDATA["))
+    if (sub.StartsWith("<![CDATA[", StringComparison.Ordinal))
     {
       Assert.That(sub, Does.EndWith("]]>"));
     }

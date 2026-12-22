@@ -279,7 +279,7 @@ public class SmtpPickupDirAppenderTest
     const string dateHeaderStart = "Date: ";
     foreach (string line in fileContent)
     {
-      if (line.StartsWith(dateHeaderStart))
+      if (line.StartsWith(dateHeaderStart, StringComparison.Ordinal))
       {
         string datePart = line.Substring(dateHeaderStart.Length);
         DateTime date = DateTime.ParseExact(datePart, "r", System.Globalization.CultureInfo.InvariantCulture);
@@ -319,6 +319,13 @@ public class SmtpPickupDirAppenderTest
 
     Assert.That(sh.Message, Is.EqualTo(""), "Unexpected error message");
   }
+
+  /// <summary>
+  /// An invisible character before the dot does not count as a leading dot.
+  /// </summary>
+  [Test]
+  public void AFileExtensionWithAnInvisibleCharacterGetsItsDot()
+    => Assert.That(new SmtpPickupDirAppender { FileExtension = "\u200B.eml" }.FileExtension, Is.EqualTo(".\u200B.eml"));
 
   /// <summary>
   /// Verifies that logging a message actually produces output
