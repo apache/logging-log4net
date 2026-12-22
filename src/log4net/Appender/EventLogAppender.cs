@@ -21,6 +21,7 @@
 #if NET462_OR_GREATER
 using System;
 using System.Diagnostics;
+using System.Text;
 
 using log4net.Util;
 using log4net.Appender.Internal;
@@ -47,7 +48,8 @@ namespace log4net.Appender;
 /// on the <see cref="LoggingEvent"/>.
 /// </para>
 /// <para>
-/// There is a limit of 32K characters for an event log message
+/// The event log limits the size of a record. A message over about 30,700 characters is cut, marked
+/// <c>...[truncated]</c> and reported.
 /// </para>
 /// <para>
 /// When configuring the EventLogAppender a mapping can be
@@ -308,7 +310,7 @@ public class EventLogAppender : AppenderSkeleton
   /// 0 to 65535 is reported, and <see cref="EventId"/> is used. An empty text is not reported.</para>
   /// 
   /// <para>
-  /// There is a limit of 32K characters for an event log message
+  /// A message over the limit of the event log is cut, marked <c>...[truncated]</c> and reported.
   /// </para>
   /// </remarks>
   protected override void Append(LoggingEvent loggingEvent)
@@ -356,10 +358,11 @@ public class EventLogAppender : AppenderSkeleton
       string eventTxt = PrepareEventText(escaped, maxSize);
       if (eventTxt.Length < escaped.Length)
       {
-        // The only signal there is: the service reports neither a truncated nor a dropped record.
-        ErrorHandler.Error(
-          $"Truncated a logging event from {escaped.Length} to {maxSize} characters for log [{LogName}] "
-          + $"using source [{ApplicationName}]. What the layout rendered after that is not in the record.");
+        // The service itself reports neither a truncated nor a dropped record.
+        ErrorHandler.Error($"""
+          Truncated a logging event from {escaped.Length} to {eventTxt.Length} characters for log [{LogName}]
+          using source [{ApplicationName}]. The end of what the layout rendered is not in the record.
+          """);
       }
 
       EventLogEntryType entryType = GetEntryType(loggingEvent.Level);
@@ -416,8 +419,8 @@ public class EventLogAppender : AppenderSkeleton
   /// Escapes the NUL characters and then applies the message size limit.
   /// </summary>
   /// <param name="rendered">The rendered event.</param>
-  /// <param name="maxSize">The largest message the event log accepts.</param>
-  /// <returns>The text to write.</returns>
+  /// <param name="maxSize">The largest message the event log accepts, in characters.</param>
+  /// <returns>The text to write, ending in <c>...[truncated]</c> when it was cut.</returns>
   /// <remarks>
   /// <para>
   /// The order matters. <c>ReportEventW</c> takes a null terminated string, so a NUL in content
@@ -426,10 +429,7 @@ public class EventLogAppender : AppenderSkeleton
   /// </para>
   /// </remarks>
   private static string PrepareEventText(string rendered, int maxSize)
-  {
-    string escaped = rendered.EscapeNulCharacters();
-    return escaped.Length > maxSize ? escaped.Substring(0, maxSize) : escaped;
-  }
+    => rendered.EscapeNulCharacters().TruncateToBytes(Encoding.Unicode, maxSize * 2, out _);
 
   /// <summary>
   /// The largest message this appender may hand to the event log.

@@ -22,6 +22,8 @@
 
 using System;
 using System.Diagnostics;
+using System.Linq;
+using System.Text;
 
 using log4net.Appender;
 using log4net.Core;
@@ -213,13 +215,59 @@ public sealed class EventLogAppenderTest
   [Test]
   public void EscapingHappensBeforeTheLimitIsApplied()
   {
-    const int maxSize = 4;
+    const int maxSize = 18;
 
-    string prepared = PrepareEventText("\0\0\0", maxSize);
+    string prepared = PrepareEventText(new('\0', 10), maxSize);
 
     // Equality is ordinal, and pins the length and the absence of a NUL in one go. Escaping the
-    // three NULs gives six characters, so the limit has to cut it back to four.
-    Assert.That(prepared, Is.EqualTo(@"\0\0"));
+    // ten NULs gives twenty characters, and the mark takes fourteen of the eighteen allowed.
+    Assert.That(prepared, Is.EqualTo(@"\0\0...[truncated]"));
+  }
+
+  /// <summary>A record that was cut shows it, and the mark counts towards the limit.</summary>
+  [Test]
+  public void ATextOverTheLimitEndsWithTheMark()
+    => Assert.That(PrepareEventText("0123456789012345678901", 21), Is.EqualTo("0123456...[truncated]"));
+
+  /// <summary>Pin, passes without the fix too: the last text that fits is not cut.</summary>
+  [Test]
+  public void ATextOfExactlyTheLimitIsUnchanged()
+    => Assert.That(PrepareEventText("012345678901234567890", 21), Is.EqualTo("012345678901234567890"));
+
+  /// <summary>A pair of surrogates stays whole, so an odd rest of the limit is one character shorter.</summary>
+  [TestCase(18)]
+  [TestCase(19)]
+  public void ACutKeepsAnEmojiWhole(int maxSize)
+  {
+    string prepared = PrepareEventText(string.Concat(Enumerable.Repeat("\U0001F600", 10)), maxSize);
+
+    // Compared as bytes: a lone surrogate in a failure message aborts the whole test run.
+    Assert.That(Encoding.UTF8.GetBytes(prepared),
+      Is.EqualTo(Encoding.UTF8.GetBytes("\U0001F600\U0001F600...[truncated]")));
+  }
+
+  /// <summary>
+  /// The reported length is the one of the written text. With the odd limit the cut would split a pair,
+  /// so the text is one shorter. The write has no source here, so it fails before it stores anything.
+  /// </summary>
+  [TestCase(30612, 30612)]
+  [TestCase(30611, 30610)]
+  public void TheReportedLengthIsTheOneOfTheWrittenText(int limit, int written)
+  {
+    string text = string.Concat(Enumerable.Repeat("\U0001F600", 20000));
+    RecordingErrorHandler errorHandler = new();
+    EventLogAppender appender = CreateAppenderWithoutSource(errorHandler);
+    // A longer log name takes the limit down to the wanted one, whatever the name of the computer is.
+    appender.LogName = new('L', appender.LogName.Length + GetMaxMessageSize(appender) - limit);
+
+    LoggingEvent loggingEvent = new(new() { Level = Level.Warn, Message = text });
+    appender.DoAppend(loggingEvent);
+
+    Assert.That(errorHandler.Messages, Has.Count.EqualTo(2));
+    Assert.That(errorHandler.Messages[0],
+      Does.StartWith($"Truncated a logging event from 40000 to {written} characters for log [{appender.LogName}]"));
+    Assert.That(errorHandler.Messages[0],
+      Does.EndWith("using source []. The end of what the layout rendered is not in the record."));
   }
 
   /// <summary>A message within the limit and without a NUL comes through untouched.</summary>
