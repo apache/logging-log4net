@@ -222,7 +222,7 @@ public class ReadOnlyPropertiesDictionary : ILog4NetSerializable, IDictionary, I
   /// <summary>
   /// See <see cref="IDictionary.GetEnumerator"/>
   /// </summary>
-  IDictionaryEnumerator IDictionary.GetEnumerator() => InnerHashtable.GetEnumerator();
+  IDictionaryEnumerator IDictionary.GetEnumerator() => ((IDictionary)InnerHashtable).GetEnumerator();
 
   /// <summary>
   /// See <see cref="IEnumerable{T}.GetEnumerator"/>
@@ -362,5 +362,5 @@ public class ReadOnlyPropertiesDictionary : ILog4NetSerializable, IDictionary, I
   /// <summary>
   /// See <see cref="IEnumerable.GetEnumerator"/>
   /// </summary>
-  IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable)InnerHashtable).GetEnumerator();
+  IEnumerator IEnumerable.GetEnumerator() => ((IDictionary)InnerHashtable).GetEnumerator();
 }

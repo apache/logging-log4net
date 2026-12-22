@@ -120,6 +120,27 @@ public class PatternLayoutTest
   }
 
   /// <summary>
+  /// Pin, passes without the fix too: %property without a key writes the event properties as <c>{key=value}</c>.
+  /// </summary>
+  [Test]
+  public void PropertyPatternWithoutAKeyWritesAllProperties()
+  {
+    LoggingEventData data = new()
+    {
+      LoggerName = nameof(PropertyPatternWithoutAKeyWritesAllProperties),
+      Level = Level.Info,
+      Properties = new() { ["payee"] = new[] { "carol", "dave" } },
+    };
+    ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
+    PatternLayout layout = NewPatternLayout("%property");
+    using StringWriter writer = new();
+
+    layout.Format(writer, new LoggingEvent(null, rep, data));
+
+    Assert.That(writer.ToString(), Is.EqualTo("{payee=String[] {carol, dave}}"));
+  }
+
+  /// <summary>
   /// %stacktrace{2} names the method that logged the event.
   /// </summary>
   [Test]

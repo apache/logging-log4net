@@ -22,6 +22,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Dynamic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -85,6 +86,87 @@ public class DefaultRendererTest
     VerifyRenderObject(new DictionaryEntry("a", 1), "a=1");
   }
 
+  /// <summary>
+  /// Both properties dictionaries are rendered like other dictionaries, with collection values expanded.
+  /// </summary>
+  [Test]
+  public void PropertiesDictionariesAreRenderedLikeOtherDictionaries()
+  {
+    PropertiesDictionary properties = new() { ["payee"] = new[] { "carol", "dave" } };
+
+    Assert.That(_rendererMap.FindAndRender(properties), Is.EqualTo("{payee=String[] {carol, dave}}"));
+    Assert.That(_rendererMap.FindAndRender(new ReadOnlyPropertiesDictionary(properties)),
+      Is.EqualTo("{payee=String[] {carol, dave}}"));
+  }
+
+  /// <summary>
+  /// A dictionary with the generic interface only renders like any other dictionary.
+  /// </summary>
+  [Test]
+  public void AGenericOnlyDictionaryIsRenderedLikeOtherDictionaries()
+  {
+    ExpandoObject memo = new();
+    ((IDictionary<string, object?>)memo)["ref"] = "acct-666";
+    ExpandoObject transfer = new();
+    IDictionary<string, object?> fields = transfer;
+    fields["payee"] = new List<object> { "mallory" };
+    fields["memo"] = memo;
+
+    Assert.That(_rendererMap.FindAndRender(transfer), Is.EqualTo("{payee={mallory}, memo={ref=acct-666}}"));
+  }
+
+  /// <summary>
+  /// A null value in a dictionary with the generic interface only is written as the null text.
+  /// </summary>
+  [Test]
+  public void AGenericOnlyDictionaryWritesANullValueAsTheNullText()
+  {
+    ExpandoObject transfer = new();
+    ((IDictionary<string, object?>)transfer)["memo"] = null;
+
+    Assert.That(_rendererMap.FindAndRender(transfer), Is.EqualTo("{memo=(null)}"));
+  }
+
+  /// <summary>
+  /// A value in a dictionary with the generic interface only goes through the renderer registered for its type.
+  /// </summary>
+  [Test]
+  public void AGenericOnlyDictionaryUsesTheRendererOfItsValues()
+  {
+    RendererMap rendererMap = new();
+    rendererMap.Put(typeof(Amount), new AmountRenderer());
+    ExpandoObject transfer = new();
+    ((IDictionary<string, object?>)transfer)["amount"] = new Amount();
+
+    Assert.That(rendererMap.FindAndRender(transfer), Is.EqualTo("{amount=EUR 5}"));
+  }
+
+  /// <summary>
+  /// A dictionary with the generic read-only interface only renders like any other dictionary.
+  /// </summary>
+  [Test]
+  public void AGenericReadOnlyDictionaryIsRenderedLikeOtherDictionaries()
+    => Assert.That(_rendererMap.FindAndRender(new GenericReadOnlyDictionary(new() { ["payee"] = new[] { "carol" }, ["memo"] = null })),
+      Is.EqualTo("{payee=String[] {carol}, memo=(null)}"));
+
+  /// <summary>
+  /// Pin, passes without the fix too: an empty dictionary with the generic interface only is written as <c>{}</c>.
+  /// </summary>
+  [Test]
+  public void AnEmptyGenericOnlyDictionaryIsWrittenAsEmptyBraces()
+    => Assert.That(_rendererMap.FindAndRender(new ExpandoObject()), Is.EqualTo("{}"));
+
+  /// <summary>
+  /// Pin, passes without the fix too: a list of pairs is no dictionary, so each pair is written with its <c>ToString()</c>.
+  /// </summary>
+  [Test]
+  public void AListOfPairsWritesEachPairWithToString()
+  {
+    List<KeyValuePair<string, object?>> pairs = [new("payee", new[] { "carol" })];
+
+    Assert.That(_rendererMap.FindAndRender(pairs), Is.EqualTo("{[payee, System.String[]]}"));
+  }
+
   private void VerifyRenderObject(object? toRender, string expected)
   {
     VerifyRenderObject(toRender, s => Assert.That(s, Is.EqualTo(expected)));
@@ -99,5 +181,53 @@ public class DefaultRendererTest
     }
 
     validate(sb.ToString());
+  }
+
+  /// <summary>
+  /// A value type that has a renderer of its own.
+  /// </summary>
+  private sealed class Amount
+  {
+    /// <inheritdoc/>
+    public override string ToString() => "Amount.ToString";
+  }
+
+  /// <summary>
+  /// A dictionary whose only dictionary interface is <see cref="IReadOnlyDictionary{TKey, TValue}"/>.
+  /// </summary>
+  private sealed class GenericReadOnlyDictionary(Dictionary<string, object?> inner) : IReadOnlyDictionary<string, object?>
+  {
+    /// <inheritdoc/>
+    public object? this[string key] => inner[key];
+
+    /// <inheritdoc/>
+    public IEnumerable<string> Keys => inner.Keys;
+
+    /// <inheritdoc/>
+    public IEnumerable<object?> Values => inner.Values;
+
+    /// <inheritdoc/>
+    public int Count => inner.Count;
+
+    /// <inheritdoc/>
+    public bool ContainsKey(string key) => inner.ContainsKey(key);
+
+    /// <inheritdoc/>
+    public bool TryGetValue(string key, out object? value) => inner.TryGetValue(key, out value);
+
+    /// <inheritdoc/>
+    public IEnumerator<KeyValuePair<string, object?>> GetEnumerator() => inner.GetEnumerator();
+
+    /// <inheritdoc/>
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+  }
+
+  /// <summary>
+  /// Renders every <see cref="Amount"/> the same way.
+  /// </summary>
+  private sealed class AmountRenderer : IObjectRenderer
+  {
+    /// <inheritdoc/>
+    public void RenderObject(RendererMap rendererMap, object? obj, TextWriter writer) => writer.Write("EUR 5");
   }
 }

@@ -122,7 +122,7 @@ public sealed class PropertiesDictionary : ReadOnlyPropertiesDictionary, ILog4Ne
   /// Returns a <see cref="IDictionaryEnumerator"/> over the contest of this collection.
   /// </para>
   /// </remarks>
-  IDictionaryEnumerator IDictionary.GetEnumerator() => InnerHashtable.GetEnumerator();
+  IDictionaryEnumerator IDictionary.GetEnumerator() => ((IDictionary)InnerHashtable).GetEnumerator();
 
   /// <summary>
   /// See <see cref="IDictionary.Remove"/>

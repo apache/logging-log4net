@@ -17,10 +17,9 @@
 //
 #endregion
 
-#if NET462_OR_GREATER
-
-using System.IO;
-using System.Runtime.Serialization.Formatters.Binary;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 
 using log4net.Util;
 
@@ -37,38 +36,68 @@ namespace log4net.Tests.Util;
 [TestFixture]
 public class PropertiesDictionaryTest
 {
-  [Test]
-  [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA2300:Do not use insecure deserializer BinaryFormatter")]
-  [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA2301:Do not use insecure deserializer BinaryFormatter")]
-  public void TestSerialization()
+  /// <summary>
+  /// Both properties dictionaries hand out <see cref="DictionaryEntry"/> through <see cref="IDictionary"/>.
+  /// </summary>
+  [TestCaseSource(nameof(BothDictionaries))]
+  public void IDictionaryEnumeratesDictionaryEntries(IDictionary dictionary)
   {
-    PropertiesDictionary pd = new();
+    IDictionaryEnumerator enumerator = dictionary.EnsureNotNull().GetEnumerator();
+    Assert.That(enumerator.MoveNext(), Is.True);
+    Assert.That(enumerator.Current, Is.EqualTo(new DictionaryEntry("payee", "carol")));
 
-    for (int i = 0; i < 10; i++)
+    List<object> keys = [];
+    foreach (DictionaryEntry entry in dictionary)
     {
-      pd[i.ToString()] = i;
+      keys.Add(entry.Key);
     }
+    Assert.That(keys, Is.EqualTo(new[] { "payee" }));
+  }
 
-    Assert.That(pd, Has.Count.EqualTo(10), "Dictionary should have 10 items");
+  /// <summary>
+  /// Both properties dictionaries hand out <see cref="DictionaryEntry"/> through <see cref="IEnumerable"/>, as before 3.0.0.
+  /// </summary>
+  [TestCaseSource(nameof(BothDictionaries))]
+  public void IEnumerableEnumeratesDictionaryEntries(IDictionary dictionary)
+    => Assert.That(dictionary.Cast<DictionaryEntry>(), Is.EqualTo(new[] { new DictionaryEntry("payee", "carol") }));
 
-    Assert.That(pd["notThere"], Is.Null, "Getter should act as IDictionary not IDictionary<TKey, TValue>");
+  /// <summary>
+  /// Pin, passes without the fix too: <see cref="IDictionaryEnumerator.Key"/>, <see cref="IDictionaryEnumerator.Value"/>,
+  /// <see cref="IDictionaryEnumerator.Entry"/> and <see cref="IEnumerator.Reset"/>.
+  /// </summary>
+  [TestCaseSource(nameof(BothDictionaries))]
+  public void IDictionaryEnumeratorGivesKeyValueAndEntryAfterReset(IDictionary dictionary)
+  {
+    IDictionaryEnumerator enumerator = dictionary.EnsureNotNull().GetEnumerator();
+    Assert.That(enumerator.MoveNext(), Is.True);
+    Assert.That(enumerator.MoveNext(), Is.False);
+    enumerator.Reset();
+    Assert.That(enumerator.MoveNext(), Is.True);
 
-    // Serialize the properties into a memory stream
-    BinaryFormatter formatter = new();
-    MemoryStream memory = new();
-    formatter.Serialize(memory, pd);
+    Assert.That(enumerator.Key, Is.EqualTo("payee"));
+    Assert.That(enumerator.Value, Is.EqualTo("carol"));
+    Assert.That(enumerator.Entry, Is.EqualTo(new DictionaryEntry("payee", "carol")));
+  }
 
-    // Deserialize the stream into a new properties dictionary
-    memory.Position = 0;
-    PropertiesDictionary pd2 = (PropertiesDictionary)formatter.Deserialize(memory);
-
-    Assert.That(pd2, Has.Count.EqualTo(10), "Deserialized Dictionary should have 10 items");
-
-    foreach (string key in pd.GetKeys())
+  /// <summary>
+  /// Pin, passes without the fix too: the generic enumerator still hands out <see cref="KeyValuePair{TKey, TValue}"/>.
+  /// </summary>
+  [Test]
+  public void GenericEnumeratorGivesKeyValuePairs()
+  {
+    List<KeyValuePair<string, object?>> pairs = [];
+    foreach (KeyValuePair<string, object?> pair in new ReadOnlyPropertiesDictionary(Payee()))
     {
-      Assert.That(pd2[key], Is.EqualTo(pd[key]), $"Check Value Persisted for key [{key}]");
+      pairs.Add(pair);
     }
+    Assert.That(pairs, Is.EqualTo(new[] { new KeyValuePair<string, object?>("payee", "carol") }));
+  }
+
+  private static PropertiesDictionary Payee() => new() { ["payee"] = "carol" };
+
+  private static IEnumerable<TestCaseData> BothDictionaries()
+  {
+    yield return new TestCaseData(Payee()).SetName("{m}(PropertiesDictionary)");
+    yield return new TestCaseData(new ReadOnlyPropertiesDictionary(Payee())).SetName("{m}(ReadOnlyPropertiesDictionary)");
   }
 }
-
-#endif

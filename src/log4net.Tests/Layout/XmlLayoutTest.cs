@@ -242,6 +242,24 @@ public sealed class XmlLayoutTest
   }
 
   /// <summary>
+  /// A properties dictionary as a property value is written like other dictionaries.
+  /// </summary>
+  [Test]
+  public void APropertiesDictionaryValueIsWrittenLikeOtherDictionaries()
+  {
+    LoggingEventData evt = CreateBaseEvent();
+    evt.Properties!["transfer"] = new PropertiesDictionary { ["payee"] = new[] { "carol", "dave" } };
+
+    StringAppender stringAppender = new() { Layout = new XmlLayout() };
+    ILoggerRepository rep = LogManager.CreateRepository(Guid.NewGuid().ToString());
+    BasicConfigurator.Configure(rep, stringAppender);
+
+    LogManager.GetLogger(rep.Name, "TestLogger").Logger.Log(new LoggingEvent(evt));
+
+    Assert.That(stringAppender.GetString(), Is.EqualTo(CreateEventNode("transfer", "{payee=String[] {carol, dave}}")));
+  }
+
+  /// <summary>
   /// UTF-8 has no bytes for an unpaired surrogate, so the base64 text held U+FFFD for each and
   /// different values decoded to the same text.
   /// </summary>
