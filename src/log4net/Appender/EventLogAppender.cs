@@ -21,6 +21,7 @@
 #if NET462_OR_GREATER
 using System;
 using System.Diagnostics;
+using System.Text;
 
 using log4net.Util;
 using log4net.Appender.Internal;
@@ -47,7 +48,8 @@ namespace log4net.Appender;
 /// on the <see cref="LoggingEvent"/>.
 /// </para>
 /// <para>
-/// There is a limit of 32K characters for an event log message
+/// The event log limits the size of a record. A message over about 30,700 characters is cut, marked
+/// <c>...[truncated]</c> and reported.
 /// </para>
 /// <para>
 /// When configuring the EventLogAppender a mapping can be
@@ -181,7 +183,7 @@ public class EventLogAppender : AppenderSkeleton
   /// The <c>EventID</c> of the event log entry will normally be
   /// set using the <c>EventID</c> property (<see cref="LoggingEvent.Properties"/>)
   /// on the <see cref="LoggingEvent"/>.
-  /// This property provides the fallback value which defaults to 0.
+  /// This property provides the fallback value which defaults to 0. The event log accepts 0 to 65535.
   /// </para>
   /// </remarks>
   public int EventId { get; set; }
@@ -304,10 +306,11 @@ public class EventLogAppender : AppenderSkeleton
   /// <see cref="ApplicationName"/>.</para>
   /// 
   /// <para>If the event has an <c>EventID</c> property (see <see cref="LoggingEvent.Properties"/>)
-  /// set then this integer will be used as the event log event id.</para>
+  /// set then this integer will be used as the event log event id. A value that is not a number from
+  /// 0 to 65535 is reported, and <see cref="EventId"/> is used. An empty text is not reported.</para>
   /// 
   /// <para>
-  /// There is a limit of 32K characters for an event log message
+  /// A message over the limit of the event log is cut, marked <c>...[truncated]</c> and reported.
   /// </para>
   /// </remarks>
   protected override void Append(LoggingEvent loggingEvent)
@@ -315,35 +318,7 @@ public class EventLogAppender : AppenderSkeleton
     //
     // Write the resulting string to the event log system
     //
-    int eventId = EventId;
-
-    // Look for the EventID property
-    if (loggingEvent.EnsureNotNull().LookupProperty("EventID") is object eventIdPropertyObj)
-    {
-      if (eventIdPropertyObj is int eventIdInt)
-      {
-        eventId = eventIdInt;
-      }
-      else
-      {
-        if (eventIdPropertyObj is not string eventIdPropertyString)
-        {
-          eventIdPropertyString = eventIdPropertyObj.ToString();
-        }
-        if (eventIdPropertyString.Length > 0)
-        {
-          // Read the string property into a number
-          if (SystemInfo.TryParse(eventIdPropertyString, out int intVal))
-          {
-            eventId = intVal;
-          }
-          else
-          {
-            ErrorHandler.Error($"Unable to parse event ID property [{eventIdPropertyString}].");
-          }
-        }
-      }
-    }
+    int eventId = GetEventId(loggingEvent.EnsureNotNull());
 
     short category = Category;
     // Look for the Category property
@@ -383,17 +358,18 @@ public class EventLogAppender : AppenderSkeleton
       string eventTxt = PrepareEventText(escaped, maxSize);
       if (eventTxt.Length < escaped.Length)
       {
-        // The only signal there is: the service reports neither a truncated nor a dropped record.
-        ErrorHandler.Error(
-          $"Truncated a logging event from {escaped.Length} to {maxSize} characters for log [{LogName}] "
-          + $"using source [{ApplicationName}]. What the layout rendered after that is not in the record.");
+        // The service itself reports neither a truncated nor a dropped record.
+        ErrorHandler.Error($"""
+          Truncated a logging event from {escaped.Length} to {eventTxt.Length} characters for log [{LogName}]
+          using source [{ApplicationName}]. The end of what the layout rendered is not in the record.
+          """);
       }
 
       EventLogEntryType entryType = GetEntryType(loggingEvent.Level);
 
       using (SecurityContext?.Impersonate(this))
       {
-        EventLog.WriteEntry(ApplicationName, eventTxt, entryType, eventId, category);
+        _writeEntry(ApplicationName, eventTxt, entryType, eventId, category);
       }
     }
     catch (Exception e) when (!e.IsFatal())
@@ -403,11 +379,48 @@ public class EventLogAppender : AppenderSkeleton
   }
 
   /// <summary>
+  /// Reads the <c>EventID</c> property of the event. A value the event log does not accept is reported,
+  /// and <see cref="EventId"/> is used instead.
+  /// </summary>
+  /// <param name="loggingEvent">The event to log.</param>
+  /// <returns>The ID to write the event with.</returns>
+  private int GetEventId(LoggingEvent loggingEvent)
+  {
+    if (loggingEvent.LookupProperty("EventID") is not object property)
+    {
+      return EventId;
+    }
+
+    if (property is not int eventId)
+    {
+      string text = property.ToString();
+      if (text.Length == 0)
+      {
+        return EventId;
+      }
+
+      if (!SystemInfo.TryParse(text, out eventId))
+      {
+        ErrorHandler.Error($"Unable to parse event ID property [{text}].");
+        return EventId;
+      }
+    }
+
+    if (eventId is < 0 or > ushort.MaxValue)
+    {
+      ErrorHandler.Error($"Event ID property [{eventId}] is outside the range 0 to {ushort.MaxValue}.");
+      return EventId;
+    }
+
+    return eventId;
+  }
+
+  /// <summary>
   /// Escapes the NUL characters and then applies the message size limit.
   /// </summary>
   /// <param name="rendered">The rendered event.</param>
-  /// <param name="maxSize">The largest message the event log accepts.</param>
-  /// <returns>The text to write.</returns>
+  /// <param name="maxSize">The largest message the event log accepts, in characters.</param>
+  /// <returns>The text to write, ending in <c>...[truncated]</c> when it was cut.</returns>
   /// <remarks>
   /// <para>
   /// The order matters. <c>ReportEventW</c> takes a null terminated string, so a NUL in content
@@ -416,10 +429,7 @@ public class EventLogAppender : AppenderSkeleton
   /// </para>
   /// </remarks>
   private static string PrepareEventText(string rendered, int maxSize)
-  {
-    string escaped = rendered.EscapeNulCharacters();
-    return escaped.Length > maxSize ? escaped.Substring(0, maxSize) : escaped;
-  }
+    => rendered.EscapeNulCharacters().TruncateToBytes(Encoding.Unicode, maxSize * 2, out _);
 
   /// <summary>
   /// The largest message this appender may hand to the event log.
@@ -491,6 +501,11 @@ public class EventLogAppender : AppenderSkeleton
   /// Mapping from level object to EventLogEntryType
   /// </summary>
   private readonly LevelMapping _levelMapping = new();
+
+  /// <summary>
+  /// Writes the entry. A field, so that a test sees what reaches the event log.
+  /// </summary>
+  private readonly Action<string, string, EventLogEntryType, int, short> _writeEntry = EventLog.WriteEntry;
 
   /// <summary>
   /// A class to act as a mapping between the level that a logging call is made at and

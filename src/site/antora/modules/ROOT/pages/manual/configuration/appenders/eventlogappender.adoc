@@ -43,3 +43,12 @@ This example shows how to configure the `EventLogAppender` to use a specific eve
   </layout>
 </appender>
 ----
+
+Windows limits the size of a record in the Event Log. The appender cuts an event that is too long:
+
+* The limit is about 30,700 characters. Long names of the log, the event Source and the computer make it smaller.
+* A cut event ends with `...[truncated]`. The rest of the event is not in the Event Log.
+* Put important fields before `%message` in the pattern. A long message then cannot push them out of the record.
+* log4net reports the cut in its internal messages. By default, it reports only the first error of an appender.
+* An XML event that the appender cuts is not well-formed.
+* If the cut is in a CDATA section, the appender closes the section. The event then ends with `...[truncated]]]>`.

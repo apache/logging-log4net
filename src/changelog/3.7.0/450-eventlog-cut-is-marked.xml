@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="450" link="https://github.com/apache/logging-log4net/issues/450"/>
+  <issue id="451" link="https://github.com/apache/logging-log4net/pull/451"/>
+  <description format="asciidoc">When `EventLogAppender` cuts an event that is too long for the Windows Event Log, about
+  30,700 characters, the record now ends with `...[truncated]`. Before, nothing in the record showed that the end was
+  missing, and a cut inside an emoji left half of the character (ANT-2026-Z8VN0W9F, fixed by @FreeAndNil)</description>
+</entry>
