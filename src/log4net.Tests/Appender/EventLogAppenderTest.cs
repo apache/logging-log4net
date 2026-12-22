@@ -20,10 +20,13 @@
 // netstandard doesn't support EventLog
 #if NET462_OR_GREATER
 
+using System;
 using System.Diagnostics;
 
 using log4net.Appender;
 using log4net.Core;
+using log4net.Layout;
+using log4net.Tests.Appender.Internal;
 
 using NUnit.Framework;
 
@@ -80,6 +83,118 @@ public sealed class EventLogAppenderTest
     EventLogAppender eventAppender = new();
     eventAppender.ActivateOptions();
     Assert.That(eventAppender.Threshold, Is.EqualTo(Level.Off));
+  }
+
+  /// <summary>
+  /// Pin, passes without the range check too: an ID from 0 to 65535 is used, whether it is a number or a text.
+  /// </summary>
+  [TestCase(0, 0)]
+  [TestCase("0", 0)]
+  [TestCase(1001L, 1001)]
+  [TestCase(65535, 65535)]
+  [TestCase("65535", 65535)]
+  public void AnEventIdInTheRangeIsUsed(object property, int expected)
+  {
+    int eventId = GetEventId(property, out RecordingErrorHandler errorHandler);
+
+    Assert.That(eventId, Is.EqualTo(expected));
+    Assert.That(errorHandler.Messages, Is.Empty);
+  }
+
+  /// <summary>EventLog.WriteEntry refuses an ID outside 0 to 65535, which cost the event.</summary>
+  [TestCase(-1, "-1")]
+  [TestCase("-1", "-1")]
+  [TestCase(65536, "65536")]
+  [TestCase(70000, "70000")]
+  [TestCase("65536", "65536")]
+  [TestCase("70000", "70000")]
+  public void AnEventIdOutsideTheRangeIsReportedAndReplaced(object property, string reported)
+  {
+    int eventId = GetEventId(property, out RecordingErrorHandler errorHandler);
+
+    Assert.That(eventId, Is.EqualTo(ConfiguredEventId));
+    string[] expected = [$"Event ID property [{reported}] is outside the range 0 to 65535."];
+    Assert.That(errorHandler.Messages, Is.EqualTo(expected));
+  }
+
+  /// <summary>Pin, passes without the range check too: a text that is no number is reported.</summary>
+  [Test]
+  public void AnEventIdThatIsNoNumberIsReportedAndReplaced()
+  {
+    int eventId = GetEventId("abc", out RecordingErrorHandler errorHandler);
+
+    Assert.That(eventId, Is.EqualTo(ConfiguredEventId));
+    string[] expected = ["Unable to parse event ID property [abc]."];
+    Assert.That(errorHandler.Messages, Is.EqualTo(expected));
+  }
+
+  /// <summary>Pin, passes without the range check too: without a value there is nothing to report.</summary>
+  [TestCase("")]
+  [TestCase(null)]
+  public void AMissingEventIdGivesTheConfiguredOne(string? property)
+  {
+    int eventId = GetEventId(property, out RecordingErrorHandler errorHandler);
+
+    Assert.That(eventId, Is.EqualTo(ConfiguredEventId));
+    Assert.That(errorHandler.Messages, Is.Empty);
+  }
+
+  /// <summary>
+  /// The write has no source here, so it fails before it stores anything. The ID is reported first.
+  /// </summary>
+  [Test]
+  public void AppendReadsTheEventId()
+  {
+    RecordingErrorHandler errorHandler = new();
+    LoggingEvent loggingEvent = new(new() { Level = Level.Warn, Message = "message" });
+    loggingEvent.Properties["EventID"] = 70000;
+
+    CreateAppenderWithoutSource(errorHandler).DoAppend(loggingEvent);
+
+    string[] expected =
+    [
+      "Event ID property [70000] is outside the range 0 to 65535.",
+      "Unable to write to event log [Application] using source []"
+    ];
+    Assert.That(errorHandler.Messages, Is.EqualTo(expected));
+  }
+
+  /// <summary>The event is written with the ID of the property, or with the configured one.</summary>
+  [TestCase(1001, 1001)]
+  [TestCase(70000, ConfiguredEventId)]
+  public void AppendWritesWithTheEventId(int property, int expected)
+  {
+    int written = -1;
+    Action<string, string, EventLogEntryType, int, short> writeEntry = (_, _, _, eventId, _) => written = eventId;
+    EventLogAppender appender = new()
+    {
+      EventId = ConfiguredEventId, ErrorHandler = new RecordingErrorHandler(), Layout = new PatternLayout("%message")
+    };
+    appender.SetFieldValue("_writeEntry", writeEntry);
+    LoggingEvent loggingEvent = new(new() { Level = Level.Warn, Message = "message" });
+    loggingEvent.Properties["EventID"] = property;
+
+    appender.DoAppend(loggingEvent);
+
+    Assert.That(written, Is.EqualTo(expected));
+  }
+
+  private static EventLogAppender CreateAppenderWithoutSource(RecordingErrorHandler errorHandler)
+    => new() { ApplicationName = string.Empty, ErrorHandler = errorHandler, Layout = new PatternLayout("%message") };
+
+  private const int ConfiguredEventId = 42;
+
+  /// <summary>Asks the appender for the ID of an event with the given property, null for none.</summary>
+  private static int GetEventId(object? property, out RecordingErrorHandler errorHandler)
+  {
+    errorHandler = new();
+    EventLogAppender appender = new() { EventId = ConfiguredEventId, ErrorHandler = errorHandler };
+    LoggingEvent loggingEvent = new(new() { Level = Level.Warn, Message = "message" });
+    if (property is not null)
+    {
+      loggingEvent.Properties["EventID"] = property;
+    }
+    return appender.Invoke<int>(nameof(GetEventId), [loggingEvent]);
   }
 
   /// <summary>
