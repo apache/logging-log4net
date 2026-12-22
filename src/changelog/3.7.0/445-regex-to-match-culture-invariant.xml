@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entry xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns="https://logging.apache.org/xml/ns"
+       xsi:schemaLocation="https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-changelog-0.xsd"
+       type="fixed">
+  <issue id="445" link="https://github.com/apache/logging-log4net/issues/445"/>
+  <issue id="448" link="https://github.com/apache/logging-log4net/pull/448"/>
+  <description format="asciidoc">A case-insensitive `regexToMatch`, such as `(?i)admin`, now decides the same way under every
+  culture. Before, it did not match `ADMIN` when log4net was configured under a Turkish or Azeri culture. Visible:
+  the Turkish letters U+0130 (capital I with a dot) and U+0131 (small i without a dot) now match only themselves in
+  such a pattern. Write `[i\u0130]` or `[I\u0131]` to match both. This applies to `StringMatchFilter`,
+  `PropertyFilter`, `MdcFilter` and `NdcFilter` (ANT-2026-LJF7BGJL, fixed by @FreeAndNil)</description>
+</entry>

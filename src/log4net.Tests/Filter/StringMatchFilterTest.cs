@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 
 using System.Xml;
 using log4net.Appender;
@@ -173,6 +174,49 @@ public class StringMatchFilterTest
   }
 
   /// <summary>
+  /// A case-insensitive pattern pairs I with i under every culture; Turkish and Azeri do not.
+  /// </summary>
+  [TestCase("")]
+  [TestCase("az")]
+  [TestCase("en-US")]
+  [TestCase("tr-TR")]
+  public void ACaseInsensitivePatternDoesNotFollowTheCulture(string culture)
+  {
+    StringMatchFilter filter = ActivateUnderCulture("(?i)admin", culture);
+
+    Assert.That(filter.Decide(CreateEvent("login of admin")), Is.EqualTo(FilterDecision.Accept));
+    Assert.That(filter.Decide(CreateEvent("login of ADMIN")), Is.EqualTo(FilterDecision.Accept));
+    Assert.That(filter.Decide(CreateEvent("login of ADM\u0130N")), Is.EqualTo(FilterDecision.Neutral), "capital I with a dot");
+  }
+
+  /// <summary>
+  /// A pattern that spells out the Turkish letters matches them, as the manual says.
+  /// </summary>
+  [TestCase("")]
+  [TestCase("tr-TR")]
+  public void APatternCanSpellOutTheTurkishLetters(string culture)
+  {
+    StringMatchFilter filter = ActivateUnderCulture("(?i)adm[i\u0130]n", culture);
+
+    Assert.That(filter.Decide(CreateEvent("login of admin")), Is.EqualTo(FilterDecision.Accept));
+    Assert.That(filter.Decide(CreateEvent("login of ADMIN")), Is.EqualTo(FilterDecision.Accept));
+    Assert.That(filter.Decide(CreateEvent("login of ADM\u0130N")), Is.EqualTo(FilterDecision.Accept));
+  }
+
+  /// <summary>
+  /// Pin: without <c>(?i)</c> a pattern is case sensitive under every culture.
+  /// </summary>
+  [TestCase("")]
+  [TestCase("tr-TR")]
+  public void APatternIsCaseSensitiveByDefault(string culture)
+  {
+    StringMatchFilter filter = ActivateUnderCulture("admin", culture);
+
+    Assert.That(filter.Decide(CreateEvent("login of admin")), Is.EqualTo(FilterDecision.Accept));
+    Assert.That(filter.Decide(CreateEvent("login of ADMIN")), Is.EqualTo(FilterDecision.Neutral));
+  }
+
+  /// <summary>
   /// 0 is the documented opt-out that restores unbounded matching; a negative deadline has no
   /// meaning and is rejected rather than being reinterpreted.
   /// </summary>
@@ -237,6 +281,25 @@ public class StringMatchFilterTest
   [TestCase(FilterDecision.Neutral)]
   public void TimeoutDecisionAcceptsTheDefinedValues(FilterDecision decision)
     => Assert.That(new StringMatchFilter { TimeoutDecision = decision }.TimeoutDecision, Is.EqualTo(decision));
+
+  /// <summary>
+  /// Activates an accepting filter under a culture, since the pattern is compiled there.
+  /// </summary>
+  private static StringMatchFilter ActivateUnderCulture(string regexToMatch, string culture)
+  {
+    StringMatchFilter filter = new() { RegexToMatch = regexToMatch };
+    CultureInfo previous = CultureInfo.CurrentCulture;
+    CultureInfo.CurrentCulture = new(culture);
+    try
+    {
+      filter.ActivateOptions();
+    }
+    finally
+    {
+      CultureInfo.CurrentCulture = previous;
+    }
+    return filter;
+  }
 
   private static LoggingEvent CreateEvent(string message)
     => new(new LoggingEventData { Level = Level.Info, Message = message, LoggerName = "TestLogger" });

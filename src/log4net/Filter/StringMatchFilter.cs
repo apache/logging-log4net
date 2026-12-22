@@ -58,7 +58,8 @@ public class StringMatchFilter : FilterSkeleton
   {
     if (RegexToMatch is not null)
     {
-      m_regexToMatch = new(RegexToMatch, RegexOptions.Compiled,
+      // CultureInvariant: Turkish and Azeri do not pair I with i
+      m_regexToMatch = new(RegexToMatch, RegexOptions.Compiled | RegexOptions.CultureInvariant,
         _matchTimeoutMillis == 0
           ? Regex.InfiniteMatchTimeout
           : TimeSpan.FromMilliseconds(_matchTimeoutMillis));
@@ -269,6 +270,9 @@ public class StringMatchFilter : FilterSkeleton
   /// the rendered message. If the message matches this
   /// pattern then the filter will match. If a match is found then
   /// the result depends on the value of <see cref="AcceptOnMatch"/>.
+  /// </para>
+  /// <para>
+  /// A case-insensitive pattern follows the invariant culture, whatever the culture of the host.
   /// </para>
   /// <para>
   /// One of <see cref="StringToMatch"/> or <see cref="RegexToMatch"/>
