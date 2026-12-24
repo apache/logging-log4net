@@ -91,7 +91,7 @@ Invoke-InDirectory $Root {
 
 'compressing binaries ...'
 Copy-Item $PSScriptRoot/verify-release.ps1, $PSScriptRoot/verify-release.sh $ArtifactDirectory/
-Copy-Item $Root/LICENSE, $Root/NOTICE $Root/build/Release/
+Copy-Item $Root/src/LICENSE, $Root/NOTICE $Root/build/Release/
 Invoke-InDirectory $Root/build/Release {
   zip -r $ArtifactDirectory/apache-log4net-binaries-$Version.zip .
 }
