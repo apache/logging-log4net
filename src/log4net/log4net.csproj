@@ -89,7 +89,7 @@ log4net is designed with two distinct goals in mind: speed and flexibility
     <None Include="..\..\log4net.snk">
       <Link>log4net.snk</Link>
     </None>
-    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\README.md;..\LICENSE;..\..\NOTICE" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup Label="Packaging">
     <Content Include="..\..\package-icon.png" PackagePath="package-icon.png">

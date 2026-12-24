@@ -89,7 +89,7 @@ function New-ScratchTree
   # The shared docfx sources the old-version script copies.
   Copy-Item (Join-Path $PSScriptRoot '..' 'src' 'site' 'docfx' 'logo.svg') (New-Item -ItemType Directory -Path (Join-Path $root 'src' 'site' 'docfx'))
   New-Item -ItemType Directory -Path (Join-Path $root 'src' 'site' 'docfx' 'template') | Out-Null
-  'license' | Set-Content (Join-Path $root 'LICENSE')
+  'license' | Set-Content (Join-Path $root 'src' 'LICENSE')
   'notice' | Set-Content (Join-Path $root 'NOTICE')
   Set-Content -Path (Join-Path $bin 'fake.ps1') -Value $script:FakeCommand
   foreach ($name in 'dotnet', 'git', 'gpg', 'zip', 'mvnw', 'curl')
