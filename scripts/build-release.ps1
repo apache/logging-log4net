@@ -1,7 +1,7 @@
 #Requires -Version 7.4
 
 param(
-  $Version = '3.7.0',
+  $Version = '3.7.1',
   [ValidateRange('Positive')]
   [int]$Rc = 1
 )
